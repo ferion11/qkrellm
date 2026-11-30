@@ -117,8 +117,10 @@ M3 slices 1–2 are done. Next: plan and implement slice 3 (window options, wind
 icon) from the M3 design. Left from the reviews:
 - the maintainer's example config uses coretemp Core 0 / Core 8: confirm which cores the
   GKrellM "core1/core9" were on this laptop (its labels are Core 0, 4, 8, ... 31);
-- per-CPU user/system histories are registered even with `perCpu` off (~40 KiB): register
+- per-CPU user/system histories are registered even with `perCpu` off (~56 KiB): register
   them only when needed;
+- a configured sensor that appears after startup keeps its chip-name label and never becomes
+  the CPU-temperature chart; `[cpu] aggregate=false, perCpu=false` builds nothing silently;
 - slice 4 (Apply): `saveConfig` must not overwrite a file QSettings could not parse (a
   syntax error makes it ignore the whole file); `buildLayout` must enforce "each kind once";
 - small: CTest's empty XDG directory is not created (works anyway).
