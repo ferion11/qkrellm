@@ -9,15 +9,33 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QSettings>
 #include <QTimer>
 
 #include <chrono>
 #include <cstdio>
+#include <string>
 
 namespace {
 // Enough history for a chart a few hundred pixels wide (one sample per pixel column).
 constexpr std::size_t kHistoryLength = 256;
 constexpr std::chrono::milliseconds kSampleInterval{1000};
+
+/// Reads the configuration file (absent = defaults); problems are logged, never fatal.
+qk::core::Config loadConfiguration(const QString& path)
+{
+    const QSettings settings(path, QSettings::IniFormat);
+    const qk::core::ConfigLoad load = qk::core::loadConfig(settings);
+    for (const std::string& warning : load.warnings) {
+        qWarning("qkrellm: config: %s", warning.c_str());
+    }
+    if (load.newerThanSupported) {
+        qWarning("qkrellm: config: %s is from a newer qkrellm (version %d); it will not be "
+                 "modified",
+                 qPrintable(path), load.fileVersion);
+    }
+    return load.config;
+}
 } // namespace
 
 int main(int argc, char* argv[])
@@ -35,12 +53,20 @@ int main(int argc, char* argv[])
         QStringLiteral("exit-after-first-paint"),
         QStringLiteral("Print 'first-paint-ms=<n>' and quit after the first paint (benchmarks)."));
     parser.addOption(exitAfterFirstPaint);
+    const QCommandLineOption configOption(
+        QStringLiteral("config"),
+        QStringLiteral("Read the configuration from <path> (default: %1).")
+            .arg(qk::core::defaultConfigPath()),
+        QStringLiteral("path"), qk::core::defaultConfigPath());
+    parser.addOption(configOption);
     parser.process(app);
+
+    const qk::core::Config config = loadConfiguration(parser.value(configOption));
 
     qk::core::MetricRegistry registry(kHistoryLength);
     qk::core::Sampler sampler(kSampleInterval);
     qk::ui::MainWindow window(registry);
-    qk::app::buildLayout(qk::core::defaultConfig(), registry, sampler, window);
+    qk::app::buildLayout(config, registry, sampler, window);
     QObject::connect(&sampler, &qk::core::Sampler::sampled, &window, &qk::ui::MainWindow::refresh);
 
     if (parser.isSet(exitAfterFirstPaint)) {

@@ -39,6 +39,11 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- Configuration file `qkrellm.conf` (`$XDG_CONFIG_HOME/qkrellm/`, or `--config <path>`):
+  panel order and `enabled` per panel type, versioned with migrations; invalid values fall
+  back to defaults with a warning, and no file is written by the app yet
+  (`docs/configuration.md`). The panels are built by a layout builder from the
+  configuration; without a file the window is unchanged.
 - Second-machine fixtures (`linux-6.18.18-manjaro-28cpu`): meminfo, loadavg, mounts (live
   USB session) and hwmon (two NVMe, coretemp with a missing channel, amdgpu with an
   unlabelled fan, an NVMe reporting -0.15 °C), with tests.

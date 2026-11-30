@@ -80,12 +80,21 @@ This file is the **handoff point between sessions**. Update the checkboxes and t
       the kernel does; uptime from CLOCK_BOOTTIME), "11-23 14:45", "Load" and "Up" rows
 - [x] Budget met at the end of M2, with little margin (see resource-budget.md)
 
-## M3 — Configuration and themes
+## M3 — Configuration, preferences, window and themes
 
-- [ ] Config schema + migrations (QSettings INI), preferences dialog
-- [ ] Config option to select `SystemFontTextRenderer` (class exists since M1; ADR 0011)
-- [ ] Theme format (`theme.ini` + images), loader, 1–2 built-in themes
-- [ ] Decide SVG handling without QtSvg
+Design: `docs/superpowers/specs/2026-11-30-m3-config-and-themes-design.md` (approach A: one
+section per panel type). Plans in `docs/superpowers/plans/`.
+
+- [x] 1. Config model + `qkrellm.conf` + migrations + layout builder; `--config`; panel order
+      and `enabled` per type (`docs/configuration.md`)
+- [ ] 2. Per-CPU charts, sensor/interface/mount selection, value options (fan unit, mem
+      total, chart on/off and height), absent devices, ISO 9660 default
+- [ ] 3. Window options (no decorations + drag, skip taskbar, always on top, position),
+      window menu, tray icon (off by default, outside the budget)
+- [ ] 4. Preferences window with Apply (rebuilds panels)
+- [ ] 5. Themes: colours and sizes only (`theme.ini`, ADR replacing the SVG/image part of
+      0007), 1–2 built-ins, font option (`SystemFontTextRenderer`), clock formats
+- [ ] 6. WiFi signal monitor (`/proc/net/wireless`)
 
 ## M4 — Plugin ABI v1
 
@@ -96,32 +105,14 @@ This file is the **handoff point between sessions**. Update the checkboxes and t
 
 ## M5 — Polish and 1.0
 
-- [ ] Window behaviour: X11 hints (sticky, skip taskbar, always on top); ADR 0008 for Wayland
+- [ ] Window behaviour leftovers (sticky on all desktops; Wayland per ADR 0008) — the rest moved to M3
 - [ ] Single instance, session restore
 - [ ] Packaging: .desktop/metainfo validated, ebuild in `danrepo` overlay, release tarballs
 - [ ] 1.0.0 release
 
 ## Next steps
 
-M2 is complete. Before or during M3:
-
-1. ~~Make `measure.sh` take several runs~~ — done (`--runs`, median checked).
-2. ~~Second-machine fixtures~~ — done: `linux-6.18.18-manjaro-28cpu` now has meminfo,
-   loadavg, mounts and hwmon (desktop: no power_supply; the battery is covered by the laptop
-   only). Captured from a live USB session: `selectDiskMounts` shows only the read-only boot
-   medium (`/dev/mapper/ventoy`, iso9660) there — decide in M3 whether to hide read-only
-   ISO 9660 mounts.
-3. ~~`perf-reviewer` pass over M2~~ — done (verdict: within budget, with nits). Fixed: hwmon
-   periods from the fastest of the last 3 timed reads (re-timed, both ways) and phased so
-   slow sensors do not stall the GUI thread on the same tick; battery classified from the
-   static `type` attribute and first read at tick 1 (no ACPI query before the first paint);
-   battery monitor not sampled without a battery; FUSE mounts skipped. Follow-ups, also
-   done: allocation probe interposes malloc and covers the UI refresh (strict) and paint
-   (bounded, Qt's own) plus fixture hwmon/battery trees; network counters from sysfs
-   statistics when the host has many more interfaces than shown (and beyond the 64 that
-   /proc/net/dev parsing keeps); one pread per sysfs attribute read; charts repaint instead
-   of `QWidget::scroll` (A/B: same CPU, half of Qt's allocations); headers formatted once
-   per tick; label clip only when needed.
-4. Plan M3 (config and themes). Open questions for it: which hwmon sensors/filesystems/
-   interfaces to show, per-CPU and per-disk charts, devices appearing after startup, swap
-   enabled after startup, date/time format.
+M3 slice 1 is done. Next: plan and implement slice 2 (per-CPU charts, device selection,
+value options, absent devices) from the M3 design. Background from M2 (measure.sh runs,
+second-machine fixtures, perf-review follow-ups) is in the git history and
+`docs/resource-budget.md`.

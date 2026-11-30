@@ -9,9 +9,16 @@ if(QKRELLM_ENABLE_FUZZ)
 endif()
 
 # --- Smoke test: the real binary starts, paints once and exits (offscreen platform). ---
+# XDG_CONFIG_HOME points to an empty directory: the developer's own qkrellm.conf must not
+# change what is tested.
+set(QK_EMPTY_XDG "${CMAKE_BINARY_DIR}/empty-xdg")
 add_test(NAME app.first_paint COMMAND qkrellm --exit-after-first-paint)
-set_tests_properties(app.first_paint PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+# Every panel disabled: the window still starts, paints and exits.
+add_test(NAME app.first_paint_all_disabled
+    COMMAND qkrellm --config "${PROJECT_SOURCE_DIR}/tests/fixtures/config/all-disabled.conf"
+                    --exit-after-first-paint)
+set_tests_properties(app.first_paint app.first_paint_all_disabled PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XDG_CONFIG_HOME=${QK_EMPTY_XDG}"
     PASS_REGULAR_EXPRESSION "first-paint-ms=[0-9]+"
     TIMEOUT 20)
 

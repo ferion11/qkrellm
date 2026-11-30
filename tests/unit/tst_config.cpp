@@ -22,11 +22,14 @@ using qk::core::saveConfig;
 
 namespace {
 
-const std::vector<PanelKind> kDefaultOrder{
-    PanelKind::Clock, PanelKind::Cpu,     PanelKind::Load,    PanelKind::Mem,
-    PanelKind::Swap,  PanelKind::Disk,    PanelKind::Fs,      PanelKind::Net,
-    PanelKind::Wifi,  PanelKind::Sensors, PanelKind::Battery, PanelKind::Uptime,
-};
+std::vector<PanelKind> defaultOrder()
+{
+    return {
+        PanelKind::Clock, PanelKind::Cpu,     PanelKind::Load,    PanelKind::Mem,
+        PanelKind::Swap,  PanelKind::Disk,    PanelKind::Fs,      PanelKind::Net,
+        PanelKind::Wifi,  PanelKind::Sensors, PanelKind::Battery, PanelKind::Uptime,
+    };
+}
 
 bool writeText(const QString& path, const QByteArray& text)
 {
@@ -61,15 +64,15 @@ private slots:
     void defaultsMatchTodaysLayout()
     {
         const Config c = defaultConfig();
-        QCOMPARE(c.order, kDefaultOrder);
-        for (const PanelKind k : kDefaultOrder) {
+        QCOMPARE(c.order, defaultOrder());
+        for (const PanelKind k : defaultOrder()) {
             QCOMPARE(c.panel(k).enabled, k != PanelKind::Wifi);
         }
     }
 
     void keysRoundTrip()
     {
-        for (const PanelKind k : kDefaultOrder) {
+        for (const PanelKind k : defaultOrder()) {
             QCOMPARE(panelKindFromKey(panelKindKey(k)), std::optional(k));
         }
         QCOMPARE(panelKindKey(PanelKind::Sensors), std::string_view("sensors"));
@@ -118,7 +121,7 @@ private slots:
         QSettings s(path, QSettings::IniFormat);
         const auto load = loadConfig(s);
         std::vector<PanelKind> expected{PanelKind::Cpu, PanelKind::Mem};
-        for (const PanelKind k : kDefaultOrder) {
+        for (const PanelKind k : defaultOrder()) {
             if (k != PanelKind::Cpu && k != PanelKind::Mem) {
                 expected.push_back(k);
             }

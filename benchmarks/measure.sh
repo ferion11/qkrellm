@@ -32,9 +32,12 @@ done
 # shellcheck source=budget.env
 source "$repo/benchmarks/budget.env"
 export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen}
+# Measure the default configuration, whatever ~/.config/qkrellm/qkrellm.conf says (an empty
+# XDG_CONFIG_HOME works for any binary, also ones older than the --config option).
+export XDG_CONFIG_HOME="$out/bench/empty-xdg"
 (( runs >= 1 )) || { echo "--runs must be >= 1" >&2; exit 2; }
 [[ -x "$binary" ]] || { echo "binary not found: $binary (build the 'release' preset)" >&2; exit 2; }
-mkdir -p "$out/bench"
+mkdir -p "$out/bench" "$XDG_CONFIG_HOME"
 
 # 1) Startup: best of 5 runs.
 startup=999999

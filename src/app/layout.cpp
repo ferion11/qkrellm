@@ -263,7 +263,7 @@ void Builder::addClock()
 
 void Builder::addCpu()
 {
-    core::CpuMonitor& c = cpu();
+    const core::CpuMonitor& c = cpu();
     add({
         .label = QStringLiteral("CPU"),
         .valueMetric = c.busy(),
@@ -277,7 +277,7 @@ void Builder::addCpu()
 
 void Builder::addLoad()
 {
-    core::SystemMonitor& s = system();
+    const core::SystemMonitor& s = system();
     if (!s.hasLoad()) {
         return;
     }
@@ -292,7 +292,7 @@ void Builder::addLoad()
 
 void Builder::addMem()
 {
-    core::MemoryMonitor& m = mem();
+    const core::MemoryMonitor& m = mem();
     add({
         .label = QStringLiteral("Mem"),
         .valueMetric = m.usedBytes(),
@@ -308,7 +308,7 @@ void Builder::addMem()
 
 void Builder::addSwap()
 {
-    core::MemoryMonitor& m = mem();
+    const core::MemoryMonitor& m = mem();
     if (!m.hasSwap()) {
         return;
     }
@@ -323,7 +323,7 @@ void Builder::addSwap()
 
 void Builder::addDisk()
 {
-    core::DiskMonitor& d = disk();
+    const core::DiskMonitor& d = disk();
     if (d.disks().empty()) {
         return;
     }
@@ -397,7 +397,7 @@ void Builder::addSensors()
 /// "Bat 65% 1:23" while on battery; the label turns into "AC" when an adapter is online.
 void Builder::addBattery()
 {
-    core::BatteryMonitor& b = battery();
+    const core::BatteryMonitor& b = battery();
     if (!b.hasBattery()) {
         return;
     }

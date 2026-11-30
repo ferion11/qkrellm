@@ -52,8 +52,9 @@ private slots:
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
         MainWindow window(registry);
-        const std::vector<PanelKind> kinds{PanelKind::Uptime, PanelKind::Mem, PanelKind::Cpu,
-                                           PanelKind::Clock, PanelKind::Load};
+        const std::vector<PanelKind> kinds{
+            PanelKind::Uptime, PanelKind::Mem, PanelKind::Cpu, PanelKind::Clock, PanelKind::Load,
+        };
         const auto result = buildLayout(onlyKinds(kinds), registry, sampler, window);
         QCOMPARE(result.built, kinds);
         QCOMPARE(result.panelCount, std::size_t{5});

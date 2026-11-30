@@ -68,7 +68,7 @@ struct ConfigLoad
 /// Reads `settings` (INI). Never fails: unknown keys are ignored, invalid values fall back
 /// to the default with a warning, an unreadable file gives the defaults. Older versions are
 /// migrated in memory; the file itself is only rewritten by saveConfig().
-[[nodiscard]] ConfigLoad loadConfig(QSettings& settings);
+[[nodiscard]] ConfigLoad loadConfig(const QSettings& settings);
 
 /// Writes every value and configVersion. Returns false and writes nothing when `settings`
 /// holds a configVersion newer than Config::kVersion.

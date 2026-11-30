@@ -60,7 +60,8 @@ std::vector<PanelKind> readOrder(const Values& values, std::vector<std::string>&
     std::vector<PanelKind> order;
     if (values.contains(kOrderKey)) {
         // A comma list is a QStringList; a single name is a QString.
-        for (const QString& item : values.value(kOrderKey).toStringList()) {
+        const QStringList items = values.value(kOrderKey).toStringList();
+        for (const QString& item : items) {
             const QByteArray name = item.trimmed().toLatin1();
             const auto kind = panelKindFromKey(
                 std::string_view(name.constData(), static_cast<std::size_t>(name.size())));
@@ -120,7 +121,7 @@ Config defaultConfig()
     return config;
 }
 
-ConfigLoad loadConfig(QSettings& settings)
+ConfigLoad loadConfig(const QSettings& settings)
 {
     ConfigLoad load;
     load.config = defaultConfig();
@@ -136,7 +137,8 @@ ConfigLoad loadConfig(QSettings& settings)
         return load;
     }
     Values values;
-    for (const QString& key : settings.allKeys()) {
+    const QStringList keys = settings.allKeys();
+    for (const QString& key : keys) {
         values.insert(key, settings.value(key));
     }
     if (values.isEmpty()) {
@@ -149,7 +151,7 @@ ConfigLoad loadConfig(QSettings& settings)
         if (ok && version >= 1) {
             load.fileVersion = version;
         } else {
-            load.warnings.push_back("invalid configVersion; assuming 1");
+            load.warnings.emplace_back("invalid configVersion; assuming 1");
             load.fileVersion = 1;
         }
     } else {
