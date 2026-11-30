@@ -67,6 +67,10 @@ qk_add_unit_test(tst_config
     SOURCES tst_config.cpp
     LIBS qkrellm_core)
 
+qk_add_unit_test(tst_layout
+    SOURCES tst_layout.cpp
+    LIBS qkrellm_app)
+
 qk_add_unit_test(tst_ringbuffer
     SOURCES tst_ringbuffer.cpp
     LIBS qkrellm_core)

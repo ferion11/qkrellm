@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-qt_add_executable(qkrellm
-    main.cpp
+# qkrellm_app: wiring shared by the executable and its tests (layout builder, probes).
+add_library(qkrellm_app STATIC
+    layout.cpp
+    layout.h
     startupprobe.cpp
     startupprobe.h)
-target_link_libraries(qkrellm PRIVATE qkrellm_ui)
+target_link_libraries(qkrellm_app PUBLIC qkrellm_ui)
+qk_set_warnings(qkrellm_app)
+
+qt_add_executable(qkrellm main.cpp)
+target_link_libraries(qkrellm PRIVATE qkrellm_app)
 qk_set_warnings(qkrellm)
 
 install(TARGETS qkrellm RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

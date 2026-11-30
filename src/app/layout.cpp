@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/layout.h"
+
+#include "core/metricregistry.h"
+#include "core/monitors/batterymonitor.h"
+#include "core/monitors/cpumonitor.h"
+#include "core/monitors/diskmonitor.h"
+#include "core/monitors/filesystemmonitor.h"
+#include "core/monitors/hwmonmonitor.h"
+#include "core/monitors/memorymonitor.h"
+#include "core/monitors/netmonitor.h"
+#include "core/monitors/systemmonitor.h"
+#include "core/sampler.h"
+#include "ui/mainwindow.h"
+#include "ui/textformat.h"
+
+#include <ctime>
+#include <memory>
+#include <optional>
+
+namespace qk::app {
+
+namespace {
+
+constexpr double kTemperatureChartMax = 100.0; // °C at full chart height
+
+using core::MetricHandle;
+using core::MetricRegistry;
+using core::PanelKind;
+
+std::optional<float> latestOf(const MetricRegistry& registry, MetricHandle h)
+{
+    const auto& history = registry.history(h);
+    return history.empty() ? std::nullopt : std::optional(history.latest());
+}
+
+std::tm localNow()
+{
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+    ::localtime_r(&now, &local);
+    return local;
+}
+
+/// Builds panels kind by kind; monitors are created on first use and handed to the sampler
+/// at the end, in a fixed order.
+class Builder
+{
+public:
+    Builder(MetricRegistry& registry, ui::MainWindow& window)
+        : m_registry(&registry)
+        , m_window(&window)
+        , m_theme(&window.theme())
+    {}
+
+    /// Number of panels added for `kind`.
+    std::size_t build(PanelKind kind);
+    void handOver(core::Sampler& sampler);
+
+private:
+    void add(ui::PanelSpec spec)
+    {
+        m_window->addPanel(std::move(spec));
+        ++m_added;
+    }
+
+    core::CpuMonitor& cpu();
+    core::MemoryMonitor& mem();
+    core::DiskMonitor& disk();
+    core::FilesystemMonitor& filesystems();
+    core::NetMonitor& net();
+    core::HwmonMonitor& hwmon();
+    core::BatteryMonitor& battery();
+    core::SystemMonitor& system();
+
+    void addClock();
+    void addCpu();
+    void addMem();
+    void addSwap();
+    void addDisk();
+    void addFilesystems();
+    void addNet();
+    void addSensors();
+    void addBattery();
+    void addLoad();
+    void addUptime();
+
+    MetricRegistry* m_registry;
+    ui::MainWindow* m_window;
+    const ui::Theme* m_theme;
+    std::size_t m_added = 0;
+    std::unique_ptr<core::CpuMonitor> m_cpu;
+    std::unique_ptr<core::MemoryMonitor> m_mem;
+    std::unique_ptr<core::DiskMonitor> m_disk;
+    std::unique_ptr<core::FilesystemMonitor> m_filesystems;
+    std::unique_ptr<core::NetMonitor> m_net;
+    std::unique_ptr<core::HwmonMonitor> m_hwmon;
+    std::unique_ptr<core::BatteryMonitor> m_battery;
+    std::unique_ptr<core::SystemMonitor> m_system;
+};
+
+core::CpuMonitor& Builder::cpu()
+{
+    if (!m_cpu) {
+        m_cpu = std::make_unique<core::CpuMonitor>(*m_registry);
+        if (!m_cpu->isValid()) {
+            qWarning("qkrellm: cannot read /proc/stat; CPU monitor disabled");
+        }
+    }
+    return *m_cpu;
+}
+
+core::MemoryMonitor& Builder::mem()
+{
+    if (!m_mem) {
+        m_mem = std::make_unique<core::MemoryMonitor>(*m_registry);
+        if (!m_mem->isValid()) {
+            qWarning("qkrellm: cannot read /proc/meminfo; memory monitor disabled");
+        }
+    }
+    return *m_mem;
+}
+
+core::DiskMonitor& Builder::disk()
+{
+    if (!m_disk) {
+        m_disk = std::make_unique<core::DiskMonitor>(*m_registry);
+    }
+    return *m_disk;
+}
+
+core::FilesystemMonitor& Builder::filesystems()
+{
+    if (!m_filesystems) {
+        m_filesystems = std::make_unique<core::FilesystemMonitor>(*m_registry);
+    }
+    return *m_filesystems;
+}
+
+core::NetMonitor& Builder::net()
+{
+    if (!m_net) {
+        m_net = std::make_unique<core::NetMonitor>(*m_registry);
+        if (!m_net->isValid()) {
+            qWarning("qkrellm: cannot read /proc/net/dev; network monitor disabled");
+        }
+    }
+    return *m_net;
+}
+
+core::HwmonMonitor& Builder::hwmon()
+{
+    if (!m_hwmon) {
+        m_hwmon = std::make_unique<core::HwmonMonitor>(*m_registry);
+    }
+    return *m_hwmon;
+}
+
+core::BatteryMonitor& Builder::battery()
+{
+    if (!m_battery) {
+        m_battery = std::make_unique<core::BatteryMonitor>(*m_registry);
+    }
+    return *m_battery;
+}
+
+core::SystemMonitor& Builder::system()
+{
+    if (!m_system) {
+        m_system = std::make_unique<core::SystemMonitor>(*m_registry);
+    }
+    return *m_system;
+}
+
+std::size_t Builder::build(PanelKind kind)
+{
+    const std::size_t before = m_added;
+    switch (kind) {
+    case PanelKind::Clock:
+        addClock();
+        break;
+    case PanelKind::Cpu:
+        addCpu();
+        break;
+    case PanelKind::Load:
+        addLoad();
+        break;
+    case PanelKind::Mem:
+        addMem();
+        break;
+    case PanelKind::Swap:
+        addSwap();
+        break;
+    case PanelKind::Disk:
+        addDisk();
+        break;
+    case PanelKind::Fs:
+        addFilesystems();
+        break;
+    case PanelKind::Net:
+        addNet();
+        break;
+    case PanelKind::Wifi:
+        break; // monitor comes in a later M3 slice
+    case PanelKind::Sensors:
+        addSensors();
+        break;
+    case PanelKind::Battery:
+        addBattery();
+        break;
+    case PanelKind::Uptime:
+        addUptime();
+        break;
+    }
+    return m_added - before;
+}
+
+void Builder::handOver(core::Sampler& sampler)
+{
+    // Same order as before configuration existed (sampling order is otherwise irrelevant).
+    if (m_cpu) {
+        sampler.addMonitor(std::move(m_cpu));
+    }
+    if (m_mem) {
+        sampler.addMonitor(std::move(m_mem));
+    }
+    if (m_disk) {
+        sampler.addMonitor(std::move(m_disk));
+    }
+    if (m_filesystems) {
+        sampler.addMonitor(std::move(m_filesystems));
+    }
+    if (m_net) {
+        sampler.addMonitor(std::move(m_net));
+    }
+    if (m_hwmon) {
+        sampler.addMonitor(std::move(m_hwmon));
+    }
+    if (m_battery && m_battery->hasBattery()) { // adapters alone are not shown
+        sampler.addMonitor(std::move(m_battery));
+    }
+    if (m_system) {
+        sampler.addMonitor(std::move(m_system));
+    }
+}
+
+/// "11-23 14:45": month-day and local time (follows the sampler, so within a second).
+void Builder::addClock()
+{
+    add({
+        .labelText =
+            [](ui::TextBuffer& buffer) {
+                const std::tm t = localNow();
+                return ui::formatPair(buffer, t.tm_mon + 1, u'-', t.tm_mday);
+            },
+        .valueText =
+            [](ui::TextBuffer& buffer) {
+                const std::tm t = localNow();
+                return ui::formatPair(buffer, t.tm_hour, u':', t.tm_min);
+            },
+    });
+}
+
+void Builder::addCpu()
+{
+    core::CpuMonitor& c = cpu();
+    add({
+        .label = QStringLiteral("CPU"),
+        .valueMetric = c.busy(),
+        .series =
+            {
+                {.metric = c.system(), .color = m_theme->seriesSecondary},
+                {.metric = c.user(), .color = m_theme->seriesPrimary},
+            },
+    });
+}
+
+void Builder::addLoad()
+{
+    core::SystemMonitor& s = system();
+    if (!s.hasLoad()) {
+        return;
+    }
+    add({
+        .label = QStringLiteral("Load"),
+        .valueText =
+            [reg = m_registry, load = s.load1()](ui::TextBuffer& buffer) {
+                return ui::formatLoad(buffer, latestOf(*reg, load));
+            },
+    });
+}
+
+void Builder::addMem()
+{
+    core::MemoryMonitor& m = mem();
+    add({
+        .label = QStringLiteral("Mem"),
+        .valueMetric = m.usedBytes(),
+        .valueFormat = ui::ValueFormat::Bytes,
+        .totalMetric = m.totalBytes(),
+        .series =
+            {
+                {.metric = m.used(), .color = m_theme->seriesPrimary},
+                {.metric = m.cache(), .color = m_theme->seriesMuted},
+            },
+    });
+}
+
+void Builder::addSwap()
+{
+    core::MemoryMonitor& m = mem();
+    if (!m.hasSwap()) {
+        return;
+    }
+    add({
+        .label = QStringLiteral("Swap"),
+        .valueMetric = m.swapUsedBytes(),
+        .valueFormat = ui::ValueFormat::Bytes,
+        .totalMetric = m.swapTotalBytes(),
+        .series = {{.metric = m.swapUsed(), .color = m_theme->seriesSecondary}},
+    });
+}
+
+void Builder::addDisk()
+{
+    core::DiskMonitor& d = disk();
+    if (d.disks().empty()) {
+        return;
+    }
+    add({
+        .label = QStringLiteral("Disk"),
+        .valueMetric = d.total(),
+        .valueFormat = ui::ValueFormat::Bytes,
+        .series =
+            {
+                {.metric = d.read(), .color = m_theme->seriesPrimary},
+                {.metric = d.write(), .color = m_theme->seriesSecondary},
+            },
+        .chartScale = ui::ChartScale::Auto,
+    });
+}
+
+void Builder::addFilesystems()
+{
+    for (const auto& fs : filesystems().mounts()) { // "/home 25%"
+        add({
+            .label = QString::fromStdString(fs.mountPoint),
+            .valueMetric = fs.used,
+        });
+    }
+}
+
+void Builder::addNet()
+{
+    for (const auto& itf : net().interfaces()) {
+        add({
+            .label = QString::fromStdString(itf.name),
+            .valueMetric = itf.total,
+            .valueFormat = ui::ValueFormat::Bytes,
+            .series =
+                {
+                    {.metric = itf.rx, .color = m_theme->seriesPrimary},
+                    {.metric = itf.tx, .color = m_theme->seriesSecondary},
+                },
+            .chartScale = ui::ChartScale::Auto,
+        });
+    }
+}
+
+/// CPU temperature as a chart panel, then one header-only row per other chip and fan.
+void Builder::addSensors()
+{
+    using sensors::HwmonSensor;
+    core::HwmonMonitor& h = hwmon();
+    const auto cpuTemp = h.cpuTemperature();
+    for (const std::size_t i : h.defaultSelection()) {
+        const auto handle = h.enable(i);
+        if (!handle) {
+            continue;
+        }
+        const HwmonSensor& s = h.sensors()[i];
+        const bool temp = s.kind == HwmonSensor::Kind::Temperature;
+        ui::PanelSpec spec{
+            .label = QString::fromStdString(temp ? h.displayName(i) : s.label),
+            .valueMetric = handle,
+            .valueFormat = temp ? ui::ValueFormat::Celsius : ui::ValueFormat::Rpm,
+        };
+        if (cpuTemp && i == *cpuTemp) {
+            spec.label = QStringLiteral("Temp");
+            spec.series = {{.metric = *handle, .color = m_theme->seriesSecondary}};
+            spec.chartMaximum = kTemperatureChartMax;
+        }
+        add(std::move(spec));
+    }
+}
+
+/// "Bat 65% 1:23" while on battery; the label turns into "AC" when an adapter is online.
+void Builder::addBattery()
+{
+    core::BatteryMonitor& b = battery();
+    if (!b.hasBattery()) {
+        return;
+    }
+    const MetricRegistry* reg = m_registry;
+    add({
+        .labelText = [reg, ac = b.ac()](ui::TextBuffer&) -> QStringView {
+            return latestOf(*reg, ac).value_or(0.0F) > 0.5F ? u"AC" : u"Bat";
+        },
+        .valueText =
+            [reg, charge = b.charge(), seconds = b.seconds()](ui::TextBuffer& buffer) {
+                const auto s = latestOf(*reg, seconds);
+                return ui::formatBattery(buffer, latestOf(*reg, charge),
+                                         s ? std::optional<double>(*s) : std::nullopt);
+            },
+    });
+}
+
+void Builder::addUptime()
+{
+    add({
+        .label = QStringLiteral("Up"),
+        .valueText =
+            [reg = m_registry, uptime = system().uptime()](ui::TextBuffer& buffer) {
+                return ui::formatUptime(buffer, latestOf(*reg, uptime));
+            },
+    });
+}
+
+} // namespace
+
+LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& registry,
+                         core::Sampler& sampler, ui::MainWindow& window)
+{
+    Builder builder(registry, window);
+    LayoutResult result;
+    for (const PanelKind kind : config.order) {
+        if (!config.panel(kind).enabled) {
+            continue;
+        }
+        if (const std::size_t added = builder.build(kind); added > 0) {
+            result.built.push_back(kind);
+            result.panelCount += added;
+        }
+    }
+    builder.handOver(sampler);
+    return result;
+}
+
+} // namespace qk::app
