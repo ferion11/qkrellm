@@ -7,10 +7,12 @@
 #include "ui/mainwindow.h"
 #include "ui/panel.h"
 
+#include <QFile>
 #include <QObject>
 #include <QTest>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <vector>
 
@@ -125,6 +127,34 @@ private slots:
         buildLayout(c, registry, sampler, window);
         for (const auto* panel : window.panels()) { // none on a machine without disks
             QVERIFY(panel->chart() == nullptr);
+        }
+    }
+
+    void perCpuCharts()
+    {
+        QFile stat(QStringLiteral("/proc/stat"));
+        QVERIFY(stat.open(QIODevice::ReadOnly));
+        std::size_t cpus = 0;
+        for (const QByteArray& line : stat.readAll().split('\n')) {
+            if (line.size() > 3 && line.startsWith("cpu") &&
+                std::isdigit(static_cast<unsigned char>(line[3])) != 0) {
+                ++cpus;
+            }
+        }
+        QVERIFY(cpus > 0);
+        for (const bool aggregate : {false, true}) {
+            MetricRegistry registry(256);
+            Sampler sampler(std::chrono::milliseconds(1000));
+            MainWindow window(registry);
+            Config c = onlyKinds({PanelKind::Cpu});
+            c.panel(PanelKind::Cpu).aggregate = aggregate;
+            c.panel(PanelKind::Cpu).perCpu = true;
+            c.panel(PanelKind::Cpu).chartHeight = 10;
+            const auto result = buildLayout(c, registry, sampler, window);
+            QCOMPARE(result.panelCount, cpus + (aggregate ? 1 : 0));
+            for (const auto* panel : window.panels()) {
+                QCOMPARE(panel->chart()->sizeHint().height(), 10);
+            }
         }
     }
 

@@ -123,6 +123,32 @@ private slots:
         QCOMPARE(registry.history(cpu.cpuBusy(7)).latest(), cpu7.busy);
     }
 
+    void cpuMonitorPerCpuUserSystem()
+    {
+        const QByteArray t0 = readFile(fixtureDir() + QStringLiteral("stat"));
+        const QByteArray t1 = readFile(fixtureDir() + QStringLiteral("stat.1s"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("stat"));
+        QVERIFY(rewrite(path, t0));
+        MetricRegistry registry(8);
+        CpuMonitor cpu(registry, qPrintable(path));
+        QCOMPARE(registry.info(cpu.cpuUser(0)).id, std::string("cpu0.user"));
+        QCOMPARE(registry.info(cpu.cpuSystem(19)).id, std::string("cpu19.system"));
+        QVERIFY(rewrite(path, t1));
+        cpu.sample();
+        const auto a =
+            qk::sensors::parseProcStat({t0.constData(), static_cast<std::size_t>(t0.size())});
+        const auto b =
+            qk::sensors::parseProcStat({t1.constData(), static_cast<std::size_t>(t1.size())});
+        QVERIFY(a && b);
+        for (std::size_t i = 0; i < cpu.cpuCount(); ++i) {
+            const auto expected = qk::sensors::computeUsage(a->cpus.at(i), b->cpus.at(i));
+            QCOMPARE(registry.history(cpu.cpuUser(i)).latest(), expected.user);
+            QCOMPARE(registry.history(cpu.cpuSystem(i)).latest(), expected.system);
+            QVERIFY(expected.user + expected.system <= expected.busy + 1e-6F);
+        }
+    }
+
     void cpuMonitorSurvivesMissingFile()
     {
         MetricRegistry registry(8);

@@ -12,7 +12,8 @@
 namespace qk::core {
 
 /// CPU usage from /proc/stat. Registers, for the aggregate line, "cpu.busy", "cpu.user",
-/// "cpu.system" and, for every CPU present at construction, "cpu<N>.busy" (Fraction).
+/// "cpu.system" and, for every CPU present at construction, "cpu<N>.busy", "cpu<N>.user" and
+/// "cpu<N>.system" (Fraction).
 /// CPUs hot-plugged later are not added (they read as 0 if they go away).
 class CpuMonitor final : public Monitor
 {
@@ -32,14 +33,18 @@ public:
     [[nodiscard]] MetricHandle system() const { return m_system; }
     [[nodiscard]] std::size_t cpuCount() const { return m_perCpu.size(); }
     [[nodiscard]] MetricHandle cpuBusy(std::size_t i) const { return m_perCpu.at(i).handle; }
+    [[nodiscard]] MetricHandle cpuUser(std::size_t i) const { return m_perCpu.at(i).user; }
+    [[nodiscard]] MetricHandle cpuSystem(std::size_t i) const { return m_perCpu.at(i).system; }
 
 private:
     bool readInto(sensors::ProcStat& out);
 
     struct PerCpu
     {
-        std::size_t index = 0; // N of "cpuN"
-        MetricHandle handle = 0;
+        std::size_t index = 0;   // N of "cpuN"
+        MetricHandle handle = 0; // busy
+        MetricHandle user = 0;
+        MetricHandle system = 0;
     };
 
     MetricRegistry* m_registry;

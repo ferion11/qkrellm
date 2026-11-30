@@ -272,18 +272,35 @@ void Builder::addClock()
     });
 }
 
+/// The all-CPU chart and/or one chart per logical CPU ("CPU0", ...), system under user.
 void Builder::addCpu()
 {
     const core::CpuMonitor& c = cpu();
-    add({
-        .label = QStringLiteral("CPU"),
-        .valueMetric = c.busy(),
-        .series =
-            {
-                {.metric = c.system(), .color = m_theme->seriesSecondary},
-                {.metric = c.user(), .color = m_theme->seriesPrimary},
-            },
-    });
+    if (m_options->aggregate) {
+        add({
+            .label = QStringLiteral("CPU"),
+            .valueMetric = c.busy(),
+            .series =
+                {
+                    {.metric = c.system(), .color = m_theme->seriesSecondary},
+                    {.metric = c.user(), .color = m_theme->seriesPrimary},
+                },
+        });
+    }
+    if (!m_options->perCpu) {
+        return;
+    }
+    for (std::size_t i = 0; i < c.cpuCount(); ++i) {
+        add({
+            .label = QString::fromStdString(m_registry->info(c.cpuBusy(i)).label),
+            .valueMetric = c.cpuBusy(i),
+            .series =
+                {
+                    {.metric = c.cpuSystem(i), .color = m_theme->seriesSecondary},
+                    {.metric = c.cpuUser(i), .color = m_theme->seriesPrimary},
+                },
+        });
+    }
 }
 
 void Builder::addLoad()
