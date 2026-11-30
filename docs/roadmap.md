@@ -113,6 +113,12 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 ## Next steps
 
 M3 slice 1 is done. Next: plan and implement slice 2 (per-CPU charts, device selection,
-value options, absent devices) from the M3 design. Background from M2 (measure.sh runs,
+value options, absent devices) from the M3 design. Left from the slice 1 review:
+- slice 4 (Apply): `saveConfig` must not overwrite a file QSettings could not parse (a
+  syntax error makes it ignore the whole file); `buildLayout` must enforce "each kind once";
+- docs: section/key names are lower case; a syntax error ignores the whole file; measure.sh's
+  empty `XDG_CONFIG_HOME` also drops the user's Qt/fontconfig settings on xcb;
+- small: an empty item in `order` (`cpu,,mem`) warns "unknown panel ''"; CTest's empty XDG
+  directory is not created (works anyway). Background from M2 (measure.sh runs,
 second-machine fixtures, perf-review follow-ups) is in the git history and
 `docs/resource-budget.md`.
