@@ -158,6 +158,27 @@ private slots:
         }
     }
 
+    void sensorOptions()
+    {
+        {
+            MetricRegistry registry(256);
+            Sampler sampler(std::chrono::milliseconds(1000));
+            MainWindow window(registry);
+            Config c = onlyKinds({PanelKind::Sensors});
+            c.panel(PanelKind::Sensors).chart = false;
+            buildLayout(c, registry, sampler, window);
+            for (const auto* panel : window.panels()) {
+                QVERIFY(panel->chart() == nullptr);
+            }
+        }
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({PanelKind::Sensors});
+        c.panel(PanelKind::Sensors).devices = {"missing.hwmon99.temp1"};
+        QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{1});
+    }
+
     void unusedMonitorsAreNotCreated()
     {
         MetricRegistry registry(256);

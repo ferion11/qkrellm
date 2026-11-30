@@ -14,6 +14,7 @@
 #include "ui/mainwindow.h"
 #include "ui/textformat.h"
 
+#include <algorithm>
 #include <ctime>
 #include <memory>
 #include <optional>
@@ -150,7 +151,7 @@ core::FilesystemMonitor& Builder::filesystems()
 core::NetMonitor& Builder::net()
 {
     if (!m_net) {
-        m_net = std::make_unique<core::NetMonitor>(*m_registry);
+        m_net = std::make_unique<core::NetMonitor>(*m_registry, m_options->devices);
         if (!m_net->isValid()) {
             qWarning("qkrellm: cannot read /proc/net/dev; network monitor disabled");
         }
@@ -395,13 +396,54 @@ void Builder::addNet()
     }
 }
 
-/// CPU temperature as a chart panel, then one header-only row per other chip and fan.
+/// The CPU temperature as a chart panel ("Temp"), the other sensors as header-only rows.
+/// Configured ids (qkrellm.conf [sensors] show) in their order, else the default selection;
+/// an id that is not present shows "--" under its chip name until it appears.
 void Builder::addSensors()
 {
     using sensors::HwmonSensor;
     core::HwmonMonitor& h = hwmon();
+    std::vector<std::optional<std::size_t>> shown; // index, or nullopt for a missing id
+    if (m_options->devices.empty()) {
+        for (const std::size_t i : h.defaultSelection()) {
+            shown.emplace_back(i);
+        }
+    } else {
+        for (const std::string& id : m_options->devices) {
+            shown.push_back(h.indexOfId(id));
+        }
+    }
+    // Several shown temperatures of one chip: label each by its own name ("Core 1").
+    const auto sharesChip = [&](std::size_t i) {
+        const HwmonSensor& s = h.sensors()[i];
+        return std::ranges::count_if(shown, [&](const std::optional<std::size_t>& o) {
+                   if (!o) {
+                       return false;
+                   }
+                   const HwmonSensor& t = h.sensors()[*o];
+                   return t.kind == HwmonSensor::Kind::Temperature && t.hwmon == s.hwmon;
+               }) > 1;
+    };
     const auto cpuTemp = h.cpuTemperature();
-    for (const std::size_t i : h.defaultSelection()) {
+    const ui::ValueFormat fanFormat =
+        m_options->fanUnit ? ui::ValueFormat::Rpm : ui::ValueFormat::Number;
+    for (std::size_t k = 0; k < shown.size(); ++k) {
+        if (!shown[k]) { // configured but missing: registered under its id, read later
+            const std::string& id = m_options->devices.at(k);
+            const auto handle = h.enableId(id);
+            if (!handle) {
+                qWarning("qkrellm: config: sensors/show: malformed sensor id '%s'", id.c_str());
+                continue;
+            }
+            const bool temp = id.substr(id.rfind('.') + 1).starts_with("temp");
+            add({
+                .label = QString::fromStdString(id.substr(0, id.find('.'))),
+                .valueMetric = handle,
+                .valueFormat = temp ? ui::ValueFormat::Celsius : fanFormat,
+            });
+            continue;
+        }
+        const std::size_t i = *shown[k];
         const auto handle = h.enable(i);
         if (!handle) {
             continue;
@@ -409,9 +451,9 @@ void Builder::addSensors()
         const HwmonSensor& s = h.sensors()[i];
         const bool temp = s.kind == HwmonSensor::Kind::Temperature;
         ui::PanelSpec spec{
-            .label = QString::fromStdString(temp ? h.displayName(i) : s.label),
+            .label = QString::fromStdString(h.rowLabel(i, temp && sharesChip(i))),
             .valueMetric = handle,
-            .valueFormat = temp ? ui::ValueFormat::Celsius : ui::ValueFormat::Rpm,
+            .valueFormat = temp ? ui::ValueFormat::Celsius : fanFormat,
         };
         if (cpuTemp && i == *cpuTemp) {
             spec.label = QStringLiteral("Temp");

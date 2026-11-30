@@ -64,7 +64,8 @@ std::optional<std::uint64_t> readCounter(sensors::ProcFile& file)
 
 } // namespace
 
-NetMonitor::NetMonitor(MetricRegistry& registry, const char* path, const char* sysClassNet)
+NetMonitor::NetMonitor(MetricRegistry& registry, std::vector<std::string> interfaces,
+                       const char* path, const char* sysClassNet)
     : m_registry(&registry)
     , m_file(path, std::size_t{4} * 1024)
     , m_current(std::make_unique<sensors::NetDev>())
@@ -92,8 +93,9 @@ NetMonitor::NetMonitor(MetricRegistry& registry, const char* path, const char* s
     }
 
     std::vector<std::string_view> chosen;
-    for (const std::string& name : names) {
-        if (name != "lo" && hasDevice(sysClassNet, name)) {
+    const bool configured = !interfaces.empty();
+    for (const std::string& name : configured ? interfaces : names) {
+        if (configured || (name != "lo" && hasDevice(sysClassNet, name))) {
             chosen.emplace_back(name);
         }
     }
@@ -120,10 +122,10 @@ NetMonitor::NetMonitor(MetricRegistry& registry, const char* path, const char* s
             .tx = add("tx", name + " tx"),
             .total = add("total", name),
         });
-        Counters baseline;
+        Counters baseline{.seen = !configured}; // automatic choices exist by construction
         if (const auto i = dev.find(name)) {
             const sensors::NetInterface& itf = dev.interfaces.at(*i);
-            baseline = {.rx = itf.rxBytes, .tx = itf.txBytes, .present = true};
+            baseline = {.rx = itf.rxBytes, .tx = itf.txBytes, .present = true, .seen = true};
         }
         m_previous.push_back(baseline);
     }
@@ -155,7 +157,9 @@ void NetMonitor::openSysfs(const char* sysClassNet)
     }
     for (std::size_t k = 0; k < m_sysfs.size(); ++k) {
         const auto counters = readSysfs(m_sysfs[k]);
+        const bool seen = m_previous[k].seen;
         m_previous[k] = counters.value_or(Counters{});
+        m_previous[k].seen = seen || counters.has_value();
     }
 }
 
@@ -218,8 +222,11 @@ void NetMonitor::sampleAt(Clock::time_point now)
                 tx = sensors::counterRate(previous.tx, current->tx, seconds);
             }
             previous = *current;
+            previous.seen = true;
+        } else if (previous.seen) {
+            previous.present = false; // gone: 0 now, a new baseline when it is back
         } else {
-            previous.present = false; // gone: next appearance starts a new baseline
+            continue; // configured but never seen: no point at all ("--")
         }
         m_registry->push(itf.rx, static_cast<float>(rx));
         m_registry->push(itf.tx, static_cast<float>(tx));

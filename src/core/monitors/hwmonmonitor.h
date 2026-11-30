@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace qk::core {
@@ -38,6 +39,9 @@ public:
     static constexpr int kVerySlowFactor = 5;
     static constexpr std::size_t kTimedReads = 3;
     static constexpr std::chrono::microseconds kDefaultSlowThreshold{100};
+    /// While a sensor enabled by id is missing, discovery runs again every kRetryTicks ticks.
+    /// That allocates, the one exception to allocation-free sampling, and only in that state.
+    static constexpr int kRetryTicks = 30;
 
     explicit HwmonMonitor(MetricRegistry& registry, const std::string& root = "/sys/class/hwmon",
                           std::chrono::microseconds slowThreshold = kDefaultSlowThreshold);
@@ -50,6 +54,21 @@ public:
     /// metric (not read here: a slow sensor must not delay startup). Enabling twice returns
     /// the same handle. std::nullopt for a bad index. Setup-time only (allocates).
     std::optional<MetricHandle> enable(std::size_t index);
+
+    /// Stable id of sensor `index`: "<chip>.<device or hwmonN>.<temp|fan><channel>", e.g.
+    /// "acpitz.thermal_zone0.temp1" (the metric id without "hwmon."). Used in qkrellm.conf.
+    [[nodiscard]] std::string sensorId(std::size_t index) const;
+    /// Index of the discovered sensor with that id.
+    [[nodiscard]] std::optional<std::size_t> indexOfId(std::string_view id) const;
+    /// Enables a sensor by id. One that is not present (module not loaded yet, another
+    /// boot's hardware) is registered anyway ("hwmon." + id, labelled with the id's chip) and
+    /// read once a later discovery finds it (kRetryTicks). std::nullopt for a malformed id
+    /// (needs "<chip>.<device>.<temp|fan><N>"). Setup-time only (allocates).
+    std::optional<MetricHandle> enableId(std::string_view id);
+    /// Label of a header-only row for sensor `index`: fans show their own label; a
+    /// temperature shows its chip's display name, or its own label ("Core 1") when
+    /// `chipShared` (several shown temperatures from that chip).
+    [[nodiscard]] std::string rowLabel(std::size_t index, bool chipShared) const;
 
     /// Short display name of sensor `index`'s chip: the chip name, or the device name when
     /// several chips share a name (two "nvme" chips -> "nvme0", "nvme1").
@@ -66,9 +85,15 @@ public:
     [[nodiscard]] int periodTicksOf(std::size_t index) const;
 
 private:
+    static constexpr std::size_t kUnresolved = static_cast<std::size_t>(-1);
+
     struct Active
     {
-        std::size_t index = 0;
+        std::size_t index = 0; ///< into m_sensors; kUnresolved while missing
+        bool temperature = true;
+        // `{}` keeps GCC's -Wmissing-field-initializers quiet for designated initializers.
+        // NOLINTNEXTLINE(readability-redundant-member-init)
+        std::string missingId{}; ///< id to look for while index == kUnresolved
         MetricHandle handle = 0;
         sensors::ProcFile file;
         std::uint64_t phase = 0; ///< read when (tick + phase) % period == 0
@@ -78,14 +103,18 @@ private:
     };
 
     void readTimed(Active& active);
+    /// Runs discovery again and opens the missing sensors it finds.
+    void resolveMissing();
 
     void read(Active& active);
 
     MetricRegistry* m_registry;
+    std::string m_root;
     std::vector<sensors::HwmonSensor> m_sensors;
     std::vector<Active> m_active;
     std::chrono::microseconds m_slowThreshold;
     std::uint64_t m_tick = 0;
+    std::size_t m_missing = 0; ///< Active entries with index == kUnresolved
 };
 
 } // namespace qk::core

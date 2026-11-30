@@ -227,7 +227,8 @@ private slots:
         QVERIFY(rewrite(path, t0));
 
         MetricRegistry registry(8);
-        NetMonitor net(registry, qPrintable(path), qPrintable(dir.filePath(QStringLiteral("sys"))));
+        NetMonitor net(registry, {}, qPrintable(path),
+                       qPrintable(dir.filePath(QStringLiteral("sys"))));
         QVERIFY(net.isValid());
         QVERIFY(!net.readsSysfs()); // 3 interfaces > 2 x 1 shown, but no statistics files
         QCOMPARE(net.interfaces().size(), std::size_t{1});
@@ -269,7 +270,8 @@ private slots:
         QVERIFY(rewrite(rx, "1000\n") && rewrite(tx, "500\n"));
 
         MetricRegistry registry(8);
-        NetMonitor net(registry, qPrintable(path), qPrintable(dir.filePath(QStringLiteral("sys"))));
+        NetMonitor net(registry, {}, qPrintable(path),
+                       qPrintable(dir.filePath(QStringLiteral("sys"))));
         // lo, eth0, wlan0 on the host; only wlan0 shown: 3 > 2 x 1 -> sysfs.
         QVERIFY(net.readsSysfs());
         QCOMPARE(net.interfaces().size(), std::size_t{1});
@@ -312,10 +314,27 @@ private slots:
         QVERIFY(rewrite(dir.filePath(QStringLiteral("sys/eth9/statistics/tx_bytes")), "8\n"));
 
         MetricRegistry registry(8);
-        NetMonitor net(registry, qPrintable(path), qPrintable(dir.filePath(QStringLiteral("sys"))));
+        NetMonitor net(registry, {}, qPrintable(path),
+                       qPrintable(dir.filePath(QStringLiteral("sys"))));
         QCOMPARE(net.interfaces().size(), std::size_t{1});
         QCOMPARE(net.interfaces().front().name, std::string("eth9"));
         QVERIFY(net.readsSysfs());
+    }
+
+    void netMonitorExplicitInterfaces()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("dev"));
+        QVERIFY(rewrite(path, readFile(fixtureDir() + QStringLiteral("net/dev"))));
+        MetricRegistry registry(8);
+        NetMonitor net(registry, {"wlan0", "usb0"}, qPrintable(path), "/nonexistent/qkrellm/sys");
+        QCOMPARE(net.interfaces().size(), std::size_t{2});
+        QCOMPARE(net.interfaces()[0].name, std::string("wlan0"));
+        QCOMPARE(net.interfaces()[1].name, std::string("usb0"));
+        net.sampleAt(NetMonitor::Clock::now() + std::chrono::seconds(2));
+        QCOMPARE(registry.history(net.interfaces()[0].rx).size(), std::size_t{1});
+        QVERIFY(registry.history(net.interfaces()[1].rx).empty()); // never seen: "--"
+        QVERIFY(registry.history(net.interfaces()[1].total).empty());
     }
 
     void netMonitorFallsBackToVirtualInterfaces()
@@ -325,7 +344,7 @@ private slots:
         QVERIFY(rewrite(path, readFile(fixtureDir() + QStringLiteral("net/dev"))));
         MetricRegistry registry(8);
         // No sysfs at all (e.g. a container): every interface but lo.
-        NetMonitor net(registry, qPrintable(path), "/nonexistent/qkrellm/sys");
+        NetMonitor net(registry, {}, qPrintable(path), "/nonexistent/qkrellm/sys");
         QCOMPARE(net.interfaces().size(), std::size_t{2});
         QCOMPARE(net.interfaces()[0].name, std::string("eth0"));
         QCOMPARE(net.interfaces()[1].name, std::string("wlan0"));
@@ -334,7 +353,7 @@ private slots:
     void netMonitorSurvivesMissingFile()
     {
         MetricRegistry registry(8);
-        NetMonitor net(registry, "/nonexistent/qkrellm/dev");
+        NetMonitor net(registry, {}, "/nonexistent/qkrellm/dev");
         QVERIFY(!net.isValid());
         QVERIFY(net.interfaces().empty());
         net.sample(); // must not crash
@@ -557,6 +576,55 @@ private slots:
             hwmon.sample();
         }
         QCOMPARE(hwmon.periodTicksOf(7), 1);
+    }
+
+    void hwmonSensorIds()
+    {
+        MetricRegistry registry(8);
+        HwmonMonitor hwmon(registry, QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu/class/hwmon");
+        QCOMPARE(hwmon.sensorId(0), std::string("acpitz.thermal_zone0.temp1"));
+        QCOMPARE(hwmon.sensorId(7), std::string("coretemp.coretemp.0.temp1"));
+        QCOMPARE(hwmon.indexOfId("coretemp.coretemp.0.temp1"), std::optional<std::size_t>(7));
+        const auto byId = hwmon.enableId("coretemp.coretemp.0.temp1");
+        QVERIFY(byId);
+        QCOMPARE(hwmon.enable(7), byId);
+        QVERIFY(!hwmon.enableId("bad"));
+        QVERIFY(!hwmon.enableId("a.b.volt1"));
+        QVERIFY(!hwmon.enableId("a.b.temp"));
+    }
+
+    void hwmonLabelsForSharedChips()
+    {
+        MetricRegistry registry(8);
+        HwmonMonitor hwmon(registry, QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu/class/hwmon");
+        QCOMPARE(hwmon.rowLabel(8, false), std::string("coretemp"));
+        QCOMPARE(hwmon.rowLabel(8, true), hwmon.sensors()[8].label); // e.g. "Core 0"
+        QCOMPARE(hwmon.rowLabel(4, false), std::string("cpu_fan"));  // fans: their label
+    }
+
+    void hwmonAbsentSensorAppears()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("hwmon0")));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("hwmon0/name")), "chipA\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("hwmon0/temp1_input")), "30000\n"));
+        MetricRegistry registry(64);
+        HwmonMonitor hwmon(registry, dir.path().toStdString());
+        const auto handle = hwmon.enableId("chipB.hwmon1.temp1");
+        QVERIFY(handle);
+        QCOMPARE(registry.info(*handle).id, std::string("hwmon.chipB.hwmon1.temp1"));
+        for (int i = 0; i < HwmonMonitor::kRetryTicks; ++i) {
+            hwmon.sample();
+        }
+        QVERIFY(registry.history(*handle).empty());
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("hwmon1")));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("hwmon1/name")), "chipB\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("hwmon1/temp1_input")), "42000\n"));
+        for (int i = 0; i < HwmonMonitor::kRetryTicks + 1; ++i) {
+            hwmon.sample();
+        }
+        QVERIFY(!registry.history(*handle).empty());
+        QCOMPARE(registry.history(*handle).latest(), 42.0F);
     }
 
     void hwmonMonitorWithoutSensors()

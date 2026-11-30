@@ -32,7 +32,10 @@ public:
     using Clock = std::chrono::steady_clock;
     static constexpr std::size_t kSysfsRatio = 2;
 
-    explicit NetMonitor(MetricRegistry& registry, const char* path = "/proc/net/dev",
+    /// `interfaces` non-empty: exactly these, in this order (configured selection); one not
+    /// seen yet pushes nothing (shown as "--"). Empty: the automatic choice described above.
+    explicit NetMonitor(MetricRegistry& registry, std::vector<std::string> interfaces = {},
+                        const char* path = "/proc/net/dev",
                         const char* sysClassNet = "/sys/class/net");
     ~NetMonitor() override;
     NetMonitor(const NetMonitor&) = delete;
@@ -62,7 +65,8 @@ private:
     {
         std::uint64_t rx = 0;
         std::uint64_t tx = 0;
-        bool present = false;
+        bool present = false; ///< rx/tx hold a baseline
+        bool seen = false;    ///< the interface existed at some point (else nothing is pushed)
     };
 
     struct SysfsCounters

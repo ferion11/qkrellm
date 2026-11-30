@@ -4,6 +4,7 @@
 #include "sensors/sysfsvalue.h"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 namespace qk::core {
@@ -29,11 +30,44 @@ bool isCpuTemperature(const HwmonSensor& s)
     return s.chip == "cpu_thermal"; // Raspberry Pi and other SoCs
 }
 
+/// "<chip>.<device or hwmonN>.<temp|fan><channel>".
+std::string idOf(const HwmonSensor& s)
+{
+    const std::string where = s.device.empty() ? "hwmon" + std::to_string(s.hwmon) : s.device;
+    const bool temp = s.kind == HwmonSensor::Kind::Temperature;
+    return s.chip + "." + where + "." + (temp ? "temp" : "fan") + std::to_string(s.channel);
+}
+
+struct ParsedId
+{
+    std::string_view chip;
+    bool temperature = true;
+};
+
+/// "<chip>.<device>.<temp|fan><N>"; the device may itself contain dots ("coretemp.0").
+std::optional<ParsedId> parseId(std::string_view id)
+{
+    const auto first = id.find('.');
+    const auto last = id.rfind('.');
+    if (first == std::string_view::npos || first == 0 || last <= first + 1) {
+        return std::nullopt;
+    }
+    const std::string_view input = id.substr(last + 1);
+    const bool temp = input.starts_with("temp");
+    const std::string_view channel = input.substr(temp ? 4 : 3);
+    if ((!temp && !input.starts_with("fan")) || channel.empty() ||
+        !std::ranges::all_of(channel, [](char c) { return c >= '0' && c <= '9'; })) {
+        return std::nullopt;
+    }
+    return ParsedId{.chip = id.substr(0, first), .temperature = temp};
+}
+
 } // namespace
 
 HwmonMonitor::HwmonMonitor(MetricRegistry& registry, const std::string& root,
                            std::chrono::microseconds slowThreshold)
     : m_registry(&registry)
+    , m_root(root)
     , m_sensors(sensors::discoverHwmon(root))
     , m_slowThreshold(slowThreshold)
 {
@@ -52,15 +86,14 @@ std::optional<MetricHandle> HwmonMonitor::enable(std::size_t index)
     }
     const HwmonSensor& s = m_sensors[index];
     const bool temp = s.kind == HwmonSensor::Kind::Temperature;
-    const std::string where = s.device.empty() ? "hwmon" + std::to_string(s.hwmon) : s.device;
     const MetricHandle handle = m_registry->add({
-        .id = "hwmon." + s.chip + "." + where + "." + (temp ? "temp" : "fan") +
-              std::to_string(s.channel),
+        .id = "hwmon." + sensorId(index),
         .label = displayName(index) + " " + s.label,
         .unit = temp ? MetricUnit::Celsius : MetricUnit::Rpm,
     });
     m_active.push_back({
         .index = index,
+        .temperature = temp,
         .handle = handle,
         .file = sensors::ProcFile(s.inputPath.c_str(), kValueCapacity,
                                   sensors::ProcFile::Mode::Attribute),
@@ -69,9 +102,93 @@ std::optional<MetricHandle> HwmonMonitor::enable(std::size_t index)
     return handle;
 }
 
+std::string HwmonMonitor::sensorId(std::size_t index) const
+{
+    return idOf(m_sensors.at(index));
+}
+
+std::optional<std::size_t> HwmonMonitor::indexOfId(std::string_view id) const
+{
+    for (std::size_t i = 0; i < m_sensors.size(); ++i) {
+        if (sensorId(i) == id) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<MetricHandle> HwmonMonitor::enableId(std::string_view id)
+{
+    const auto parsed = parseId(id);
+    if (!parsed) {
+        return std::nullopt;
+    }
+    if (const auto index = indexOfId(id)) {
+        return enable(*index);
+    }
+    for (const Active& a : m_active) {
+        if (a.index == kUnresolved && a.missingId == id) {
+            return a.handle;
+        }
+    }
+    const MetricHandle handle = m_registry->add({
+        .id = "hwmon." + std::string(id),
+        .label = std::string(parsed->chip),
+        .unit = parsed->temperature ? MetricUnit::Celsius : MetricUnit::Rpm,
+    });
+    m_active.push_back({
+        .index = kUnresolved,
+        .temperature = parsed->temperature,
+        .missingId = std::string(id),
+        .handle = handle,
+        .file = sensors::ProcFile("", kValueCapacity, sensors::ProcFile::Mode::Attribute),
+        .phase = m_active.size(),
+    });
+    ++m_missing;
+    return handle;
+}
+
+std::string HwmonMonitor::rowLabel(std::size_t index, bool chipShared) const
+{
+    const HwmonSensor& s = m_sensors.at(index);
+    if (s.kind == HwmonSensor::Kind::Fan || chipShared) {
+        return s.label;
+    }
+    return displayName(index);
+}
+
+void HwmonMonitor::resolveMissing()
+{
+    std::vector<HwmonSensor> found = sensors::discoverHwmon(m_root);
+    for (Active& a : m_active) {
+        if (a.index != kUnresolved) {
+            continue;
+        }
+        for (HwmonSensor& s : found) {
+            if (idOf(s) != a.missingId) {
+                continue;
+            }
+            // Appended: indexes of sensors already in use stay valid.
+            a.file = sensors::ProcFile(s.inputPath.c_str(), kValueCapacity,
+                                       sensors::ProcFile::Mode::Attribute);
+            m_sensors.push_back(std::move(s));
+            a.index = m_sensors.size() - 1;
+            a.missingId.clear();
+            --m_missing;
+            break;
+        }
+    }
+}
+
 void HwmonMonitor::sample()
 {
+    if (m_missing > 0 && m_tick % kRetryTicks == 0) {
+        resolveMissing();
+    }
     for (Active& a : m_active) {
+        if (a.index == kUnresolved) {
+            continue;
+        }
         if ((m_tick + a.phase) % static_cast<std::uint64_t>(a.period) == 0) {
             readTimed(a);
         }
@@ -116,8 +233,8 @@ void HwmonMonitor::read(Active& active)
     if (!raw) {
         return;
     }
-    const bool temp = m_sensors[active.index].kind == HwmonSensor::Kind::Temperature;
-    const double value = temp ? static_cast<double>(*raw) / kMilli : static_cast<double>(*raw);
+    const double value =
+        active.temperature ? static_cast<double>(*raw) / kMilli : static_cast<double>(*raw);
     m_registry->push(active.handle, static_cast<float>(value));
 }
 
