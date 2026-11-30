@@ -63,6 +63,10 @@ qk_add_unit_test(tst_procfile
     SOURCES tst_procfile.cpp
     LIBS qkrellm_sensors Qt6::Core)
 
+qk_add_unit_test(tst_config
+    SOURCES tst_config.cpp
+    LIBS qkrellm_core)
+
 qk_add_unit_test(tst_ringbuffer
     SOURCES tst_ringbuffer.cpp
     LIBS qkrellm_core)
