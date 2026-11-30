@@ -40,6 +40,28 @@ private slots:
         QCOMPARE(disks[2].mountPoint, std::string("/home"));
     }
 
+    void parsesLiveSessionFixture()
+    {
+        // Manjaro booted from a Ventoy USB stick: overlay root over squashfs images.
+        QFile f(QStringLiteral(QK_FIXTURES_DIR "/proc/linux-6.18.18-manjaro-28cpu/proc/mounts"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray bytes = f.readAll();
+        const auto mounts =
+            parseMounts({bytes.constData(), static_cast<std::size_t>(bytes.size())});
+        QCOMPARE(mounts.size(), std::size_t{33});
+        QCOMPARE(mounts[12].mountPoint, std::string("/"));
+        QCOMPARE(mounts[12].fsType, std::string("overlay"));
+        QCOMPARE(mounts[32].fsType, std::string("fuse.portal"));
+
+        // The overlay root is not a block device and the squashfs images are skipped; only
+        // the boot medium (read-only ISO 9660) is left.
+        const auto disks = selectDiskMounts(mounts);
+        QCOMPARE(disks.size(), std::size_t{1});
+        QCOMPARE(disks[0].device, std::string("/dev/mapper/ventoy"));
+        QCOMPARE(disks[0].mountPoint, std::string("/run/miso/bootmnt"));
+        QCOMPARE(disks[0].fsType, std::string("iso9660"));
+    }
+
     void unescapesAndSkipsJunk()
     {
         const auto mounts = parseMounts("/dev/sdb1 /media/My\\040Disk ext4 rw 0 0\n"

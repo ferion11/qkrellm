@@ -28,6 +28,18 @@ private slots:
         QCOMPARE(load->fifteen, 2.27);
     }
 
+    void parsesSecondMachineFixture()
+    {
+        QFile f(QStringLiteral(QK_FIXTURES_DIR "/proc/linux-6.18.18-manjaro-28cpu/proc/loadavg"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray bytes = f.readAll();
+        const auto load = parseLoadAvg({bytes.constData(), static_cast<std::size_t>(bytes.size())});
+        QVERIFY(load);
+        QCOMPARE(load->one, 0.06);
+        QCOMPARE(load->five, 0.31);
+        QCOMPARE(load->fifteen, 0.21);
+    }
+
     void acceptsAndRejects()
     {
         QCOMPARE(parseLoadAvg("1 2 3")->fifteen, 3.0);

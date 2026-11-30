@@ -106,9 +106,11 @@ This file is the **handoff point between sessions**. Update the checkboxes and t
 M2 is complete. Before or during M3:
 
 1. ~~Make `measure.sh` take several runs~~ — done (`--runs`, median checked).
-2. Second-machine fixtures still missing: hwmon + power_supply (`tests/fixtures/capture-sys.sh
-   <tag>`), /proc/meminfo, /proc/self/mounts and /proc/loadavg (`tests/fixtures/capture.sh`).
-   The meminfo swap fixture is the same machine with swap enabled.
+2. ~~Second-machine fixtures~~ — done: `linux-6.18.18-manjaro-28cpu` now has meminfo,
+   loadavg, mounts and hwmon (desktop: no power_supply; the battery is covered by the laptop
+   only). Captured from a live USB session: `selectDiskMounts` shows only the read-only boot
+   medium (`/dev/mapper/ventoy`, iso9660) there — decide in M3 whether to hide read-only
+   ISO 9660 mounts.
 3. The `new-monitor` recipe asks for a `perf-reviewer` pass; it was not run for the M2 monitors.
 4. Plan M3 (config and themes). Open questions for it: which hwmon sensors/filesystems/
    interfaces to show, per-CPU and per-disk charts, devices appearing after startup, swap

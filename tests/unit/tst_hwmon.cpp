@@ -86,6 +86,29 @@ private slots:
         QCOMPARE(sensors.back().label, std::string("Core 31"));
     }
 
+    void discoversSecondMachine()
+    {
+        // Desktop: two NVMe drives, Intel coretemp (no Core 7 channel), AMD GPU with an
+        // unlabelled fan.
+        const std::string root = QK_FIXTURES_DIR "/sys/linux-6.18.18-manjaro-28cpu/class/hwmon";
+        const auto sensors = discoverHwmon(root);
+        QCOMPARE(sensors.size(), std::size_t{21}); // 20 temperatures + 1 fan
+
+        QCOMPARE(sensors[0].device, std::string("nvme0"));
+        QCOMPARE(sensors[1].device, std::string("nvme1"));
+        QCOMPARE(sensors[2].chip, std::string("coretemp"));
+        QCOMPARE(sensors[2].label, std::string("Package id 0"));
+        QCOMPARE(sensors[9].channel, 8);   // Core 6
+        QCOMPARE(sensors[10].channel, 10); // Core 8: channel 9 is absent
+        QCOMPARE(sensors[16].label, std::string("Core 14"));
+
+        QCOMPARE(sensors[17].chip, std::string("amdgpu"));
+        QCOMPARE(sensors[17].device, std::string("0000:05:00.0"));
+        QCOMPARE(sensors[17].label, std::string("edge"));
+        QCOMPARE(sensors[20].kind, HwmonSensor::Kind::Fan);
+        QCOMPARE(sensors[20].label, std::string("fan1")); // no fan1_label
+    }
+
     void toleratesOddTrees()
     {
         QVERIFY(discoverHwmon("/nonexistent/qkrellm/hwmon").empty());

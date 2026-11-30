@@ -21,6 +21,9 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- Second-machine fixtures (`linux-6.18.18-manjaro-28cpu`): meminfo, loadavg, mounts (live
+  USB session) and hwmon (two NVMe, coretemp with a missing channel, amdgpu with an
+  unlabelled fan, an NVMe reporting -0.15 °C), with tests.
 - Engineering foundation (M0): CMake presets with all outputs in `/tmp/qkrellm`, hello
   window with `--exit-after-first-paint`, Qt Test/ABI/smoke tests, lint stack, resource
   budget tooling and baseline, ADRs 0001–0010, agent instructions, Claude Code skills,

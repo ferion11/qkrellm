@@ -464,6 +464,25 @@ private slots:
         QCOMPARE(registry.size(), std::size_t{3});
     }
 
+    void hwmonMonitorOnSecondMachine()
+    {
+        MetricRegistry registry(8);
+        HwmonMonitor hwmon(registry,
+                           QK_FIXTURES_DIR "/sys/linux-6.18.18-manjaro-28cpu/class/hwmon");
+        QCOMPARE(hwmon.cpuTemperature().value_or(99), std::size_t{2});
+        const std::vector<std::size_t> expected{2, 0, 1, 17, 20};
+        QCOMPARE(hwmon.defaultSelection(), expected);
+        QCOMPARE(hwmon.displayName(17), std::string("amdgpu"));
+
+        // nvme0 reports -150 millidegrees (a drive whose sensor is not valid): kept as is.
+        const auto nvme0 = hwmon.enable(0);
+        const auto gpuFan = hwmon.enable(20);
+        QVERIFY(nvme0 && gpuFan);
+        hwmon.sample();
+        QCOMPARE(registry.history(*nvme0).latest(), -0.15F);
+        QCOMPARE(registry.history(*gpuFan).latest(), 0.0F);
+    }
+
     void hwmonMonitorReadsSlowSensorsLessOften()
     {
         MetricRegistry registry(64);

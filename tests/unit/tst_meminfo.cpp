@@ -72,6 +72,20 @@ private slots:
         QCOMPARE(usage.swapUsed, std::uint64_t{0});
     }
 
+    void parsesSecondMachineFixture()
+    {
+        // Manjaro live session, 64 GiB, no swap.
+        const QByteArray text = fixture("linux-6.18.18-manjaro-28cpu");
+        QVERIFY(!text.isEmpty());
+        const auto info = parseMemInfo(view(text));
+        QVERIFY(info);
+        const auto usage = computeMemoryUsage(*info);
+        QCOMPARE(usage.total, 65677080 * kKiB);
+        QCOMPARE(usage.used, (65677080 - 62702544) * kKiB);
+        QCOMPARE(usage.cache, (4376 + 3833416 + 86044) * kKiB);
+        QCOMPARE(usage.swapTotal, std::uint64_t{0});
+    }
+
     void rejectsInputWithoutMemTotal_data()
     {
         QTest::addColumn<QByteArray>("text");
