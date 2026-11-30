@@ -42,12 +42,19 @@ public slots:
     void refresh();
 
 signals:
+    /// The window moved (by the user or the window manager).
+    void moved();
+
     /// Emitted once, from the first paintEvent of the window (used by the startup benchmark,
     /// which waits for the event loop to finish the whole frame before reading the clock).
     void firstPaintDone();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    /// Left button anywhere (panels pass presses up): the window manager moves the window,
+    /// which is how a window without decorations is moved.
+    void mousePressEvent(QMouseEvent* event) override;
+    void moveEvent(QMoveEvent* event) override;
 
 private:
     const core::MetricRegistry* m_registry;

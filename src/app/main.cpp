@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/layout.h"
 #include "app/startupprobe.h"
+#include "app/windowsetup.h"
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
@@ -9,6 +10,8 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QGuiApplication>
+#include <QMenu>
 #include <QSettings>
 #include <QTimer>
 
@@ -68,6 +71,30 @@ int main(int argc, char* argv[])
     qk::ui::MainWindow window(registry);
     qk::app::buildLayout(config, registry, sampler, window);
     QObject::connect(&sampler, &qk::core::Sampler::sampled, &window, &qk::ui::MainWindow::refresh);
+
+    window.setWindowFlags(qk::app::windowFlagsFor(config.window, window.windowFlags()));
+    QMenu* menu = qk::app::createAppMenu(&window);
+    window.addActions(menu->actions()); // right click on the window
+    window.setContextMenuPolicy(Qt::ActionsContextMenu);
+    // The compositor places windows on Wayland: nothing to restore or save there.
+    if (QGuiApplication::platformName() != u"wayland") {
+        const QString statePath = qk::app::defaultStatePath();
+        if (const auto position = qk::app::loadWindowPosition(statePath)) {
+            window.move(*position);
+        }
+        const auto save = [&window, statePath] {
+            qk::app::saveWindowPosition(statePath, window.pos());
+        };
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, &window, save);
+        // Also shortly after a move: a session that ends (X server gone, SIGTERM) does not
+        // run aboutToQuit. One write per drag, not per pixel.
+        auto* saveSoon = new QTimer(&window);
+        saveSoon->setSingleShot(true);
+        saveSoon->setInterval(std::chrono::seconds(2));
+        QObject::connect(saveSoon, &QTimer::timeout, &window, save);
+        QObject::connect(&window, &qk::ui::MainWindow::moved, saveSoon,
+                         qOverload<>(&QTimer::start));
+    }
 
     if (parser.isSet(exitAfterFirstPaint)) {
         QObject::connect(&window, &qk::ui::MainWindow::firstPaintDone, &app, [] {

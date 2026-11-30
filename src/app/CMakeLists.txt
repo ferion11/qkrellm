@@ -4,7 +4,9 @@ add_library(qkrellm_app STATIC
     layout.cpp
     layout.h
     startupprobe.cpp
-    startupprobe.h)
+    startupprobe.h
+    windowsetup.cpp
+    windowsetup.h)
 target_link_libraries(qkrellm_app PUBLIC qkrellm_ui)
 qk_set_warnings(qkrellm_app)
 

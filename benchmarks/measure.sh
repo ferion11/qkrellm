@@ -38,6 +38,7 @@ export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen}
 # Measure the default configuration, whatever ~/.config/qkrellm/qkrellm.conf says (an empty
 # XDG_CONFIG_HOME works for any binary, also ones older than the --config option).
 export XDG_CONFIG_HOME="$out/bench/empty-xdg"
+export XDG_STATE_HOME="$out/bench/empty-xdg/state" # do not move the user's saved window
 (( runs >= 1 )) || { echo "--runs must be >= 1" >&2; exit 2; }
 [[ -x "$binary" ]] || { echo "binary not found: $binary (build the 'release' preset)" >&2; exit 2; }
 mkdir -p "$out/bench" "$XDG_CONFIG_HOME"

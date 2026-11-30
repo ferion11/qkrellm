@@ -5,9 +5,11 @@
 #include "ui/bitmaptextrenderer.h"
 #include "ui/systemfonttextrenderer.h"
 
+#include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include <utility>
 
@@ -58,6 +60,22 @@ void MainWindow::refresh()
     for (Panel* panel : m_panels) {
         panel->refresh();
     }
+}
+
+void MainWindow::mousePressEvent(QMouseEvent* event)
+{
+    if (event->button() == Qt::LeftButton && windowHandle() != nullptr &&
+        windowHandle()->startSystemMove()) {
+        event->accept();
+        return;
+    }
+    QWidget::mousePressEvent(event);
+}
+
+void MainWindow::moveEvent(QMoveEvent* event)
+{
+    QWidget::moveEvent(event);
+    emit moved();
 }
 
 void MainWindow::paintEvent(QPaintEvent* event)
