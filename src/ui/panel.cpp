@@ -52,7 +52,7 @@ QSize Panel::sizeHint() const
 
 void Panel::refresh()
 {
-    // Charts scroll on every sample; the header is repainted only when its text changed
+    // Charts repaint when their bars change; the header only when its text changed
     // (most header-only rows change every few seconds at most).
     if (m_chart != nullptr) {
         m_chart->refresh();
@@ -62,7 +62,8 @@ void Panel::refresh()
     const auto [label, value] = headerText(labelBuffer, buffer);
     const bool labelChanged = m_shownLabel.update(label); // both must run: no short-circuit
     const bool valueChanged = m_shownValue.update(value);
-    if (labelChanged || valueChanged) {
+    const bool wasValid = std::exchange(m_shownValid, true);
+    if (labelChanged || valueChanged || !wasValid) {
         update(0, 0, width(), headerHeight());
     }
 }
@@ -124,15 +125,28 @@ void Panel::paintEvent(QPaintEvent* /*event*/)
     int labelRight = width() - pad; // the label is clipped so it never runs under the value
     TextBuffer labelBuffer{};
     TextBuffer buffer{};
-    const auto [label, value] = headerText(labelBuffer, buffer);
+    HeaderText text{.label = m_shownLabel.view(), .value = m_shownValue.view()};
+    if (!m_shownValid) { // painted before any refresh (first show, grab) or just resized
+        text = headerText(labelBuffer, buffer);
+    }
+    const auto [label, value] = text;
     if (!value.isEmpty()) {
         const int valueLeft = width() - pad - m_text->horizontalAdvance(value);
         m_text->draw(painter, QPoint(valueLeft, pad), value, m_theme->text);
         labelRight = valueLeft - pad;
     }
 
-    painter.setClipRect(0, 0, std::max(labelRight, 0), header);
+    // Clip only a label that would run under the value (QPainter allocates clip state).
+    if (pad + m_text->horizontalAdvance(label) > labelRight) {
+        painter.setClipRect(0, 0, std::max(labelRight, 0), header);
+    }
     m_text->draw(painter, QPoint(pad, pad), label, m_theme->dimText);
+}
+
+void Panel::resizeEvent(QResizeEvent* event)
+{
+    m_shownValid = false;
+    QWidget::resizeEvent(event);
 }
 
 std::optional<float> Panel::latest(std::optional<core::MetricHandle> metric) const

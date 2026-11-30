@@ -45,10 +45,8 @@ public:
 
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;
-    /// Schedules a repaint after new samples: nothing if the chart would look exactly the
-    /// same; when exactly one sample arrived and the scale is unchanged, scrolls the painted
-    /// pixels one column left (QWidget::scroll) so only the new column (and the scale label)
-    /// is painted; otherwise a full repaint. No allocation.
+    /// Schedules a repaint after new samples, unless the chart would look exactly the same
+    /// (hash of the bars, scale and size). No allocation.
     void refresh();
 
     /// Full-height value used by the last paint (the fixed maximum for ChartScale::Fixed).
@@ -73,10 +71,6 @@ private:
     const TextRenderer* m_text;
     double m_lastScale = 1.0;
     std::uint64_t m_contentKey = 0; ///< what the last refresh() scheduled for painting
-    // State at the last refresh(), to decide between scrolling and a full repaint.
-    std::uint64_t m_refreshedPushes = 0;
-    double m_refreshedScale = 0.0;
-    QSize m_refreshedSize;
 };
 
 } // namespace qk::ui

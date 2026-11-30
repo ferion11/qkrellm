@@ -67,9 +67,11 @@ qk_add_unit_test(tst_ringbuffer
     SOURCES tst_ringbuffer.cpp
     LIBS qkrellm_core)
 
+# ENABLE_EXPORTS: allocprobe.h interposes malloc for the Qt libraries too.
 qk_add_unit_test(tst_sampling
     SOURCES tst_sampling.cpp
     LIBS qkrellm_core)
+set_target_properties(tst_sampling PROPERTIES ENABLE_EXPORTS ON)
 
 qk_add_unit_test(tst_panels
     SOURCES tst_panels.cpp

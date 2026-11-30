@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "allocprobe.h"
 #include "core/metricregistry.h"
 #include "fontconfigprobe.h"
 #include "ui/bitmaptextrenderer.h"
@@ -442,9 +443,10 @@ private slots:
         QVERIFY(afterGrowth >= before);
     }
 
-    void scrolledChartMatchesFullRepaint()
+    void refreshedChartMatchesFullRender()
     {
-        // The on-screen pixels after many scroll-based refreshes must equal a full render.
+        // The on-screen pixels after many refreshes (some skipped as identical frames) must
+        // equal a full render.
         const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
         QVERIFY(r);
         Theme theme;
@@ -533,6 +535,100 @@ private slots:
         if (qk::test::fcFontListCalls.load() == 0) {
             QSKIP("Qt does not use fontconfig here; the font-database probe cannot observe it");
         }
+    }
+
+    void steadyStateRefreshAndPaint()
+    {
+        // MainWindow::refresh() runs our per-tick UI code: header formatting (also through
+        // labelText/valueText hooks), header change detection, chart frame hashing and
+        // update requests. Our code must not allocate; Qt itself allocates while
+        // invalidating and painting (QRegion, span buffers), which is measured and bounded.
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        MetricRegistry registry(256);
+        const auto cpu = registry.add({.id = "cpu", .label = "CPU", .unit = MetricUnit::Fraction});
+        const auto rx =
+            registry.add({.id = "rx", .label = "rx", .unit = MetricUnit::BytesPerSecond});
+        const auto used = registry.add({.id = "u", .label = "u", .unit = MetricUnit::Bytes});
+        const auto total = registry.add({.id = "t", .label = "t", .unit = MetricUnit::Bytes});
+        MainWindow window(registry);
+        const Theme& theme = window.theme();
+        window.addPanel({
+            .label = QStringLiteral("CPU"),
+            .valueMetric = cpu,
+            .series = {{.metric = cpu, .color = theme.seriesPrimary}},
+        });
+        window.addPanel({
+            .label = QStringLiteral("eth0"),
+            .valueMetric = rx,
+            .valueFormat = qk::ui::ValueFormat::Bytes,
+            .series = {{.metric = rx, .color = theme.seriesPrimary}},
+            .chartScale = ChartScale::Auto,
+        });
+        window.addPanel({
+            .label = QStringLiteral("Mem"),
+            .valueMetric = used,
+            .valueFormat = qk::ui::ValueFormat::Bytes,
+            .totalMetric = total,
+        });
+        int tick = 0;
+        window.addPanel({
+            .labelText = [&tick](TextBuffer& b) { return formatPair(b, 11, u'-', tick % 60); },
+            .valueText = [&tick](TextBuffer& b) { return formatUptime(b, 3600.0 * tick); },
+        });
+        const auto push = [&] {
+            ++tick;
+            registry.push(cpu, static_cast<float>(tick % 10) / 10.0F);
+            registry.push(rx, static_cast<float>(1000 * (tick % 7)));
+            registry.push(used, static_cast<float>(1'000'000 * tick));
+            registry.push(total, 8e9F);
+        };
+        constexpr int kTicks = 40;
+
+        // Hidden: Qt drops update() requests at once, leaving only our code.
+        for (int i = 0; i < 8; ++i) { // warm-up: first-time growth, atlas tints
+            push();
+            window.refresh();
+        }
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < kTicks; ++i) {
+            push();
+            window.refresh();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
+
+        // Shown: refresh() plus the paint it causes.
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        for (int i = 0; i < 8; ++i) {
+            push();
+            window.refresh();
+            QCoreApplication::processEvents();
+        }
+        qk::test::AllocationCount refresh;
+        qk::test::AllocationCount paint;
+        for (int i = 0; i < kTicks; ++i) {
+            push();
+            qk::test::AllocProbe::start();
+            window.refresh();
+            const auto r = qk::test::AllocProbe::stop();
+            qk::test::AllocProbe::start();
+            QCoreApplication::processEvents();
+            const auto p = qk::test::AllocProbe::stop();
+            refresh.calls += r.calls;
+            refresh.bytes += r.bytes;
+            paint.calls += p.calls;
+            paint.bytes += p.bytes;
+        }
+        qInfo("per tick, inside Qt: refresh %ld allocations / %zu B, paint %ld / %zu B",
+              refresh.calls / kTicks, refresh.bytes / kTicks, paint.calls / kTicks,
+              paint.bytes / kTicks);
+        // Qt 6.11, this window: ~10 allocations / 0.5 KiB in refresh and ~70-80 / 12-14 KiB
+        // in paint (offscreen, xcb). A coarse bound that catches e.g. an image or pixmap
+        // created per frame, without tracking Qt's internals.
+        QVERIFY((refresh.calls + paint.calls) / kTicks < 600);
+        QVERIFY((refresh.bytes + paint.bytes) / kTicks < std::size_t{64} * 1024);
     }
 };
 

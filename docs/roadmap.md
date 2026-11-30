@@ -115,16 +115,13 @@ M2 is complete. Before or during M3:
    periods from the fastest of the last 3 timed reads (re-timed, both ways) and phased so
    slow sensors do not stall the GUI thread on the same tick; battery classified from the
    static `type` attribute and first read at tick 1 (no ACPI query before the first paint);
-   battery monitor not sampled without a battery; FUSE mounts skipped. Still open:
-   - the allocation probe only counts `operator new` and never runs the UI path (Qt itself
-     allocates ~300 times per tick in `QWidget::scroll`, `update(rect)`, `setClipRect`; our
-     code does not): interpose malloc and add a probe over `MainWindow::refresh` + paint;
-   - /proc/net/dev cost grows with every host interface (and >64 are dropped): read
-     `/sys/class/net/<if>/statistics/{rx,tx}_bytes` for the shown ones;
-   - `ProcFile::read` spends a second pread per file only to see EOF (24 of ~30 syscalls per
-     tick); an opt-in single-read mode for sysfs attributes;
-   - A/B whether `QWidget::scroll` beats repainting a 70 px chart; headers are formatted
-     twice per tick (refresh + paint); `setClipRect` could be skipped when the label fits.
+   battery monitor not sampled without a battery; FUSE mounts skipped. Follow-ups, also
+   done: allocation probe interposes malloc and covers the UI refresh (strict) and paint
+   (bounded, Qt's own) plus fixture hwmon/battery trees; network counters from sysfs
+   statistics when the host has many more interfaces than shown (and beyond the 64 that
+   /proc/net/dev parsing keeps); one pread per sysfs attribute read; charts repaint instead
+   of `QWidget::scroll` (A/B: same CPU, half of Qt's allocations); headers formatted once
+   per tick; label clip only when needed.
 4. Plan M3 (config and themes). Open questions for it: which hwmon sensors/filesystems/
    interfaces to show, per-CPU and per-disk charts, devices appearing after startup, swap
    enabled after startup, date/time format.

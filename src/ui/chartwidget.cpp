@@ -123,26 +123,14 @@ void ChartWidget::refresh()
     mix(std::bit_cast<std::uint64_t>(scale));
     mix((static_cast<std::uint64_t>(width()) << 32U) | static_cast<std::uint32_t>(height()));
 
-    const std::uint64_t pushes =
-        m_series.empty() ? 0 : m_registry->history(m_series.front().metric).pushes();
-    const bool oneNewSample = pushes == m_refreshedPushes + 1;
-    m_refreshedPushes = pushes;
     if (hash == m_contentKey) {
         return; // identical frame: what is on screen is already right
     }
-    const bool canScroll =
-        oneNewSample && m_contentKey != 0 && scale == m_refreshedScale && size() == m_refreshedSize;
     m_contentKey = hash;
-    m_refreshedScale = scale;
-    m_refreshedSize = size();
-    if (!canScroll) {
-        update();
-        return;
-    }
-    scroll(-1, 0); // Qt moves the pixels and schedules a paint of the new right column
-    if (m_scale == ChartScale::Auto && m_text != nullptr) {
-        update(scaleLabelRect(scale)); // the label must stay put, not scroll
-    }
+    // A full repaint, not QWidget::scroll(-1, 0) plus the new column: measured A/B on a
+    // 70 px panel (xcb, 12 runs each) the CPU is the same, while scrolling made Qt allocate
+    // ~80 more times per tick (QRegion, backing-store bookkeeping) and needed more state.
+    update();
 }
 
 QRect ChartWidget::scaleLabelRect(double scale) const

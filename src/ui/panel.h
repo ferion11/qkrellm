@@ -37,7 +37,7 @@ struct PanelSpec
     ValueFormat valueFormat = ValueFormat::Percent;
     std::optional<core::MetricHandle> totalMetric{}; ///< Bytes only: appended as "/total"
     std::vector<ChartSeries> series{};               ///< empty = header only
-    /// Optional dynamic texts, called at every paint (must not allocate): they override
+    /// Optional dynamic texts, called at every refresh (must not allocate): they override
     /// `label` and the formatted value respectively. Empty return = draw nothing.
     std::function<QStringView(TextBuffer&)> labelText{};
     std::function<QStringView(TextBuffer&)> valueText{};
@@ -63,6 +63,7 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     struct HeaderText
@@ -78,6 +79,10 @@ private:
         std::size_t size = 0;
         /// Stores `text`; true if it differs from the stored one.
         bool update(QStringView text);
+        [[nodiscard]] QStringView view() const
+        {
+            return {chars.data(), static_cast<qsizetype>(size)};
+        }
     };
 
     [[nodiscard]] HeaderText headerText(TextBuffer& labelBuffer, TextBuffer& valueBuffer) const;
@@ -96,6 +101,10 @@ private:
     ChartWidget* m_chart = nullptr; // child, owned by Qt parent
     ShownText m_shownLabel;
     ShownText m_shownValue;
+    /// m_shownLabel/m_shownValue hold the texts for the current size: paint reuses them
+    /// instead of formatting again. False until the first refresh and after a resize (the
+    /// bytes value depends on the width).
+    bool m_shownValid = false;
 };
 
 } // namespace qk::ui

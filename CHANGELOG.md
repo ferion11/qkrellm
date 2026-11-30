@@ -8,6 +8,17 @@ All notable changes to this project are documented here. Format:
 ## [Unreleased]
 
 ### Changed
+- Network counters come from `/sys/class/net/<if>/statistics` when the host has more than
+  twice as many interfaces as are shown (containers, bridges), and interfaces beyond the 64
+  that /proc/net/dev parsing keeps are found; otherwise /proc/net/dev as before.
+- Charts repaint instead of scrolling with `QWidget::scroll` (same CPU, fewer Qt
+  allocations); `RingBuffer::pushes()` removed. Panel headers are formatted once per tick
+  and the label is clipped only when it would reach the value.
+- sysfs attributes (hwmon, /sys/block, power_supply, net statistics) are read with one
+  pread (`ProcFile::Mode::Attribute`); `ProcFile::reopen()`.
+- The allocation probe (`tests/unit/allocprobe.h`) interposes malloc/calloc/realloc, so Qt
+  and libc allocations count too; it now also covers the UI refresh (`tst_panels`) and
+  fixture hwmon/battery trees.
 - hwmon read periods come from the fastest of each sensor's last 3 timed reads and are
   re-evaluated (a busy first tick no longer slows the CPU temperature for good); sensors
   have phases, so slow ones are not all read on the same tick.

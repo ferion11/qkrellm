@@ -2,18 +2,64 @@
 #include "core/monitors/netmonitor.h"
 
 #include "sensors/rate.h"
+#include "sensors/sysfsvalue.h"
 
+#include <algorithm>
+
+#include <dirent.h>
 #include <sys/stat.h>
 
 namespace qk::core {
 
 namespace {
 
+constexpr std::size_t kCounterCapacity = 32; // "18446744073709551615\n"
+
+std::string join(const char* sysClassNet, std::string_view name, const char* leaf)
+{
+    std::string path(sysClassNet);
+    path += '/';
+    path += name;
+    path += leaf;
+    return path;
+}
+
 bool hasDevice(const char* sysClassNet, std::string_view name)
 {
-    const std::string path = std::string(sysClassNet) + "/" + std::string(name) + "/device";
     struct stat st{};
-    return ::stat(path.c_str(), &st) == 0;
+    return ::stat(join(sysClassNet, name, "/device").c_str(), &st) == 0;
+}
+
+/// Interface names in `sysClassNet`, sorted. Startup only.
+std::vector<std::string> listInterfaces(const char* sysClassNet)
+{
+    std::vector<std::string> names;
+    const std::unique_ptr<DIR, int (*)(DIR*)> dir(::opendir(sysClassNet), ::closedir);
+    if (!dir) {
+        return names;
+    }
+    // Startup-only and single-threaded: readdir's static state is not shared.
+    while (const dirent* entry = ::readdir(dir.get())) { // NOLINT(concurrency-mt-unsafe)
+        const std::string_view name(entry->d_name);
+        if (!name.starts_with('.')) {
+            names.emplace_back(name);
+        }
+    }
+    std::ranges::sort(names);
+    return names;
+}
+
+std::optional<std::uint64_t> readCounter(sensors::ProcFile& file)
+{
+    const auto text = file.read();
+    if (!text) {
+        return std::nullopt;
+    }
+    const auto value = sensors::parseSysfsInteger(*text);
+    if (!value || *value < 0) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint64_t>(*value);
 }
 
 } // namespace
@@ -30,24 +76,37 @@ NetMonitor::NetMonitor(MetricRegistry& registry, const char* path, const char* s
     m_valid = true;
     const sensors::NetDev& dev = *m_current;
 
-    std::vector<std::size_t> chosen;
+    // /proc/net/dev order (ifindex), then any interface it had no room for.
+    std::vector<std::string> names;
+    names.reserve(dev.count);
     for (std::size_t i = 0; i < dev.count; ++i) {
-        const auto name = dev.interfaces.at(i).name();
-        if (name != "lo" && hasDevice(sysClassNet, name)) {
-            chosen.push_back(i);
-        }
+        names.emplace_back(dev.interfaces.at(i).name());
     }
-    if (chosen.empty()) {
-        for (std::size_t i = 0; i < dev.count; ++i) {
-            if (dev.interfaces.at(i).name() != "lo") {
-                chosen.push_back(i);
+    const bool truncated = dev.count == sensors::NetDev::kMaxInterfaces;
+    if (truncated) {
+        for (std::string& name : listInterfaces(sysClassNet)) {
+            if (std::ranges::find(names, name) == names.end()) {
+                names.push_back(std::move(name));
             }
         }
     }
 
-    for (const std::size_t i : chosen) {
-        const sensors::NetInterface& itf = dev.interfaces.at(i);
-        const std::string name(itf.name());
+    std::vector<std::string_view> chosen;
+    for (const std::string& name : names) {
+        if (name != "lo" && hasDevice(sysClassNet, name)) {
+            chosen.emplace_back(name);
+        }
+    }
+    if (chosen.empty()) {
+        for (const std::string& name : names) {
+            if (name != "lo") {
+                chosen.emplace_back(name);
+            }
+        }
+    }
+
+    for (const std::string_view view : chosen) {
+        const std::string name(view);
         const auto add = [&](const char* suffix, const std::string& label) {
             return registry.add({
                 .id = "net." + name + "." + suffix,
@@ -61,11 +120,58 @@ NetMonitor::NetMonitor(MetricRegistry& registry, const char* path, const char* s
             .tx = add("tx", name + " tx"),
             .total = add("total", name),
         });
-        m_previous.push_back({.rx = itf.rxBytes, .tx = itf.txBytes, .present = true});
+        Counters baseline;
+        if (const auto i = dev.find(name)) {
+            const sensors::NetInterface& itf = dev.interfaces.at(*i);
+            baseline = {.rx = itf.rxBytes, .tx = itf.txBytes, .present = true};
+        }
+        m_previous.push_back(baseline);
+    }
+
+    if (!m_interfaces.empty() && (truncated || names.size() > kSysfsRatio * m_interfaces.size())) {
+        openSysfs(sysClassNet);
     }
 }
 
 NetMonitor::~NetMonitor() = default;
+
+void NetMonitor::openSysfs(const char* sysClassNet)
+{
+    for (const Interface& itf : m_interfaces) {
+        std::string rx = join(sysClassNet, itf.name, "/statistics/rx_bytes");
+        std::string tx = join(sysClassNet, itf.name, "/statistics/tx_bytes");
+        sensors::ProcFile rxFile(rx.c_str(), kCounterCapacity, sensors::ProcFile::Mode::Attribute);
+        sensors::ProcFile txFile(tx.c_str(), kCounterCapacity, sensors::ProcFile::Mode::Attribute);
+        if (!rxFile.isOpen() || !txFile.isOpen()) {
+            m_sysfs.clear(); // no statistics files: stay with /proc/net/dev
+            return;
+        }
+        m_sysfs.push_back({
+            .rxPath = std::move(rx),
+            .txPath = std::move(tx),
+            .rx = std::move(rxFile),
+            .tx = std::move(txFile),
+        });
+    }
+    for (std::size_t k = 0; k < m_sysfs.size(); ++k) {
+        const auto counters = readSysfs(m_sysfs[k]);
+        m_previous[k] = counters.value_or(Counters{});
+    }
+}
+
+std::optional<NetMonitor::Counters> NetMonitor::readSysfs(SysfsCounters& files)
+{
+    const auto rx = readCounter(files.rx);
+    const auto tx = readCounter(files.tx);
+    if (rx && tx) {
+        return Counters{.rx = *rx, .tx = *tx, .present = true};
+    }
+    // The interface went away (reads fail with ENODEV) and may come back as a new object:
+    // reopen by path, so the next tick reads it if it is there again.
+    files.rx.reopen(files.rxPath.c_str());
+    files.tx.reopen(files.txPath.c_str());
+    return std::nullopt;
+}
 
 bool NetMonitor::readInto(sensors::NetDev& out)
 {
@@ -88,7 +194,7 @@ void NetMonitor::sample()
 
 void NetMonitor::sampleAt(Clock::time_point now)
 {
-    if (!m_valid || !readInto(*m_current)) {
+    if (!m_valid || (m_sysfs.empty() && !readInto(*m_current))) {
         return; // charts simply get no new point
     }
     const double seconds = std::chrono::duration<double>(now - m_previousTime).count();
@@ -96,17 +202,22 @@ void NetMonitor::sampleAt(Clock::time_point now)
 
     for (std::size_t k = 0; k < m_interfaces.size(); ++k) {
         const Interface& itf = m_interfaces[k];
+        std::optional<Counters> current;
+        if (!m_sysfs.empty()) {
+            current = readSysfs(m_sysfs[k]);
+        } else if (const auto index = m_current->find(itf.name)) {
+            const sensors::NetInterface& c = m_current->interfaces.at(*index);
+            current = Counters{.rx = c.rxBytes, .tx = c.txBytes, .present = true};
+        }
         Counters& previous = m_previous[k];
-        const auto index = m_current->find(itf.name);
         double rx = 0.0;
         double tx = 0.0;
-        if (index) {
-            const sensors::NetInterface& current = m_current->interfaces.at(*index);
+        if (current) {
             if (previous.present) {
-                rx = sensors::counterRate(previous.rx, current.rxBytes, seconds);
-                tx = sensors::counterRate(previous.tx, current.txBytes, seconds);
+                rx = sensors::counterRate(previous.rx, current->rx, seconds);
+                tx = sensors::counterRate(previous.tx, current->tx, seconds);
             }
-            previous = {.rx = current.rxBytes, .tx = current.txBytes, .present = true};
+            previous = *current;
         } else {
             previous.present = false; // gone: next appearance starts a new baseline
         }

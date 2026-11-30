@@ -20,7 +20,8 @@ Read `src/sensors/AGENTS.md` first. Consider delegating steps 1–4 to the `linu
 5. **Reader**: opens the file once (`O_RDONLY|O_CLOEXEC`), `pread` into a buffer sized at
    construction; returns parsed samples. Rates/deltas handle counter resets.
 6. **Core**: register metrics in the `MetricRegistry`, sampled by the single `Sampler` tick;
-   ring buffers preallocated. **No heap allocation per tick.**
+   ring buffers preallocated. **No heap allocation per tick**: add the monitor to the
+   allocation tests in `tst_sampling` (real files and a fixture tree).
 7. **UI**: a `Panel` using existing `ChartWidget`/`Krell`/`Decal`; repaint only dirty rects.
 8. **Verify**: `build-test` skill, then `perf-budget` skill (private memory, CPU, startup).
    Ask `perf-reviewer` to review the diff.

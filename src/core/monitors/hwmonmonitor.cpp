@@ -62,7 +62,8 @@ std::optional<MetricHandle> HwmonMonitor::enable(std::size_t index)
     m_active.push_back({
         .index = index,
         .handle = handle,
-        .file = sensors::ProcFile(s.inputPath.c_str(), kValueCapacity),
+        .file = sensors::ProcFile(s.inputPath.c_str(), kValueCapacity,
+                                  sensors::ProcFile::Mode::Attribute),
         .phase = m_active.size(), // spreads slow sensors over different ticks
     });
     return handle;

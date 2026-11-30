@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "allocprobe.h"
 #include "core/metricregistry.h"
 #include "core/monitors/batterymonitor.h"
 #include "core/monitors/cpumonitor.h"
@@ -19,68 +20,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-#include <atomic>
 #include <cmath>
 #include <cstdlib>
-#include <new>
-
-// --- allocation probe ---------------------------------------------------------------------
-// Replaces global operator new/delete for this test binary only, so the steady-state
-// sampling path can be proven allocation-free (AGENTS.md invariant 3). Disabled under
-// ASan, which supplies its own allocator.
-// NOLINTBEGIN(cppcoreguidelines-macro-usage,readability-use-concise-preprocessor-directives)
-#if defined(__SANITIZE_ADDRESS__)
-#define QK_ALLOC_PROBE 0
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define QK_ALLOC_PROBE 0
-#endif
-#endif
-#ifndef QK_ALLOC_PROBE
-#define QK_ALLOC_PROBE 1
-#endif
-// NOLINTEND(cppcoreguidelines-macro-usage,readability-use-concise-preprocessor-directives)
-
-namespace {
-std::atomic<bool> g_counting{false}; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-std::atomic<long> g_allocations{0};  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
-} // namespace
-
-#if QK_ALLOC_PROBE
-// NOLINTBEGIN(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory,misc-new-delete-overloads)
-void* operator new(std::size_t size)
-{
-    if (g_counting.load(std::memory_order_relaxed)) {
-        g_allocations.fetch_add(1, std::memory_order_relaxed);
-    }
-    if (void* p = std::malloc(size == 0 ? 1 : size)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-void* operator new[](std::size_t size)
-{
-    return ::operator new(size);
-}
-void operator delete(void* p) noexcept
-{
-    std::free(p);
-}
-void operator delete[](void* p) noexcept
-{
-    std::free(p);
-}
-void operator delete(void* p, std::size_t /*size*/) noexcept
-{
-    std::free(p);
-}
-void operator delete[](void* p, std::size_t /*size*/) noexcept
-{
-    std::free(p);
-}
-// NOLINTEND(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory,misc-new-delete-overloads)
-#endif
-// ------------------------------------------------------------------------------------------
 
 namespace {
 
@@ -262,6 +203,7 @@ private slots:
         MetricRegistry registry(8);
         NetMonitor net(registry, qPrintable(path), qPrintable(dir.filePath(QStringLiteral("sys"))));
         QVERIFY(net.isValid());
+        QVERIFY(!net.readsSysfs()); // 3 interfaces > 2 x 1 shown, but no statistics files
         QCOMPARE(net.interfaces().size(), std::size_t{1});
         const auto& wlan = net.interfaces().front();
         QCOMPARE(wlan.name, std::string("wlan0"));
@@ -287,6 +229,67 @@ private slots:
         net.sampleAt(start + std::chrono::seconds(4));
         QCOMPARE(registry.history(wlan.rx).latest(), 0.0F);
         QCOMPARE(registry.history(wlan.tx).latest(), 0.0F);
+    }
+
+    void netMonitorReadsSysfsStatistics()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("dev"));
+        QVERIFY(rewrite(path, readFile(fixtureDir() + QStringLiteral("net/dev"))));
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("sys/wlan0/device")));
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("sys/wlan0/statistics")));
+        const QString rx = dir.filePath(QStringLiteral("sys/wlan0/statistics/rx_bytes"));
+        const QString tx = dir.filePath(QStringLiteral("sys/wlan0/statistics/tx_bytes"));
+        QVERIFY(rewrite(rx, "1000\n") && rewrite(tx, "500\n"));
+
+        MetricRegistry registry(8);
+        NetMonitor net(registry, qPrintable(path), qPrintable(dir.filePath(QStringLiteral("sys"))));
+        // lo, eth0, wlan0 on the host; only wlan0 shown: 3 > 2 x 1 -> sysfs.
+        QVERIFY(net.readsSysfs());
+        QCOMPARE(net.interfaces().size(), std::size_t{1});
+        const auto& wlan = net.interfaces().front();
+
+        QVERIFY(rewrite(rx, "3000\n") && rewrite(tx, "900\n"));
+        const auto start = NetMonitor::Clock::now();
+        net.sampleAt(start + std::chrono::seconds(2));
+        QVERIFY(registry.history(wlan.rx).latest() > 0.0F);
+        QVERIFY(registry.history(wlan.rx).latest() <= 1000.0F); // 2000 B over >= 2 s
+        QVERIFY(registry.history(wlan.tx).latest() <= 200.0F);
+
+        QVERIFY(rewrite(rx, "garbage\n")); // unreadable: 0, and a new baseline after
+        net.sampleAt(start + std::chrono::seconds(3));
+        QCOMPARE(registry.history(wlan.rx).latest(), 0.0F);
+        QVERIFY(rewrite(rx, "9000\n"));
+        net.sampleAt(start + std::chrono::seconds(4));
+        QCOMPARE(registry.history(wlan.rx).latest(), 0.0F); // baseline only
+        QVERIFY(rewrite(rx, "9100\n"));
+        net.sampleAt(start + std::chrono::seconds(5));
+        QCOMPARE(registry.history(wlan.rx).latest(), 100.0F);
+    }
+
+    void netMonitorFindsInterfacesBeyondProcNetDevLimit()
+    {
+        // More interfaces than parseNetDev keeps: the physical one is listed last.
+        QByteArray dev = "Inter-|   Receive\n face |bytes    packets\n";
+        for (std::size_t i = 0; i < 80; ++i) {
+            dev += QByteArray("veth") + QByteArray::number(static_cast<qulonglong>(i)) +
+                   ": 1 2 0 0 0 0 0 0 3 4 0 0 0 0 0 0\n";
+        }
+        dev += "eth9: 1 2 0 0 0 0 0 0 3 4 0 0 0 0 0 0\n";
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("dev"));
+        QVERIFY(rewrite(path, dev));
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("sys/veth0")));
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("sys/eth9/device")));
+        QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("sys/eth9/statistics")));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("sys/eth9/statistics/rx_bytes")), "7\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("sys/eth9/statistics/tx_bytes")), "8\n"));
+
+        MetricRegistry registry(8);
+        NetMonitor net(registry, qPrintable(path), qPrintable(dir.filePath(QStringLiteral("sys"))));
+        QCOMPARE(net.interfaces().size(), std::size_t{1});
+        QCOMPARE(net.interfaces().front().name, std::string("eth9"));
+        QVERIFY(net.readsSysfs());
     }
 
     void netMonitorFallsBackToVirtualInterfaces()
@@ -678,9 +681,9 @@ private slots:
 
     void steadyStateSamplingDoesNotAllocate()
     {
-#if !QK_ALLOC_PROBE
-        QSKIP("allocation probe disabled under AddressSanitizer");
-#else
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
         auto cpu = std::make_unique<CpuMonitor>(registry, "/proc/stat"); // real kernel file
@@ -706,23 +709,59 @@ private slots:
         connect(&sampler, &Sampler::sampled, this, [&observed] { ++observed; });
 
         sampler.tick(); // warm-up: lets any lazy one-time growth happen
-        g_allocations = 0;
-        g_counting = true;
+        qk::test::AllocProbe::start();
         for (int i = 0; i < 50; ++i) {
             sampler.tick();
         }
-        g_counting = false;
-        QCOMPARE(g_allocations.load(), 0L);
+        const auto count = qk::test::AllocProbe::stop();
+        QCOMPARE(count.calls, 0L);
         QCOMPARE(observed, 51);
-        // Control: the probe really counts. The optimiser may elide a plain `new int`
-        // (allowed for new-expressions), so call the replaceable function explicitly and
-        // publish the pointer through a volatile.
-        g_counting = true;
-        void* volatile probe = ::operator new(sizeof(int));
-        g_counting = false;
-        ::operator delete(probe);
-        QCOMPARE(g_allocations.load(), 1L);
-#endif
+        // Control: the probe sees both C++ and C allocations. The optimiser may elide a plain
+        // `new int`, so call the functions explicitly and publish through volatiles.
+        qk::test::AllocProbe::start();
+        void* volatile cxx = ::operator new(sizeof(int));
+        void* volatile c = std::malloc(3); // NOLINT(cppcoreguidelines-no-malloc)
+        const auto control = qk::test::AllocProbe::stop();
+        ::operator delete(cxx);
+        std::free(c); // NOLINT(cppcoreguidelines-no-malloc)
+        QCOMPARE(control.calls, 2L);
+        // ... and allocations made inside the Qt libraries (QArrayData calls malloc there).
+        qk::test::AllocProbe::start();
+        const QByteArray inQt(100, 'x');
+        const auto qt = qk::test::AllocProbe::stop();
+        QVERIFY(qt.calls >= 1 && qt.bytes >= 100);
+    }
+
+    void steadyStateFixtureMonitorsDoNotAllocate()
+    {
+        // CI containers have no hwmon, battery or block devices: run those monitors on the
+        // fixture trees too, with threshold 0 so every hwmon sensor goes through the slow
+        // (phased, re-timed) path.
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        for (const char* tag : {"linux-6.18-x86_64-20cpu", "linux-6.18.18-manjaro-28cpu"}) {
+            auto hwmon = std::make_unique<HwmonMonitor>(
+                registry, std::string(QK_FIXTURES_DIR "/sys/") + tag + "/class/hwmon",
+                std::chrono::microseconds(0));
+            for (std::size_t i = 0; i < hwmon->sensors().size(); ++i) {
+                QVERIFY(hwmon->enable(i));
+            }
+            sampler.addMonitor(std::move(hwmon));
+        }
+        auto battery = std::make_unique<BatteryMonitor>(
+            registry, QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu/class/power_supply");
+        QVERIFY(battery->hasBattery());
+        sampler.addMonitor(std::move(battery));
+
+        sampler.tick(); // warm-up
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 2 * HwmonMonitor::kVerySlowPeriodTicks; ++i) {
+            sampler.tick();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
     }
 };
 

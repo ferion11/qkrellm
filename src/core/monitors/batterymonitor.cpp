@@ -36,7 +36,7 @@ std::vector<std::string> supplyDirs(const std::string& root)
 
 std::optional<std::string> readSmall(const std::string& path)
 {
-    sensors::ProcFile file(path.c_str(), kAttributeCapacity);
+    sensors::ProcFile file(path.c_str(), kAttributeCapacity, sensors::ProcFile::Mode::Attribute);
     if (const auto text = file.read()) {
         return std::string(*text);
     }
@@ -91,7 +91,8 @@ BatteryMonitor::BatteryMonitor(MetricRegistry& registry, const std::string& root
         using Type = sensors::PowerSupply::Type;
         const bool battery = kind.type == Type::Battery && !kind.deviceScope;
         if (battery || kind.type == Type::Mains || kind.type == Type::Usb) {
-            sensors::ProcFile file((dir + "/uevent").c_str(), kUeventCapacity);
+            sensors::ProcFile file((dir + "/uevent").c_str(), kUeventCapacity,
+                                   sensors::ProcFile::Mode::Attribute);
             if (file.isOpen()) {
                 m_hasBattery = m_hasBattery || battery;
                 m_files.push_back(std::move(file));

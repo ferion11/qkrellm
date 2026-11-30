@@ -52,6 +52,41 @@ private slots:
         QCOMPARE(file.capacity(), grown); // steady state: no further growth
     }
 
+    void attributeModeReadsOnce()
+    {
+        QTemporaryFile tmp;
+        QVERIFY(tmp.open());
+        QCOMPARE(tmp.write("42850\n"), 6);
+        tmp.flush();
+        ProcFile file(qPrintable(tmp.fileName()), 64, ProcFile::Mode::Attribute);
+        QCOMPARE(file.read().value_or("x"), std::string_view("42850\n"));
+        QCOMPARE(file.read().value_or("x"), std::string_view("42850\n"));
+
+        // Exactly the buffer size: not known to be complete, so the buffer grows.
+        ProcFile exact(qPrintable(tmp.fileName()), 6, ProcFile::Mode::Attribute);
+        QCOMPARE(exact.read().value_or("x"), std::string_view("42850\n"));
+        QCOMPARE(exact.capacity(), std::size_t{12});
+
+        QTemporaryFile empty;
+        QVERIFY(empty.open());
+        ProcFile none(qPrintable(empty.fileName()), 8, ProcFile::Mode::Attribute);
+        QCOMPARE(none.read().value_or("x"), std::string_view());
+    }
+
+    void reopenKeepsBuffer()
+    {
+        QTemporaryFile tmp;
+        QVERIFY(tmp.open());
+        QCOMPARE(tmp.write("1\n"), 2);
+        tmp.flush();
+        ProcFile file("/nonexistent/qkrellm/file", 64, ProcFile::Mode::Attribute);
+        QVERIFY(!file.isOpen());
+        QVERIFY(!file.reopen("/nonexistent/qkrellm/other"));
+        QVERIFY(file.reopen(qPrintable(tmp.fileName())));
+        QCOMPARE(file.read().value_or("x"), std::string_view("1\n"));
+        QCOMPARE(file.capacity(), std::size_t{64});
+    }
+
     void readsRealProcStat()
     {
         ProcFile file("/proc/stat");

@@ -80,7 +80,8 @@ DiskMonitor::DiskMonitor(MetricRegistry& registry, const std::string& sysBlock)
     }
 
     for (const std::string& name : chosen) {
-        sensors::ProcFile file(join(sysBlock, name, "/stat").c_str(), kStatCapacity);
+        sensors::ProcFile file(join(sysBlock, name, "/stat").c_str(), kStatCapacity,
+                               sensors::ProcFile::Mode::Attribute);
         const auto text = file.read();
         const auto stat = text ? sensors::parseBlockStat(*text) : std::nullopt;
         if (!stat) {

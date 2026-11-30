@@ -10,7 +10,7 @@ qkrellm exists to be light. These numbers are requirements (ADR 0006), checked b
 | Idle CPU | ≤ 0.2 % (2 ‰) of one core, default monitors (ADR 0013) | `/proc/<pid>/schedstat` delta over the window (ns) |
 | Startup | ≤ 150 ms | process start (`/proc/self/stat` starttime) → first paint, best of 5 |
 | Linked Qt modules | Core, Gui, Widgets only | `readelf -d` (CTest `budget.qt_modules`) |
-| Sampling hot path | zero heap allocations | review (`perf-reviewer`), heaptrack spot checks |
+| Sampling and UI refresh | zero heap allocations in our code | malloc-interposing probe in `tst_sampling` and `tst_panels` (Qt's own paint allocations bounded), heaptrack spot checks |
 
 RSS and PSS are logged for information; they are dominated by shared Qt/fontconfig pages.
 
@@ -116,6 +116,19 @@ Within the noise, possibly +0.05–0.1 ‰: classifying on the fastest of three 
 one keeps sensors near the 100 µs threshold (acpitz ~56 µs) at one read per tick, where one
 slow first read used to put them on a 10 s period. That is the intended behaviour; the
 threshold is what to tune if the cost matters. Startup 42 ms, private 2.8 MiB.
+
+### Review follow-ups (2026-11-30)
+
+- Chart scrolling A/B (xcb, release, 70 px panels, 12 × 40 s runs each, alternated):
+  `QWidget::scroll` + new column 1.34 ‰ median, full chart repaint 1.345 ‰; with scrolling
+  Qt allocated 181 times per tick in `tst_panels` (xcb) against 97, and private memory was
+  ~10 KiB higher. Scrolling was removed.
+- Qt allocations per tick in `tst_panels`' 4-panel window after the follow-ups: refresh 12,
+  paint ~70 (offscreen and xcb); our code: 0.
+- Network counters, thread CPU per read at 1 Hz (eth0 + wlan0 shown, 3 interfaces):
+  /proc/net/dev 60 µs; four `statistics/{rx,tx}_bytes` files 71–73 µs (each file queries
+  the driver). Hence sysfs only when the host has > 2 × as many interfaces as shown.
+- The extra EOF pread on sysfs attributes was ~0.5 µs per file; removed anyway.
 
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
