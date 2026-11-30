@@ -41,7 +41,7 @@ class ChartWidget final : public QWidget
 public:
     ChartWidget(const core::MetricRegistry& registry, std::vector<ChartSeries> series,
                 const Theme& theme, ChartScale scale = ChartScale::Fixed, double fixedMaximum = 1.0,
-                const TextRenderer* text = nullptr, QWidget* parent = nullptr);
+                const TextRenderer* text = nullptr, QWidget* parent = nullptr, int height = 0);
 
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;
@@ -69,6 +69,7 @@ private:
     ChartScale m_scale;
     double m_fixedMaximum;
     const TextRenderer* m_text;
+    int m_height; ///< px; from the theme when constructed with 0
     double m_lastScale = 1.0;
     std::uint64_t m_contentKey = 0; ///< what the last refresh() scheduled for painting
 };

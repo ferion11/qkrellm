@@ -25,6 +25,7 @@ enum class ValueFormat : std::uint8_t {
     Celsius, ///< temperature -> "54°C"
     Rpm,     ///< fan speed -> "2400rpm"
     Bytes,   ///< Bytes metric -> "3.2G", or "3.2G/62G" with PanelSpec::totalMetric when it fits
+    Number,  ///< rounded integer without unit -> "5300"
 };
 
 // The `{}` initializers keep GCC's -Wmissing-field-initializers quiet for designated
@@ -43,6 +44,7 @@ struct PanelSpec
     std::function<QStringView(TextBuffer&)> valueText{};
     ChartScale chartScale = ChartScale::Fixed;
     double chartMaximum = 1.0; ///< full height for ChartScale::Fixed
+    int chartHeight = 0;       ///< px; 0 = Theme::chartHeight
 };
 // NOLINTEND(readability-redundant-member-init)
 
@@ -60,6 +62,8 @@ public:
 
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] ChartWidget* chart() const { return m_chart; }
+    /// The value shows "used/total" when it fits (PanelSpec::totalMetric set).
+    [[nodiscard]] bool showsTotal() const { return m_totalMetric.has_value(); }
 
 protected:
     void paintEvent(QPaintEvent* event) override;

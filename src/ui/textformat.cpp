@@ -91,6 +91,23 @@ QStringView formatCelsius(TextBuffer& buffer, std::optional<float> celsius)
     return view(buffer, n);
 }
 
+QStringView formatNumber(TextBuffer& buffer, std::optional<float> value)
+{
+    constexpr float kLimit = 999999999.0F; // keeps the text short whatever the sensor reports
+    std::size_t n = 0;
+    if (!value || std::isnan(*value)) {
+        buffer.at(n++) = u'-';
+        buffer.at(n++) = u'-';
+    } else {
+        const long long whole = std::llround(std::clamp(*value, -kLimit, kLimit));
+        if (whole < 0) {
+            buffer.at(n++) = u'-';
+        }
+        appendUnsigned(buffer, n, whole < 0 ? -whole : whole);
+    }
+    return view(buffer, n);
+}
+
 QStringView formatRpm(TextBuffer& buffer, std::optional<float> rpm)
 {
     constexpr float kLimit = 999999.0F;

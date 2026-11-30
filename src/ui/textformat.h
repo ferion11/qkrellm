@@ -19,6 +19,8 @@ using TextBuffer = std::array<char16_t, 32>;
 
 /// Rounded whole RPM, e.g. "2400rpm" (negative clamps to 0); "--rpm" when there is no value.
 [[nodiscard]] QStringView formatRpm(TextBuffer& buffer, std::optional<float> rpm);
+/// Rounded integer without unit ("5300"); "--" when missing or NaN.
+[[nodiscard]] QStringView formatNumber(TextBuffer& buffer, std::optional<float> value);
 
 /// Hours and minutes, e.g. "1:05", "12:30" (rounded to the minute, capped at "99:59");
 /// "--:--" when there is no value (missing, NaN or negative).

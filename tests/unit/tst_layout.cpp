@@ -3,7 +3,9 @@
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
+#include "ui/chartwidget.h"
 #include "ui/mainwindow.h"
+#include "ui/panel.h"
 
 #include <QObject>
 #include <QTest>
@@ -88,6 +90,42 @@ private slots:
             QVERIFY(it != config.order.end());
         }
         QVERIFY(result.panelCount >= result.built.size());
+    }
+
+    void memOptions()
+    {
+        {
+            MetricRegistry registry(256);
+            Sampler sampler(std::chrono::milliseconds(1000));
+            MainWindow window(registry);
+            Config c = onlyKinds({PanelKind::Mem});
+            c.panel(PanelKind::Mem).chart = false;
+            c.panel(PanelKind::Mem).showTotal = false;
+            QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{1});
+            QVERIFY(window.panels().front()->chart() == nullptr);
+            QVERIFY(!window.panels().front()->showsTotal());
+        }
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({PanelKind::Mem});
+        c.panel(PanelKind::Mem).chartHeight = 12;
+        QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{1});
+        QVERIFY(window.panels().front()->showsTotal());
+        QCOMPARE(window.panels().front()->chart()->sizeHint().height(), 12);
+    }
+
+    void diskWithoutChart()
+    {
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({PanelKind::Disk});
+        c.panel(PanelKind::Disk).chart = false;
+        buildLayout(c, registry, sampler, window);
+        for (const auto* panel : window.panels()) { // none on a machine without disks
+            QVERIFY(panel->chart() == nullptr);
+        }
     }
 
     void unusedMonitorsAreNotCreated()

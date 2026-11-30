@@ -34,7 +34,7 @@ Panel::Panel(const core::MetricRegistry& registry, PanelSpec spec, const TextRen
     layout->setSpacing(0);
     if (!spec.series.empty()) {
         m_chart = new ChartWidget(registry, std::move(spec.series), theme, spec.chartScale,
-                                  spec.chartMaximum, &text, this);
+                                  spec.chartMaximum, &text, this, spec.chartHeight);
         layout->addWidget(m_chart);
     }
 }
@@ -97,6 +97,9 @@ Panel::HeaderText Panel::headerText(TextBuffer& labelBuffer, TextBuffer& buffer)
             break;
         case ValueFormat::Rpm:
             value = formatRpm(buffer, latest(m_valueMetric));
+            break;
+        case ValueFormat::Number:
+            value = formatNumber(buffer, latest(m_valueMetric));
             break;
         case ValueFormat::Bytes:
             if (m_totalMetric) {

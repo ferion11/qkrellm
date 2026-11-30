@@ -31,7 +31,7 @@ double chartAutoScale(double maximum)
 
 ChartWidget::ChartWidget(const core::MetricRegistry& registry, std::vector<ChartSeries> series,
                          const Theme& theme, ChartScale scale, double fixedMaximum,
-                         const TextRenderer* text, QWidget* parent)
+                         const TextRenderer* text, QWidget* parent, int height)
     : QWidget(parent)
     , m_registry(&registry)
     , m_series(std::move(series))
@@ -39,6 +39,7 @@ ChartWidget::ChartWidget(const core::MetricRegistry& registry, std::vector<Chart
     , m_scale(scale)
     , m_fixedMaximum(fixedMaximum > 0.0 ? fixedMaximum : 1.0)
     , m_text(text)
+    , m_height(height > 0 ? height : theme.chartHeight)
 {
     setAttribute(Qt::WA_OpaquePaintEvent);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -46,12 +47,12 @@ ChartWidget::ChartWidget(const core::MetricRegistry& registry, std::vector<Chart
 
 QSize ChartWidget::sizeHint() const
 {
-    return {m_theme->panelWidth, m_theme->chartHeight};
+    return {m_theme->panelWidth, m_height};
 }
 
 QSize ChartWidget::minimumSizeHint() const
 {
-    return {kMinimumWidth, m_theme->chartHeight};
+    return {kMinimumWidth, m_height};
 }
 
 float ChartWidget::sampleAt(const ChartSeries& series, std::size_t age) const

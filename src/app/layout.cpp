@@ -53,13 +53,22 @@ public:
         , m_theme(&window.theme())
     {}
 
-    /// Number of panels added for `kind`.
-    std::size_t build(PanelKind kind);
+    /// Number of panels added for `kind`, with that kind's options.
+    std::size_t build(PanelKind kind, const core::PanelConfig& options);
     void handOver(core::Sampler& sampler);
 
 private:
+    /// Adds a panel, applying the options every kind shares: chart on/off and height, and
+    /// "used/total" (defaults leave the spec as built).
     void add(ui::PanelSpec spec)
     {
+        if (!m_options->chart) {
+            spec.series.clear();
+        }
+        spec.chartHeight = m_options->chartHeight.value_or(0);
+        if (!m_options->showTotal) {
+            spec.totalMetric.reset();
+        }
         m_window->addPanel(std::move(spec));
         ++m_added;
     }
@@ -89,6 +98,7 @@ private:
     ui::MainWindow* m_window;
     const ui::Theme* m_theme;
     std::size_t m_added = 0;
+    const core::PanelConfig* m_options = nullptr; ///< options of the kind being built
     std::unique_ptr<core::CpuMonitor> m_cpu;
     std::unique_ptr<core::MemoryMonitor> m_mem;
     std::unique_ptr<core::DiskMonitor> m_disk;
@@ -172,8 +182,9 @@ core::SystemMonitor& Builder::system()
     return *m_system;
 }
 
-std::size_t Builder::build(PanelKind kind)
+std::size_t Builder::build(PanelKind kind, const core::PanelConfig& options)
 {
+    m_options = &options;
     const std::size_t before = m_added;
     switch (kind) {
     case PanelKind::Clock:
@@ -437,7 +448,7 @@ LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& regis
         if (!config.panel(kind).enabled) {
             continue;
         }
-        if (const std::size_t added = builder.build(kind); added > 0) {
+        if (const std::size_t added = builder.build(kind, config.panel(kind)); added > 0) {
             result.built.push_back(kind);
             result.panelCount += added;
         }

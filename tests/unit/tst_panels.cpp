@@ -19,6 +19,8 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <limits>
+
 using qk::core::MetricRegistry;
 using qk::core::MetricUnit;
 using qk::ui::BitmapTextRenderer;
@@ -31,6 +33,7 @@ using qk::ui::formatBytesOf;
 using qk::ui::formatCelsius;
 using qk::ui::formatDuration;
 using qk::ui::formatLoad;
+using qk::ui::formatNumber;
 using qk::ui::formatPair;
 using qk::ui::formatPercent;
 using qk::ui::formatRpm;
@@ -112,6 +115,37 @@ private slots:
         QCOMPARE(text(formatBytesOf(b, 5.5 * 1024 * 1024 * 1024, 62.0 * 1024 * 1024 * 1024)),
                  QStringLiteral("5.5G/62G"));
         QCOMPARE(text(formatBytesOf(b, std::nullopt, 1024.0)), QStringLiteral("--/1.0K"));
+    }
+
+    void formatsNumber()
+    {
+        TextBuffer b{};
+        QCOMPARE(text(formatNumber(b, 5300.4F)), QStringLiteral("5300"));
+        QCOMPARE(text(formatNumber(b, 0.5F)), QStringLiteral("1"));
+        QCOMPARE(text(formatNumber(b, std::nullopt)), QStringLiteral("--"));
+        QCOMPARE(text(formatNumber(b, std::numeric_limits<float>::quiet_NaN())),
+                 QStringLiteral("--"));
+    }
+
+    void chartHeightFromSpec()
+    {
+        MetricRegistry registry(8);
+        const auto m = registry.add({.id = "m", .label = "M", .unit = MetricUnit::Fraction});
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        const qk::ui::Panel headerOnly(registry, {.label = QStringLiteral("H")}, *r, theme);
+        const int header = headerOnly.sizeHint().height();
+        const qk::ui::Panel small(registry,
+                                  {.label = QStringLiteral("S"),
+                                   .series = {{.metric = m, .color = Qt::red}},
+                                   .chartHeight = 10},
+                                  *r, theme);
+        QCOMPARE(small.sizeHint().height(), header + 10);
+        const qk::ui::Panel normal(
+            registry, {.label = QStringLiteral("N"), .series = {{.metric = m, .color = Qt::red}}},
+            *r, theme);
+        QCOMPARE(normal.sizeHint().height(), header + theme.chartHeight);
     }
 
     void formatsTemperatureAndFan()
