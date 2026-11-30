@@ -9,6 +9,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <utility>
 
 namespace qk::core {
 
@@ -60,8 +61,12 @@ std::vector<PanelKind> readOrder(const Values& values, std::vector<std::string>&
     std::vector<PanelKind> order;
     if (values.contains(kOrderKey)) {
         // A comma list is a QStringList; a single name is a QString.
-        const QStringList items = values.value(kOrderKey).toStringList();
-        for (const QString& item : items) {
+        QStringList items = values.value(kOrderKey).toStringList();
+        if (items.size() == 1) {
+            // A quoted list ("cpu, mem") reaches us as one string: split it too.
+            items = items.front().split(u',', Qt::SkipEmptyParts);
+        }
+        for (const QString& item : std::as_const(items)) {
             const QByteArray name = item.trimmed().toLatin1();
             const auto kind = panelKindFromKey(
                 std::string_view(name.constData(), static_cast<std::size_t>(name.size())));

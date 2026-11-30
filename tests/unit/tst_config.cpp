@@ -130,6 +130,19 @@ private slots:
         QCOMPARE(load.warnings.size(), std::size_t{2}); // unknown "bogus", duplicate "cpu"
     }
 
+    void quotedOrderIsSplit()
+    {
+        // Hand-written INI often quotes values; QSettings then returns one string.
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\norder=\"uptime, cpu\"\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QCOMPARE(load.config.order.at(0), PanelKind::Uptime);
+        QCOMPARE(load.config.order.at(1), PanelKind::Cpu);
+        QVERIFY(load.warnings.empty());
+    }
+
     void badBooleansFallBack()
     {
         QTemporaryDir dir;
