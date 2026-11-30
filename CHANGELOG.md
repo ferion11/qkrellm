@@ -8,6 +8,9 @@ All notable changes to this project are documented here. Format:
 ## [Unreleased]
 
 ### Changed
+- `benchmarks/measure.sh --runs N` (default 3): fresh process per run; reports median CPU
+  with min/max and per-run values, checks the median CPU and the maximum private memory;
+  results.tsv gains cpu_min, cpu_max, runs and seconds columns.
 - Idle CPU budget 1 → 2 ‰ with the default monitor set (ADR 0013, amends 0006);
   `benchmarks/measure.sh` measures CPU exactly from schedstat (clock ticks rounded down had
   hidden overruns). Disks are read from /sys/block/<disk>/stat (`parseBlockStat`); battery

@@ -18,8 +18,8 @@ RSS and PSS are logged for information; they are dominated by shared Qt/fontconf
 
 ```sh
 cmake --preset release && cmake --build --preset release
-benchmarks/measure.sh --check                 # offscreen
-QT_QPA_PLATFORM=xcb benchmarks/measure.sh     # real X11 session
+benchmarks/measure.sh --check                 # offscreen; 3 runs x 10 s, median CPU checked
+QT_QPA_PLATFORM=xcb benchmarks/measure.sh --runs 5 --seconds 60   # real X11 session
 heaptrack -o /tmp/qkrellm/bench/heap /tmp/qkrellm/build/release/src/app/qkrellm
 valgrind --tool=massif --massif-out-file=/tmp/qkrellm/bench/massif.out \
     /tmp/qkrellm/build/release/src/app/qkrellm --exit-after-first-paint
@@ -92,6 +92,18 @@ Old commits rebuilt and measured back to back (xcb, release, 60 s, schedstat, tw
   per-read savings were measured in isolation, a total CPU gain was not demonstrated.
 - The earlier "main before battery 1.56 ‰" row came from a stash build whose result was not
   checked; use the table above instead.
+
+### Re-measured with `measure.sh --runs 5 --seconds 60` (2026-11-30, end of M2, 17bc3d9)
+
+After a reboot, quiet machine (load ≈ 0.1):
+
+| Platform | startup | private (max) | CPU median (min–max) |
+|---|---|---|---|
+| xcb | 45 ms | 2.8 MiB | 1.17 ‰ (1.09–1.27) |
+| offscreen | 24 ms | 2.5 MiB | 0.96 ‰ (0.85–1.05) |
+
+Same commit as the 1.52–1.69 ‰ of 2026-11-23: background load on the machine moves the
+figure more than most code changes do. Compare only runs taken in the same session.
 
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,

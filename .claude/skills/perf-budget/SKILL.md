@@ -12,13 +12,16 @@ private memory ≤ 16 MiB · idle CPU ≤ 0.2 % (2 ‰, ADR 0013) · startup ≤
 
 ```sh
 cmake --preset release && cmake --build --preset release
-benchmarks/measure.sh --check                       # offscreen (CI-comparable)
-QT_QPA_PLATFORM=xcb benchmarks/measure.sh --check   # real X11 (needs DISPLAY)
+benchmarks/measure.sh --check                       # offscreen, 3 runs x 10 s (CI-comparable)
+QT_QPA_PLATFORM=xcb benchmarks/measure.sh --check --runs 5 --seconds 60   # real X11
 ctest --preset release -R budget                     # linked Qt modules
 column -t /tmp/qkrellm/bench/results.tsv | tail     # history
 ```
 Compare against the previous row for the same platform and the baseline table in
 `docs/resource-budget.md`. Report the `measure.sh` line in the PR description.
+Idle CPU of one binary varies by up to ~0.7 ‰ between runs: compare medians with their
+min-max spread, and for A/B work alternate the two binaries (`--binary`) over several
+rounds instead of trusting one run each.
 
 ## Investigate a regression
 

@@ -105,8 +105,7 @@ This file is the **handoff point between sessions**. Update the checkboxes and t
 
 M2 is complete. Before or during M3:
 
-1. CPU headroom is only ~0.3–0.5 ‰ (budget 2 ‰) and runs vary by ~0.7 ‰: make
-   `measure.sh` take several runs before optimising or adding per-tick work.
+1. ~~Make `measure.sh` take several runs~~ — done (`--runs`, median checked).
 2. Second-machine fixtures still missing: hwmon + power_supply (`tests/fixtures/capture-sys.sh
    <tag>`), /proc/meminfo, /proc/self/mounts and /proc/loadavg (`tests/fixtures/capture.sh`).
    The meminfo swap fixture is the same machine with swap enabled.
