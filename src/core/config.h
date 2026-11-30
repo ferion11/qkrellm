@@ -66,6 +66,16 @@ struct PanelConfig
 /// empty for the other kinds.
 [[nodiscard]] std::string_view devicesKey(PanelKind kind);
 
+/// Main window behaviour ([Window]). Defaults: a normal window; the tray icon is off by
+/// default and outside the resource budget (ADR 0014).
+struct WindowConfig
+{
+    bool decorations = true; ///< false: no title bar; moved by dragging it
+    bool skipTaskbar = false;
+    bool alwaysOnTop = false;
+    bool trayIcon = false;
+};
+
 /// The user's configuration (docs/configuration.md). Plain data; defaults reproduce the
 /// layout qkrellm had before it was configurable.
 struct Config
@@ -74,6 +84,7 @@ struct Config
 
     std::vector<PanelKind> order; ///< every kind exactly once, top to bottom
     std::array<PanelConfig, kPanelKindCount> panels{};
+    WindowConfig window{};
 
     [[nodiscard]] PanelConfig& panel(PanelKind kind);
     [[nodiscard]] const PanelConfig& panel(PanelKind kind) const;

@@ -209,6 +209,41 @@ void readPanel(const Values& values, PanelKind kind, PanelConfig& panel,
     }
 }
 
+/// [Window] booleans and their WindowConfig members.
+struct WindowOption
+{
+    std::string_view key;
+    bool WindowConfig::* member = nullptr;
+};
+constexpr std::array<WindowOption, 4> kWindowOptions{
+    {
+        {.key = "decorations", .member = &WindowConfig::decorations},
+        {.key = "skipTaskbar", .member = &WindowConfig::skipTaskbar},
+        {.key = "alwaysOnTop", .member = &WindowConfig::alwaysOnTop},
+        {.key = "trayIcon", .member = &WindowConfig::trayIcon},
+    },
+};
+
+QString windowKey(std::string_view key)
+{
+    return QStringLiteral("Window/") + latin1(key);
+}
+
+void readWindow(const Values& values, WindowConfig& window, std::vector<std::string>& warnings)
+{
+    for (const WindowOption& o : kWindowOptions) {
+        const QString key = windowKey(o.key);
+        if (!values.contains(key)) {
+            continue;
+        }
+        if (const auto value = parseBool(values.value(key).toString())) {
+            window.*o.member = *value;
+        } else {
+            warnings.push_back(key.toStdString() + ": expected true or false");
+        }
+    }
+}
+
 void writePanel(QSettings& settings, PanelKind kind, const PanelConfig& panel)
 {
     const unsigned options = optionsOf(kind);
@@ -349,6 +384,7 @@ ConfigLoad loadConfig(const QSettings& settings)
         const auto kind = static_cast<PanelKind>(i);
         readPanel(values, kind, load.config.panel(kind), load.warnings);
     }
+    readWindow(values, load.config.window, load.warnings);
     return load;
 }
 
@@ -366,6 +402,9 @@ bool saveConfig(const Config& config, QSettings& settings)
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
         writePanel(settings, kind, config.panel(kind));
+    }
+    for (const WindowOption& o : kWindowOptions) {
+        settings.setValue(windowKey(o.key), config.window.*o.member);
     }
     settings.sync();
     return settings.status() == QSettings::NoError;

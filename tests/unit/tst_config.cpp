@@ -56,7 +56,9 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 
 bool sameConfig(const Config& a, const Config& b)
 {
-    if (a.order != b.order) {
+    if (a.order != b.order || a.window.decorations != b.window.decorations ||
+        a.window.skipTaskbar != b.window.skipTaskbar ||
+        a.window.alwaysOnTop != b.window.alwaysOnTop || a.window.trayIcon != b.window.trayIcon) {
         return false;
     }
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
@@ -266,6 +268,42 @@ private slots:
         QCOMPARE(load.config.panel(PanelKind::Mem).label, std::string("RAM"));
         QVERIFY(load.config.panel(PanelKind::Clock).label.empty()); // clock has no label key
         QCOMPARE(load.warnings.size(), std::size_t{1});             // a.b.temp1 repeated
+    }
+
+    void windowRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        Config c = defaultConfig();
+        c.window = {
+            .decorations = false, .skipTaskbar = true, .alwaysOnTop = true, .trayIcon = true};
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        QVERIFY(sameConfig(load.config, c));
+        QVERIFY(readText(path).contains("[Window]"));
+    }
+
+    void windowDefaults()
+    {
+        const auto w = defaultConfig().window;
+        QVERIFY(w.decorations && !w.skipTaskbar && !w.alwaysOnTop && !w.trayIcon);
+    }
+
+    void badWindowValue()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[Window]\nalwaysOnTop=maybe\ntrayIcon=true\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(!load.config.window.alwaysOnTop);
+        QVERIFY(load.config.window.trayIcon);
+        QCOMPARE(load.warnings.size(), std::size_t{1});
     }
 
     void devicesKeyNames()
