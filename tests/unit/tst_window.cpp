@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QIcon>
 #include <QMenu>
 #include <QObject>
 #include <QRegularExpression>
@@ -16,6 +17,7 @@
 #include <algorithm>
 
 using qk::app::createAppMenu;
+using qk::app::createTrayIcon;
 using qk::app::loadWindowPosition;
 using qk::app::saveWindowPosition;
 using qk::app::windowFlagsFor;
@@ -94,6 +96,19 @@ private slots:
         QVERIFY(quit != actions.end());
         QVERIFY((*quit)->isEnabled());
         // Triggering it would quit the test runner; the connection is checked by hand.
+    }
+
+    void trayAbsentIsHarmless()
+    {
+        // The offscreen platform has no system tray.
+        QWidget window;
+        QMenu* menu = createAppMenu(&window);
+        QVERIFY(createTrayIcon(window, menu) == nullptr);
+    }
+
+    void appIconLoads()
+    {
+        QVERIFY(!QIcon(QStringLiteral(":/qkrellm/icons/qkrellm-64.png")).isNull());
     }
 };
 

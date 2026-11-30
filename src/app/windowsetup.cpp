@@ -9,6 +9,7 @@
 #include <QMenu>
 #include <QScreen>
 #include <QSettings>
+#include <QSystemTrayIcon>
 #include <QWidget>
 
 namespace qk::app {
@@ -77,6 +78,29 @@ QMenu* createAppMenu(QWidget* parent)
     QAction* quit = menu->addAction(QCoreApplication::translate("qkrellm", "Quit"));
     QObject::connect(quit, &QAction::triggered, qApp, &QCoreApplication::quit);
     return menu;
+}
+
+QIcon appIcon()
+{
+    return QIcon(QStringLiteral(":/qkrellm/icons/qkrellm-64.png"));
+}
+
+QSystemTrayIcon* createTrayIcon(QWidget& window, QMenu* menu)
+{
+    if (!QSystemTrayIcon::isSystemTrayAvailable()) {
+        return nullptr;
+    }
+    auto* tray = new QSystemTrayIcon(appIcon(), &window);
+    tray->setToolTip(QStringLiteral("qkrellm"));
+    tray->setContextMenu(menu);
+    QObject::connect(tray, &QSystemTrayIcon::activated, &window,
+                     [&window](QSystemTrayIcon::ActivationReason reason) {
+                         if (reason == QSystemTrayIcon::Trigger) {
+                             window.setVisible(!window.isVisible());
+                         }
+                     });
+    tray->show();
+    return tray;
 }
 
 } // namespace qk::app

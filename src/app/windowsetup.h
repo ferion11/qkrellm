@@ -3,6 +3,7 @@
 
 #include "core/config.h"
 
+#include <QIcon>
 #include <QPoint>
 #include <QString>
 #include <Qt>
@@ -11,6 +12,7 @@
 #include <optional>
 
 class QMenu;
+class QSystemTrayIcon;
 class QWidget;
 
 namespace qk::app {
@@ -37,5 +39,14 @@ bool saveWindowPosition(const QString& statePath, QPoint position);
 /// The menu shared by the window's right click and the tray icon: Quit (Preferences comes
 /// with the preferences window). Owned by `parent`.
 [[nodiscard]] QMenu* createAppMenu(QWidget* parent);
+
+/// The application icon (:/qkrellm/icons/qkrellm-64.png, rendered once from the SVG in
+/// packaging/: no SVG support at run time).
+[[nodiscard]] QIcon appIcon();
+
+/// A tray icon with `menu`, or nullptr when there is no system tray (no StatusNotifier host
+/// nor XEmbed tray). A left click shows or hides `window`. Owned by `window`. Optional and off
+/// by default: outside the resource budget (ADR 0014).
+QSystemTrayIcon* createTrayIcon(QWidget& window, QMenu* menu);
 
 } // namespace qk::app

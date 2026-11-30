@@ -75,6 +75,10 @@ int main(int argc, char* argv[])
     window.setWindowFlags(qk::app::windowFlagsFor(config.window, window.windowFlags()));
     QMenu* menu = qk::app::createAppMenu(&window);
     window.addActions(menu->actions()); // right click on the window
+    window.setWindowIcon(qk::app::appIcon());
+    if (config.window.trayIcon && qk::app::createTrayIcon(window, menu) == nullptr) {
+        qWarning("qkrellm: no system tray available; the tray icon is not shown");
+    }
     window.setContextMenuPolicy(Qt::ActionsContextMenu);
     // The compositor places windows on Wayland: nothing to restore or save there.
     if (QGuiApplication::platformName() != u"wayland") {
