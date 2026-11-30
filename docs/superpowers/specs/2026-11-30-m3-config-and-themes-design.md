@@ -1,7 +1,7 @@
 # M3 — Configuration, preferences, window behaviour and themes (design)
 
 - **Date:** 2026-11-30
-- **Status:** Draft for maintainer review (decisions of 2026-11-30 included)
+- **Status:** Approved by the maintainer (2026-11-30)
 - **Milestone:** M3 in `docs/roadmap.md` (absorbs the M5 window-behaviour item)
 
 ## 1. Intent
@@ -34,7 +34,7 @@ On the development laptop (i7-12700H, 20 logical CPUs, X11):
 | Uptime | as today |
 
 Window: no system decorations, not listed in the taskbar, always on top, with a tray icon
-(default on, unless it breaks the budget — section 6.5) offering Preferences and Quit.
+offering Preferences and Quit (the maintainer turns it on; off by default — section 6.5).
 
 ## 2. Goals
 
@@ -47,7 +47,7 @@ Window: no system decorations, not listed in the taskbar, always on top, with a 
 5. Per-CPU charts (one per logical CPU), in addition to or instead of the aggregate chart.
 6. Window options: no decorations (window moved by dragging it), not in the taskbar, always
    on top; position remembered.
-7. A tray icon, on by default, with Preferences and Quit; the same menu on right-click over
+7. A tray icon, off by default, with Preferences and Quit; the same menu on right-click over
    the window.
 8. Themes: colours, sizes and font choice only — no images (section 8). One or two built-in
    themes; user themes from a directory.
@@ -76,8 +76,8 @@ Window: no system decorations, not listed in the taskbar, always on top, with a 
 - The default path pays for configuration: Qt's font database populated, or private memory /
   startup moving, before the preferences window is opened. `tst_bitmaptext` keeps guarding
   this.
-- Idle CPU over budget (2 ‰, ADR 0013) with the default configuration — including the tray
-  icon, which is on by default.
+- Idle CPU over budget (2 ‰, ADR 0013) with the default configuration (which has no tray
+  icon).
 - A broken or hand-edited config file prevents startup or crashes: bad values fall back to
   defaults with a warning.
 - An upgrade loses the user's settings (missing migration).
@@ -119,7 +119,7 @@ timeFormat=HH:mm
 decorations=true
 skipTaskbar=false
 alwaysOnTop=false
-trayIcon=true
+trayIcon=false              ; off by default and outside the budget (6.5)
 position=@Point(100 100)    ; saved on move/exit; absent = let the WM place it
 
 [cpu]
@@ -217,10 +217,10 @@ needs no new library; otherwise document the limitation.
 - Closing the window quits, as today. With decorations off, Quit is in the menus.
 - Qt talks to the panel over D-Bus (StatusNotifierItem) or XEmbed. libQt6DBus is already
   loaded indirectly through QtGui; the binary must still link only Core/Gui/Widgets
-  (`budget.qt_modules`). **Measure** idle CPU and private memory with the tray on. Decided
-  by the maintainer: the budget wins. If the default configuration with the tray exceeds
-  2 ‰ idle CPU (or the memory/startup limits), `trayIcon` defaults to **false** instead and
-  the user enables it in the preferences; the budget is not raised for it.
+  (`budget.qt_modules`). Decided by the maintainer: the tray icon is **off by default** and
+  **outside the resource budget** — the budget applies to the default configuration, which
+  has no tray. Still measure idle CPU and private memory with it on and record them in
+  `docs/resource-budget.md`, so users know what it costs.
 - No tray available (no StatusNotifier host): `QSystemTrayIcon::isSystemTrayAvailable()`
   false → no icon, window menu still works.
 
@@ -290,7 +290,7 @@ needs no new library; otherwise document the limitation.
    options editable in the file, applied at startup.
 2. Per-CPU charts, sensor/interface/mount selection, value options (fan unit, mem total,
    chart on/off and height), absent devices, ISO 9660 default.
-3. Window options + drag to move + window menu + tray icon (with the budget measurement).
+3. Window options + drag to move + window menu + tray icon (cost measured and recorded).
 4. Preferences window with Apply.
 5. Themes (`theme.ini`, built-ins, ADR) and font option; clock formats.
 6. WiFi monitor.
