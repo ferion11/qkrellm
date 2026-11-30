@@ -15,6 +15,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -497,6 +498,31 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(!FilesystemMonitor::isMountPoint(dir.path().toStdString()));
         QVERIFY(!FilesystemMonitor::isMountPoint("/nonexistent/qkrellm"));
+    }
+
+    void mountCheckNeedsNoReadPermission()
+    {
+        // e.g. an ESP mounted with umask=0077, or debugfs: statvfs works without read
+        // permission on the mount root, so the check must too.
+        QFile mounts(QStringLiteral("/proc/self/mounts"));
+        QVERIFY(mounts.open(QIODevice::ReadOnly));
+        QString unreadable;
+        for (const QByteArray& line : mounts.readAll().split('\n')) {
+            const QList<QByteArray> f = line.split(' ');
+            if (f.size() < 2) {
+                continue;
+            }
+            const QString target = QString::fromUtf8(f[1]);
+            const QFileInfo info(target);
+            if (info.isDir() && !info.isReadable() && !target.contains(u'\\')) {
+                unreadable = target;
+                break;
+            }
+        }
+        if (unreadable.isEmpty()) {
+            QSKIP("no mount root unreadable by this user here");
+        }
+        QVERIFY2(FilesystemMonitor::isMountPoint(unreadable.toStdString()), qPrintable(unreadable));
     }
 
     void hwmonMonitorFromFixtureTree()

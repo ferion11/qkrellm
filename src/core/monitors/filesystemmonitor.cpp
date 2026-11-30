@@ -3,6 +3,7 @@
 
 #include "sensors/procfile.h"
 
+#include <cerrno>
 #include <limits>
 #include <utility>
 
@@ -31,9 +32,19 @@ bool FilesystemMonitor::isMountPoint(const std::string& path)
     if (path == "/") {
         return true;
     }
+    // Linux >= 5.8 says it directly; needs no read permission on the mount root (an ESP
+    // mounted with umask=0077) and recognises bind mounts of the same filesystem.
+    struct statx stx{};
+    if (::statx(AT_FDCWD, path.c_str(), AT_NO_AUTOMOUNT, STATX_BASIC_STATS, &stx) != 0) {
+        return false; // does not exist (or cannot be reached at all)
+    }
+    if ((stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) != 0) {
+        return (stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) != 0;
+    }
+    // Older kernels: on another device than its parent. Unreadable: let statvfs decide.
     const int fd = ::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (fd < 0) {
-        return false;
+        return errno == EACCES;
     }
     struct stat self{};
     struct stat parent{};

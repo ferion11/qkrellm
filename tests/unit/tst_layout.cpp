@@ -10,6 +10,7 @@
 
 #include <QFile>
 #include <QObject>
+#include <QRegularExpression>
 #include <QTest>
 
 #include <algorithm>
@@ -177,6 +178,10 @@ private slots:
         MainWindow window(registry);
         Config c = onlyKinds({PanelKind::Sensors});
         c.panel(PanelKind::Sensors).devices = {"missing.hwmon99.temp1"};
+        // A typo and a driver not loaded yet look alike: say so once, at startup.
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral(
+                                 "sensors/show: 'missing\\.hwmon99\\.temp1' not present")));
         QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{1});
     }
 

@@ -49,7 +49,8 @@ public:
 
     /// The real statvfs(3).
     [[nodiscard]] static std::optional<sensors::FsUsage> statvfs(const std::string& path);
-    /// The real check: "/" or a directory on another device than its parent (no allocation).
+    /// The real check (no allocation): statx's STATX_ATTR_MOUNT_ROOT, or on kernels without
+    /// it a directory on another device than its parent.
     [[nodiscard]] static bool isMountPoint(const std::string& path);
 
 private:

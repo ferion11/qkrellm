@@ -56,7 +56,8 @@ One section per type, named by its key:
 | `uptime` | time since boot |
 
 Every section accepts `enabled` (default `true`, `false` for `wifi`). Booleans are `true`,
-`false`, `1` or `0` (any case). Section and key names are lower case as written here.
+`false`, `1` or `0` (any case). Section and key names are case-sensitive: write them
+exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 
 | Section | Key | Default | Meaning |
 |---|---|---|---|
@@ -79,9 +80,11 @@ repeats reported. An empty or absent list means the automatic choice:
 - `fs`: local disk filesystems (block devices; not squashfs, ISO 9660 or FUSE), each device
   once.
 
-A configured device that does not exist shows "--": an interface that is down, a sensor
-whose driver is not loaded (looked for again every 30 s), a mount point that is not mounted
-(never the usage of the filesystem underneath). A type whose data does not exist on the
+A configured device that does not exist shows "--": an interface that has not appeared since
+qkrellm started (one that disappears later reads 0 until it is back), a sensor whose driver
+is not loaded (reported once on stderr with the ids that are present, and looked for again
+every 30 s), a mount point that is not mounted (never the usage of the filesystem
+underneath). A type whose data does not exist on the
 machine (no battery, no swap) shows nothing even if enabled.
 
 ### Sensor ids

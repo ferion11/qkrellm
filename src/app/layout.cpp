@@ -435,6 +435,13 @@ void Builder::addSensors()
                 qWarning("qkrellm: config: sensors/show: malformed sensor id '%s'", id.c_str());
                 continue;
             }
+            std::string present;
+            for (std::size_t i = 0; i < h.sensors().size(); ++i) {
+                present += (i == 0 ? "" : ", ") + h.sensorId(i);
+            }
+            qWarning("qkrellm: config: sensors/show: '%s' not present; looking for it every "
+                     "%d s (present: %s)",
+                     id.c_str(), core::HwmonMonitor::kRetryTicks, present.c_str());
             const bool temp = id.substr(id.rfind('.') + 1).starts_with("temp");
             add({
                 .label = QString::fromStdString(id.substr(0, id.find('.'))),
