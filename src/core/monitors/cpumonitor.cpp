@@ -28,12 +28,16 @@ CpuMonitor::CpuMonitor(MetricRegistry& registry, const char* path)
             const std::string n = std::to_string(i);
             const MetricHandle handle = registry.add(
                 {.id = "cpu" + n + ".busy", .label = "CPU" + n, .unit = MetricUnit::Fraction});
-            const MetricHandle user = registry.add({.id = "cpu" + n + ".user",
-                                                    .label = "CPU" + n + " user",
-                                                    .unit = MetricUnit::Fraction});
-            const MetricHandle system = registry.add({.id = "cpu" + n + ".system",
-                                                      .label = "CPU" + n + " sys",
-                                                      .unit = MetricUnit::Fraction});
+            const MetricHandle user = registry.add({
+                .id = "cpu" + n + ".user",
+                .label = "CPU" + n + " user",
+                .unit = MetricUnit::Fraction,
+            });
+            const MetricHandle system = registry.add({
+                .id = "cpu" + n + ".system",
+                .label = "CPU" + n + " sys",
+                .unit = MetricUnit::Fraction,
+            });
             m_perCpu.push_back({.index = index, .handle = handle, .user = user, .system = system});
         }
     }

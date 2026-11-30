@@ -137,9 +137,11 @@ private slots:
         const qk::ui::Panel headerOnly(registry, {.label = QStringLiteral("H")}, *r, theme);
         const int header = headerOnly.sizeHint().height();
         const qk::ui::Panel small(registry,
-                                  {.label = QStringLiteral("S"),
-                                   .series = {{.metric = m, .color = Qt::red}},
-                                   .chartHeight = 10},
+                                  {
+                                      .label = QStringLiteral("S"),
+                                      .series = {{.metric = m, .color = Qt::red}},
+                                      .chartHeight = 10,
+                                  },
                                   *r, theme);
         QCOMPARE(small.sizeHint().height(), header + 10);
         const qk::ui::Panel normal(

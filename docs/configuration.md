@@ -8,7 +8,8 @@ qkrellm reads one INI file at startup:
 There is nothing to set up: **without a file every option has its default**, and qkrellm
 does not create the file on its own. Problems never stop qkrellm: an unknown key is
 ignored, an invalid value is replaced by its default and reported once on stderr
-(`qkrellm: config: ...`).
+(`qkrellm: config: ...`). A syntax error that breaks the INI format (e.g. an unclosed
+`[section`) makes qkrellm ignore the whole file, with a warning.
 
 Design and later additions (preferences window, window options, themes): M3 design in
 `docs/superpowers/specs/2026-11-30-m3-config-and-themes-design.md`; format decisions in
@@ -54,14 +55,45 @@ One section per type, named by its key:
 | `battery` | battery charge and time (only if there is a battery) |
 | `uptime` | time since boot |
 
-Each section accepts:
+Every section accepts `enabled` (default `true`, `false` for `wifi`). Booleans are `true`,
+`false`, `1` or `0` (any case). Section and key names are lower case as written here.
 
-| Key | Default | Values |
-|---|---|---|
-| `enabled` | `true` (`false` for `wifi`) | `true`, `false`, `1`, `0` (any case) |
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| `cpu` | `aggregate` | `true` | the all-CPU chart ("CPU") |
+| | `perCpu` | `false` | one chart per logical CPU ("CPU0", "CPU1", ...) |
+| `cpu`, `mem`, `swap`, `disk`, `net`, `sensors` | `chart` | `true` | draw the chart (for `sensors`: the CPU temperature chart) |
+| | `chartHeight` | theme (36) | chart height in px, 4–200 |
+| `mem`, `swap` | `showTotal` | `true` | "7.1G/62G" rather than "7.1G" |
+| `sensors` | `fanUnit` | `true` | "5300rpm" rather than "5300" |
+| `sensors` | `show` | automatic | sensor ids to show, in order (below) |
+| `net` | `interfaces` | automatic | interface names to show, in order |
+| `fs` | `mounts` | automatic | mount points to show, in order (any filesystem, tmpfs too) |
 
-A type whose data does not exist on the machine (no battery, no swap) shows nothing even if
-enabled.
+Lists are comma-separated (`mounts=/tmp, /var/tmp/portage`); empty items are skipped and
+repeats reported. An empty or absent list means the automatic choice:
+
+- `sensors`: the CPU temperature (as a chart), the first temperature of every other chip,
+  and every fan;
+- `net`: every interface backed by a device (not `lo`, bridges, veth, tun...);
+- `fs`: local disk filesystems (block devices; not squashfs, ISO 9660 or FUSE), each device
+  once.
+
+A configured device that does not exist shows "--": an interface that is down, a sensor
+whose driver is not loaded (looked for again every 30 s), a mount point that is not mounted
+(never the usage of the filesystem underneath). A type whose data does not exist on the
+machine (no battery, no swap) shows nothing even if enabled.
+
+### Sensor ids
+
+`<chip>.<device>.<temp|fan><N>`, stable across boots (unlike `hwmonN` numbers), from
+`/sys/class/hwmon/hwmon*/`: `name` is the chip, the `device` link's target the device (or
+`hwmonN` when there is none), `temp<N>_input` / `fan<N>_input` the input. Examples:
+`acpitz.thermal_zone0.temp1`, `coretemp.coretemp.0.temp2` (its `temp2_label` is "Core 0"),
+`asus.asus-nb-wmi.fan1`. When several temperatures of one chip are shown, each row shows the
+sensor's own label ("Core 0") instead of the chip name.
+
+A complete example: `docs/examples/qkrellm-maintainer.conf`.
 
 ## Versions and migrations
 
@@ -74,4 +106,5 @@ enabled.
 ## Tests and benchmarks
 
 CTest and `benchmarks/measure.sh` run qkrellm with an empty `XDG_CONFIG_HOME`, so a
-developer's own configuration never changes their results.
+developer's own configuration never changes their results (on xcb this also leaves out the
+user's Qt and fontconfig settings). `measure.sh --config FILE` measures a given file.

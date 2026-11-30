@@ -41,18 +41,17 @@ QString sectionKey(PanelKind kind, std::string_view key)
 }
 
 /// Which options each kind has in the file.
-enum Option : std::uint8_t {
-    kChart = 1U << 0U,
-    kChartHeight = 1U << 1U,
-    kShowTotal = 1U << 2U,
-    kAggregate = 1U << 3U,
-    kPerCpu = 1U << 4U,
-    kFanUnit = 1U << 5U,
-};
+constexpr unsigned kAlways = 0U; ///< every kind (enabled)
+constexpr unsigned kChart = 1U << 0U;
+constexpr unsigned kChartHeight = 1U << 1U;
+constexpr unsigned kShowTotal = 1U << 2U;
+constexpr unsigned kAggregate = 1U << 3U;
+constexpr unsigned kPerCpu = 1U << 4U;
+constexpr unsigned kFanUnit = 1U << 5U;
 
-std::uint8_t optionsOf(PanelKind kind)
+unsigned optionsOf(PanelKind kind)
 {
-    constexpr std::uint8_t kCharts = kChart | kChartHeight;
+    constexpr unsigned kCharts = kChart | kChartHeight;
     switch (kind) {
     case PanelKind::Cpu:
         return kCharts | kAggregate | kPerCpu;
@@ -65,25 +64,27 @@ std::uint8_t optionsOf(PanelKind kind)
     case PanelKind::Sensors:
         return kCharts | kFanUnit;
     default:
-        return 0;
+        return 0U;
     }
 }
 
 /// The boolean options and their PanelConfig members.
 struct BoolOption
 {
-    Option option;
+    unsigned option = kAlways;
     std::string_view key;
-    bool PanelConfig::* member;
+    bool PanelConfig::* member = nullptr;
 };
-constexpr std::array<BoolOption, 6> kBoolOptions{{
-    {.option = kChart, .key = "chart", .member = &PanelConfig::chart},
-    {.option = kShowTotal, .key = "showTotal", .member = &PanelConfig::showTotal},
-    {.option = kAggregate, .key = "aggregate", .member = &PanelConfig::aggregate},
-    {.option = kPerCpu, .key = "perCpu", .member = &PanelConfig::perCpu},
-    {.option = kFanUnit, .key = "fanUnit", .member = &PanelConfig::fanUnit},
-    {.option = static_cast<Option>(0), .key = "enabled", .member = &PanelConfig::enabled},
-}};
+constexpr std::array<BoolOption, 6> kBoolOptions{
+    {
+        {.option = kChart, .key = "chart", .member = &PanelConfig::chart},
+        {.option = kShowTotal, .key = "showTotal", .member = &PanelConfig::showTotal},
+        {.option = kAggregate, .key = "aggregate", .member = &PanelConfig::aggregate},
+        {.option = kPerCpu, .key = "perCpu", .member = &PanelConfig::perCpu},
+        {.option = kFanUnit, .key = "fanUnit", .member = &PanelConfig::fanUnit},
+        {.option = kAlways, .key = "enabled", .member = &PanelConfig::enabled},
+    },
+};
 
 /// Every key of the file ("Section/key" -> value). Migrations rewrite this copy, never the
 /// file: only saveConfig() writes.
@@ -153,10 +154,10 @@ std::vector<PanelKind> readOrder(const Values& values, std::vector<std::string>&
 void readPanel(const Values& values, PanelKind kind, PanelConfig& panel,
                std::vector<std::string>& warnings)
 {
-    const std::uint8_t options = optionsOf(kind);
+    const unsigned options = optionsOf(kind);
     for (const BoolOption& o : kBoolOptions) {
         const QString key = sectionKey(kind, o.key);
-        if ((o.option != 0 && (options & o.option) == 0) || !values.contains(key)) {
+        if ((o.option != kAlways && (options & o.option) == 0) || !values.contains(key)) {
             continue;
         }
         if (const auto value = parseBool(values.value(key).toString())) {
@@ -195,9 +196,9 @@ void readPanel(const Values& values, PanelKind kind, PanelConfig& panel,
 
 void writePanel(QSettings& settings, PanelKind kind, const PanelConfig& panel)
 {
-    const std::uint8_t options = optionsOf(kind);
+    const unsigned options = optionsOf(kind);
     for (const BoolOption& o : kBoolOptions) {
-        if (o.option == 0 || (options & o.option) != 0) {
+        if (o.option == kAlways || (options & o.option) != 0) {
             settings.setValue(sectionKey(kind, o.key), panel.*o.member);
         }
     }

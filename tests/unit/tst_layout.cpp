@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "allocprobe.h"
 #include "app/layout.h"
 #include "core/config.h"
 #include "core/metricregistry.h"
@@ -177,6 +178,45 @@ private slots:
         Config c = onlyKinds({PanelKind::Sensors});
         c.panel(PanelKind::Sensors).devices = {"missing.hwmon99.temp1"};
         QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{1});
+    }
+
+    void configBuiltLayoutDoesNotAllocate()
+    {
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry); // hidden: measures our refresh code, not Qt's painting
+        Config c = defaultConfig();
+        auto& cpu = c.panel(PanelKind::Cpu);
+        cpu.perCpu = true;
+        cpu.chartHeight = 10;
+        c.panel(PanelKind::Sensors).devices = {
+            "acpitz.thermal_zone0.temp1",
+            "missing.hwmon99.temp1",
+        };
+        c.panel(PanelKind::Fs).devices = {"/", "/nonexistent-qk"};
+        c.panel(PanelKind::Net).devices = {"lo", "nonexistent0"};
+        c.panel(PanelKind::Mem).chart = false;
+        c.panel(PanelKind::Mem).showTotal = false;
+        buildLayout(c, registry, sampler, window);
+        // Warm-up: the first ticks open files lazily and run the missing-sensor rediscovery
+        // (hwmon tick 0); the next one is at tick kRetryTicks (30), outside the window.
+        for (int i = 0; i < 2; ++i) {
+            sampler.tick();
+            window.refresh();
+        }
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 20; ++i) {
+            sampler.tick();
+            window.refresh();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
+        // Control: the probe does count in this binary (here, inside QtCore).
+        qk::test::AllocProbe::start();
+        const QByteArray control(100, 'x');
+        QVERIFY(qk::test::AllocProbe::stop().calls >= 1);
     }
 
     void unusedMonitorsAreNotCreated()

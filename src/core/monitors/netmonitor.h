@@ -34,7 +34,7 @@ public:
 
     /// `interfaces` non-empty: exactly these, in this order (configured selection); one not
     /// seen yet pushes nothing (shown as "--"). Empty: the automatic choice described above.
-    explicit NetMonitor(MetricRegistry& registry, std::vector<std::string> interfaces = {},
+    explicit NetMonitor(MetricRegistry& registry, const std::vector<std::string>& interfaces = {},
                         const char* path = "/proc/net/dev",
                         const char* sysClassNet = "/sys/class/net");
     ~NetMonitor() override;

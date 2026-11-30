@@ -70,6 +70,7 @@ qk_add_unit_test(tst_config
 qk_add_unit_test(tst_layout
     SOURCES tst_layout.cpp
     LIBS qkrellm_app)
+set_target_properties(tst_layout PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
 
 qk_add_unit_test(tst_ringbuffer
     SOURCES tst_ringbuffer.cpp

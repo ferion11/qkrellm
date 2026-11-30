@@ -443,7 +443,7 @@ void Builder::addSensors()
             });
             continue;
         }
-        const std::size_t i = *shown[k];
+        const std::size_t i = shown[k].value_or(0); // present: the branch above handled nullopt
         const auto handle = h.enable(i);
         if (!handle) {
             continue;

@@ -43,7 +43,8 @@ bool FilesystemMonitor::isMountPoint(const std::string& path)
     return mounted;
 }
 
-FilesystemMonitor::FilesystemMonitor(MetricRegistry& registry, std::vector<std::string> mountPoints,
+FilesystemMonitor::FilesystemMonitor(MetricRegistry& registry,
+                                     const std::vector<std::string>& mountPoints,
                                      const std::string& mountsPath, StatFn stat, MountedFn mounted)
     : m_registry(&registry)
     , m_stat(stat ? std::move(stat) : StatFn(&FilesystemMonitor::statvfs))

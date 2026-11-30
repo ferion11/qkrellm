@@ -130,6 +130,16 @@ threshold is what to tune if the cost matters. Startup 42 ms, private 2.8 MiB.
   the driver). Hence sysfs only when the host has > 2 × as many interfaces as shown.
 - The extra EOF pread on sysfs attributes was ~0.5 µs per file; removed anyway.
 
+### M3 slice 2: configurable panels (2026-11-30, xcb, release, 5 × 40 s)
+
+| Configuration | startup | private (max) | CPU median (min–max) |
+|---|---|---|---|
+| default (`budget: OK`) | 47 ms | 2.9 MiB | 1.34 ‰ (1.22–1.39) |
+| maintainer's (`docs/examples/qkrellm-maintainer.conf`: 20 per-CPU charts of 10 px, 5 sensor rows, no load/swap) — reference only | 39 ms | 3.0 MiB | 1.44 ‰ (1.27–1.52) |
+
+Private memory of the default grew ~56 KiB since slice 1: per-CPU user/system histories (40
+metrics × 256 samples) are registered even when `perCpu` is off.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

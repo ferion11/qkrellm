@@ -30,7 +30,8 @@ public:
     /// Whether a path is a mount point; replaceable in tests.
     using MountedFn = std::function<bool(const std::string& path)>;
 
-    explicit FilesystemMonitor(MetricRegistry& registry, std::vector<std::string> mountPoints = {},
+    explicit FilesystemMonitor(MetricRegistry& registry,
+                               const std::vector<std::string>& mountPoints = {},
                                const std::string& mountsPath = "/proc/self/mounts",
                                StatFn stat = {}, MountedFn mounted = {});
 

@@ -8,6 +8,8 @@ All notable changes to this project are documented here. Format:
 ## [Unreleased]
 
 ### Changed
+- ISO 9660 mounts (CDs, live-USB boot media) are no longer shown automatically; an
+  automatically chosen mount point that gets unmounted shows "--".
 - Network counters come from `/sys/class/net/<if>/statistics` when the host has more than
   twice as many interfaces as are shown (containers, bridges), and interfaces beyond the 64
   that /proc/net/dev parsing keeps are found; otherwise /proc/net/dev as before.
@@ -39,6 +41,12 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- Configuration options (`docs/configuration.md`, example
+  `docs/examples/qkrellm-maintainer.conf`): per-CPU charts (`[cpu] perCpu`, `aggregate`),
+  chart on/off and height per type, memory/swap without total, fans without unit, chosen
+  sensors (stable ids), interfaces and mount points (tmpfs included). Configured devices that
+  are absent show "--" (a missing sensor is looked for every 30 s); a mount point that is not
+  mounted never shows the filesystem underneath. `measure.sh --config FILE`.
 - Configuration file `qkrellm.conf` (`$XDG_CONFIG_HOME/qkrellm/`, or `--config <path>`):
   panel order and `enabled` per panel type, versioned with migrations; invalid values fall
   back to defaults with a warning, and no file is written by the app yet

@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Measures startup, idle private memory (plus RSS/PSS for information) and idle CPU of a qkrellm binary and compares with the budget.
 #
-#   benchmarks/measure.sh [--check] [--runs N] [--seconds N] [--binary PATH]
+#   benchmarks/measure.sh [--check] [--runs N] [--seconds N] [--binary PATH] [--config FILE]
 #
 # Defaults: release build at /tmp/qkrellm/build/release/src/app/qkrellm, 3 runs of a 10 s
 # idle window, QT_QPA_PLATFORM=offscreen unless already set (xcb adds ~0.5 MiB private).
 # Each run starts a fresh process. Idle CPU of the same binary varies by up to ~0.7 permille
 # between runs (CPU frequency, other load), so the median is reported and checked, with the
 # min-max spread; memory is checked at its maximum, startup is the best of 5 launches.
+# --config FILE passes `--config FILE` to the binary (default: none, i.e. default settings).
 # Results are appended to /tmp/qkrellm/bench/results.tsv. With --check, exit 1 on any overrun.
 set -euo pipefail
 
@@ -18,12 +19,14 @@ binary="$out/build/release/src/app/qkrellm"
 seconds=10
 runs=3
 check=0
+args=()
 while (( $# )); do
     case "$1" in
         --check) check=1 ;;
         --seconds) seconds=$2; shift ;;
         --runs) runs=$2; shift ;;
         --binary) binary=$2; shift ;;
+        --config) args=(--config "$2"); shift ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
     shift
@@ -42,7 +45,7 @@ mkdir -p "$out/bench" "$XDG_CONFIG_HOME"
 # 1) Startup: best of 5 runs.
 startup=999999
 for _ in 1 2 3 4 5; do
-    ms=$("$binary" --exit-after-first-paint | sed -n 's/^first-paint-ms=//p')
+    ms=$("$binary" "${args[@]}" --exit-after-first-paint | sed -n 's/^first-paint-ms=//p')
     (( ms >= 0 && ms < startup )) && startup=$ms
 done
 
@@ -51,7 +54,7 @@ done
 # granularity: over 30 s a whole 1 permille is only 3 ticks, so rounding hid overruns).
 cpus=() privates=() psss=() rsss=()
 for (( run = 1; run <= runs; run++ )); do
-    "$binary" & pid=$!
+    "$binary" "${args[@]}" & pid=$!
     trap 'kill $pid 2>/dev/null || true' EXIT
     sleep 2  # settle
     t0=$(awk '{print $1}' "/proc/$pid/schedstat")

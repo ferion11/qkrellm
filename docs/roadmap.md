@@ -87,8 +87,9 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 - [x] 1. Config model + `qkrellm.conf` + migrations + layout builder; `--config`; panel order
       and `enabled` per type (`docs/configuration.md`)
-- [ ] 2. Per-CPU charts, sensor/interface/mount selection, value options (fan unit, mem
+- [x] 2. Per-CPU charts, sensor/interface/mount selection, value options (fan unit, mem
       total, chart on/off and height), absent devices, ISO 9660 default
+      (`docs/examples/qkrellm-maintainer.conf`)
 - [ ] 3. Window options (no decorations + drag, skip taskbar, always on top, position),
       window menu, tray icon (off by default, outside the budget)
 - [ ] 4. Preferences window with Apply (rebuilds panels)
@@ -112,13 +113,15 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M3 slice 1 is done. Next: plan and implement slice 2 (per-CPU charts, device selection,
-value options, absent devices) from the M3 design. Left from the slice 1 review:
+M3 slices 1–2 are done. Next: plan and implement slice 3 (window options, window menu, tray
+icon) from the M3 design. Left from the reviews:
+- the maintainer's example config uses coretemp Core 0 / Core 8: confirm which cores the
+  GKrellM "core1/core9" were on this laptop (its labels are Core 0, 4, 8, ... 31);
+- per-CPU user/system histories are registered even with `perCpu` off (~40 KiB): register
+  them only when needed;
 - slice 4 (Apply): `saveConfig` must not overwrite a file QSettings could not parse (a
   syntax error makes it ignore the whole file); `buildLayout` must enforce "each kind once";
-- docs: section/key names are lower case; a syntax error ignores the whole file; measure.sh's
-  empty `XDG_CONFIG_HOME` also drops the user's Qt/fontconfig settings on xcb;
-- small: an empty item in `order` (`cpu,,mem`) warns "unknown panel ''"; CTest's empty XDG
-  directory is not created (works anyway). Background from M2 (measure.sh runs,
-second-machine fixtures, perf-review follow-ups) is in the git history and
-`docs/resource-budget.md`.
+- small: CTest's empty XDG directory is not created (works anyway).
+
+Background from M2 (measure.sh runs, second-machine fixtures, perf-review follow-ups) is in
+the git history and `docs/resource-budget.md`.

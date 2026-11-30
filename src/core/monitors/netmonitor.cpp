@@ -64,7 +64,7 @@ std::optional<std::uint64_t> readCounter(sensors::ProcFile& file)
 
 } // namespace
 
-NetMonitor::NetMonitor(MetricRegistry& registry, std::vector<std::string> interfaces,
+NetMonitor::NetMonitor(MetricRegistry& registry, const std::vector<std::string>& interfaces,
                        const char* path, const char* sysClassNet)
     : m_registry(&registry)
     , m_file(path, std::size_t{4} * 1024)
