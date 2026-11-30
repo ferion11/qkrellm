@@ -443,14 +443,15 @@ private slots:
         MetricRegistry registry(8);
         std::vector<std::string> asked;
         FilesystemMonitor fs(
-            registry, QK_FIXTURES_DIR "/proc/linux-6.18-x86_64-20cpu/proc/mounts",
+            registry, {}, QK_FIXTURES_DIR "/proc/linux-6.18-x86_64-20cpu/proc/mounts",
             [&asked](const std::string& path) -> std::optional<qk::sensors::FsUsage> {
                 asked.push_back(path);
                 if (path == "/efi") {
-                    return std::nullopt; // e.g. unmounted meanwhile
+                    return std::nullopt; // e.g. unreachable
                 }
                 return qk::sensors::fsUsage(1000, 750, 700, 4096);
-            });
+            },
+            [](const std::string&) { return true; }); // the fixture's mounts, not this host's
         QCOMPARE(fs.periodTicks(), FilesystemMonitor::kPeriodTicks);
         QCOMPARE(fs.mounts().size(), std::size_t{3});
         QCOMPARE(fs.mounts()[2].mountPoint, std::string("/home"));
@@ -464,11 +465,38 @@ private slots:
         QCOMPARE(asked.size(), std::size_t{6});
 
         MetricRegistry other(8);
-        FilesystemMonitor none(other, "/nonexistent/qkrellm/mounts");
+        FilesystemMonitor none(other, {}, "/nonexistent/qkrellm/mounts");
         QVERIFY(none.mounts().empty());
         none.sample();
         QVERIFY(FilesystemMonitor::statvfs("/").has_value()); // the real one works
         QVERIFY(!FilesystemMonitor::statvfs("/nonexistent/qkrellm").has_value());
+    }
+
+    void filesystemExplicitMounts()
+    {
+        MetricRegistry registry(8);
+        FilesystemMonitor fs(
+            registry, {"/a", "/b"}, "/nonexistent/qkrellm/mounts",
+            [](const std::string&) { return qk::sensors::fsUsage(1000, 750, 700, 4096); },
+            [](const std::string& path) { return path == "/a"; });
+        QCOMPARE(fs.mounts().size(), std::size_t{2});
+        QCOMPARE(fs.mounts()[0].mountPoint, std::string("/a"));
+        QCOMPARE(fs.mounts()[1].mountPoint, std::string("/b"));
+        fs.sample();
+        QCOMPARE(registry.history(fs.mounts()[0].used).latest(), static_cast<float>(250.0 / 950.0));
+        // Not mounted: "--", never the usage of the filesystem underneath.
+        QVERIFY(std::isnan(registry.history(fs.mounts()[1].used).latest()));
+        QVERIFY(std::isnan(registry.history(fs.mounts()[1].usedBytes).latest()));
+        QVERIFY(std::isnan(registry.history(fs.mounts()[1].totalBytes).latest()));
+    }
+
+    void realMountCheck()
+    {
+        QVERIFY(FilesystemMonitor::isMountPoint("/"));
+        QVERIFY(FilesystemMonitor::isMountPoint("/proc"));
+        QTemporaryDir dir;
+        QVERIFY(!FilesystemMonitor::isMountPoint(dir.path().toStdString()));
+        QVERIFY(!FilesystemMonitor::isMountPoint("/nonexistent/qkrellm"));
     }
 
     void hwmonMonitorFromFixtureTree()

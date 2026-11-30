@@ -143,7 +143,7 @@ core::DiskMonitor& Builder::disk()
 core::FilesystemMonitor& Builder::filesystems()
 {
     if (!m_filesystems) {
-        m_filesystems = std::make_unique<core::FilesystemMonitor>(*m_registry);
+        m_filesystems = std::make_unique<core::FilesystemMonitor>(*m_registry, m_options->devices);
     }
     return *m_filesystems;
 }

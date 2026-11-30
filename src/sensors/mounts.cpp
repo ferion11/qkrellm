@@ -72,7 +72,7 @@ std::vector<MountEntry> selectDiskMounts(const std::vector<MountEntry>& mounts)
     for (const MountEntry& m : mounts) {
         // squashfs: snap/live images. fuse*: ntfs-3g, exfat-fuse... statvfs goes to a
         // userspace daemon and could block the GUI thread.
-        if (!m.device.starts_with("/dev/") || m.fsType == "squashfs" ||
+        if (!m.device.starts_with("/dev/") || m.fsType == "squashfs" || m.fsType == "iso9660" ||
             m.fsType.starts_with("fuse")) {
             continue;
         }

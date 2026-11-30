@@ -24,9 +24,9 @@ struct MountEntry
 [[nodiscard]] std::vector<MountEntry> parseMounts(std::string_view text);
 
 /// Mounts worth showing: backed by a block device ("/dev/..."), not squashfs (snap and
-/// image mounts) nor FUSE (fuseblk: statvfs would wait on a userspace daemon), and each
-/// device only once (bind mounts and btrfs subvolumes repeat it;
-/// the first mount wins). Order is preserved.
+/// image mounts), ISO 9660 (CDs, live-USB boot media) nor FUSE (fuseblk: statvfs would wait on a
+/// userspace daemon), and each device only once (bind mounts and btrfs subvolumes repeat it; the
+/// first mount wins). Order is preserved.
 [[nodiscard]] std::vector<MountEntry> selectDiskMounts(const std::vector<MountEntry>& mounts);
 
 /// Space usage of a filesystem, from statvfs(3) fields.

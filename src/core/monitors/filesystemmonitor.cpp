@@ -3,9 +3,13 @@
 
 #include "sensors/procfile.h"
 
+#include <limits>
 #include <utility>
 
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <unistd.h>
 
 namespace qk::core {
 
@@ -22,34 +26,71 @@ std::optional<sensors::FsUsage> FilesystemMonitor::statvfs(const std::string& pa
     return sensors::fsUsage(st.f_blocks, st.f_bfree, st.f_bavail, st.f_frsize);
 }
 
-FilesystemMonitor::FilesystemMonitor(MetricRegistry& registry, const std::string& mountsPath,
-                                     StatFn stat)
+bool FilesystemMonitor::isMountPoint(const std::string& path)
+{
+    if (path == "/") {
+        return true;
+    }
+    const int fd = ::open(path.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) {
+        return false;
+    }
+    struct stat self{};
+    struct stat parent{};
+    const bool mounted = ::fstat(fd, &self) == 0 && ::fstatat(fd, "..", &parent, 0) == 0 &&
+                         self.st_dev != parent.st_dev;
+    ::close(fd);
+    return mounted;
+}
+
+FilesystemMonitor::FilesystemMonitor(MetricRegistry& registry, std::vector<std::string> mountPoints,
+                                     const std::string& mountsPath, StatFn stat, MountedFn mounted)
     : m_registry(&registry)
     , m_stat(stat ? std::move(stat) : StatFn(&FilesystemMonitor::statvfs))
+    , m_mounted(mounted ? std::move(mounted) : MountedFn(&FilesystemMonitor::isMountPoint))
 {
-    sensors::ProcFile file(mountsPath.c_str(), kMountsCapacity);
-    const auto text = file.read();
-    if (!text) {
-        return;
-    }
-    for (const sensors::MountEntry& m : sensors::selectDiskMounts(sensors::parseMounts(*text))) {
-        const std::string id = "fs:" + m.mountPoint;
-        m_mounts.push_back({
-            .mountPoint = m.mountPoint,
-            .used = registry.add(
-                {.id = id + ".used", .label = m.mountPoint, .unit = MetricUnit::Fraction}),
-            .usedBytes = registry.add(
-                {.id = id + ".used.bytes", .label = m.mountPoint, .unit = MetricUnit::Bytes}),
-            .totalBytes = registry.add(
-                {.id = id + ".total.bytes", .label = m.mountPoint, .unit = MetricUnit::Bytes}),
-        });
+    if (!mountPoints.empty()) {
+        for (const std::string& point : mountPoints) {
+            add(point);
+        }
+    } else {
+        sensors::ProcFile file(mountsPath.c_str(), kMountsCapacity);
+        const auto text = file.read();
+        if (!text) {
+            return;
+        }
+        for (const sensors::MountEntry& m :
+             sensors::selectDiskMounts(sensors::parseMounts(*text))) {
+            add(m.mountPoint);
+        }
     }
     sample();
 }
 
+void FilesystemMonitor::add(const std::string& mountPoint)
+{
+    const std::string id = "fs:" + mountPoint;
+    m_mounts.push_back({
+        .mountPoint = mountPoint,
+        .used = m_registry->add(
+            {.id = id + ".used", .label = mountPoint, .unit = MetricUnit::Fraction}),
+        .usedBytes = m_registry->add(
+            {.id = id + ".used.bytes", .label = mountPoint, .unit = MetricUnit::Bytes}),
+        .totalBytes = m_registry->add(
+            {.id = id + ".total.bytes", .label = mountPoint, .unit = MetricUnit::Bytes}),
+    });
+}
+
 void FilesystemMonitor::sample()
 {
+    constexpr float kMissing = std::numeric_limits<float>::quiet_NaN();
     for (const Mount& m : m_mounts) {
+        if (!m_mounted(m.mountPoint)) {
+            m_registry->push(m.used, kMissing);
+            m_registry->push(m.usedBytes, kMissing);
+            m_registry->push(m.totalBytes, kMissing);
+            continue;
+        }
         const auto usage = m_stat(m.mountPoint);
         if (!usage) {
             continue; // unmounted or unreachable: no new point

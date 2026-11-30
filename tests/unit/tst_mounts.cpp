@@ -53,13 +53,9 @@ private slots:
         QCOMPARE(mounts[12].fsType, std::string("overlay"));
         QCOMPARE(mounts[32].fsType, std::string("fuse.portal"));
 
-        // The overlay root is not a block device and the squashfs images are skipped; only
-        // the boot medium (read-only ISO 9660) is left.
-        const auto disks = selectDiskMounts(mounts);
-        QCOMPARE(disks.size(), std::size_t{1});
-        QCOMPARE(disks[0].device, std::string("/dev/mapper/ventoy"));
-        QCOMPARE(disks[0].mountPoint, std::string("/run/miso/bootmnt"));
-        QCOMPARE(disks[0].fsType, std::string("iso9660"));
+        // The overlay root is not a block device, the squashfs images and the ISO 9660 boot
+        // medium (/dev/mapper/ventoy) are skipped: nothing to show automatically.
+        QVERIFY(selectDiskMounts(mounts).empty());
     }
 
     void unescapesAndSkipsJunk()
@@ -86,6 +82,7 @@ private slots:
             "/dev/loop3 /snap/core/1 squashfs ro 0 0\n"           // snap image: skipped
             "server:/export /net nfs rw 0 0\n"                    // network: skipped
             "/dev/sdb1 /media/win fuseblk rw 0 0\n"               // FUSE: skipped
+            "/dev/sr0 /media/cd iso9660 ro 0 0\n"                 // optical/ISO: skipped
             "/dev/sda1 /boot ext4 rw 0 0\n"));
         QCOMPARE(disks.size(), std::size_t{2});
         QCOMPARE(disks[0].mountPoint, std::string("/"));
