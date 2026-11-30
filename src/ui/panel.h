@@ -62,6 +62,8 @@ public:
 
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] ChartWidget* chart() const { return m_chart; }
+    /// The fixed header label (PanelSpec::label); dynamic labels come from labelText.
+    [[nodiscard]] const QString& label() const { return m_label; }
     /// The value shows "used/total" when it fits (PanelSpec::totalMetric set).
     [[nodiscard]] bool showsTotal() const { return m_totalMetric.has_value(); }
 

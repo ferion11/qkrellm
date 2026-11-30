@@ -274,6 +274,22 @@ needs no new library; otherwise document the limitation.
   must keep the clock panel allocation-free (e.g. pre-parse the pattern into fields and
   format with the existing `TextBuffer` helpers).
 
+### 6.11 Editable labels (added 2026-11-30, maintainer's choice: approach A)
+
+Long default names ("coretemp", "/var/tmp/portage") can be replaced by the user's own:
+
+- Device lists take an optional label per item: `name=label`
+  (`show=coretemp.coretemp.0.temp2=P-core, ...`, `mounts=/var/tmp/portage=portage`,
+  `interfaces=wlan0=wifi`). The first `=` separates name and label; an empty label means the
+  default.
+- Single-panel types (`cpu` aggregate, `load`, `mem`, `swap`, `disk`, `uptime`) take
+  `label=`.
+- Default = today's label. Not labelled: `clock` and `battery` (their labels are dynamic) and
+  the per-CPU charts (`CPU0`...).
+- Rejected: a separate `[labels]` section (mount paths contain `/`, QSettings' group
+  separator) and a `labels=` list parallel to the device list (reordering one list breaks
+  the other).
+
 ## 7. Constraints
 
 - Qt ≥ 6.5, modules Core/Gui/Widgets only (ADR 0002); `QSystemTrayIcon`, `QDialog` and

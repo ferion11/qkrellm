@@ -67,12 +67,16 @@ exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 | | `chartHeight` | theme (36) | chart height in px, 4–200 |
 | `mem`, `swap` | `showTotal` | `true` | "7.1G/62G" rather than "7.1G" |
 | `sensors` | `fanUnit` | `true` | "5300rpm" rather than "5300" |
+| `cpu`, `load`, `mem`, `swap`, `disk`, `uptime` | `label` | today's ("CPU", "Mem", ...) | the panel's name; for `cpu` the all-CPU chart |
 | `sensors` | `show` | automatic | sensor ids to show, in order (below) |
 | `net` | `interfaces` | automatic | interface names to show, in order |
 | `fs` | `mounts` | automatic | mount points to show, in order (any filesystem, tmpfs too) |
 
 Lists are comma-separated (`mounts=/tmp, /var/tmp/portage`); empty items are skipped and
-repeats reported. An empty or absent list means the automatic choice:
+repeats reported. Each item can carry its own label after `=`, replacing the default name:
+`show=acpitz.thermal_zone0.temp1=zone0`, `mounts=/var/tmp/portage=portage`,
+`interfaces=wlan0=wifi` (the first `=` separates name and label; no label = the default).
+`clock` and `battery` labels are dynamic and the per-CPU charts are always `CPU0`, `CPU1`... An empty or absent list means the automatic choice:
 
 - `sensors`: the CPU temperature (as a chart), the first temperature of every other chip,
   and every fan;

@@ -224,6 +224,29 @@ private slots:
         QVERIFY(qk::test::AllocProbe::stop().calls >= 1);
     }
 
+    void labelsReplaceDefaults()
+    {
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c =
+            onlyKinds({PanelKind::Mem, PanelKind::Fs, PanelKind::Sensors, PanelKind::Uptime});
+        c.panel(PanelKind::Mem).label = "RAM";
+        c.panel(PanelKind::Fs).devices = {"/", "/proc"};
+        c.panel(PanelKind::Fs).labels = {"root", ""};
+        c.panel(PanelKind::Sensors).devices = {"missing.hwmon99.temp1"};
+        c.panel(PanelKind::Sensors).labels = {"E-core"};
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("not present")));
+        buildLayout(c, registry, sampler, window);
+        const auto& p = window.panels();
+        QCOMPARE(p.size(), std::size_t{5});
+        QCOMPARE(p[0]->label(), QStringLiteral("RAM"));
+        QCOMPARE(p[1]->label(), QStringLiteral("root"));
+        QCOMPARE(p[2]->label(), QStringLiteral("/proc")); // no label: the default
+        QCOMPARE(p[3]->label(), QStringLiteral("E-core"));
+        QCOMPARE(p[4]->label(), QStringLiteral("Up"));
+    }
+
     void unusedMonitorsAreNotCreated()
     {
         MetricRegistry registry(256);

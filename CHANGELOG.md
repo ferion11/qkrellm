@@ -41,6 +41,8 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- Editable labels: `name=label` items in the `show`, `interfaces` and `mounts` lists and
+  `label=` for cpu, load, mem, swap, disk and uptime (default: today's names).
 - Configuration options (`docs/configuration.md`, example
   `docs/examples/qkrellm-maintainer.conf`): per-CPU charts (`[cpu] perCpu`, `aggregate`),
   chart on/off and height per type, memory/swap without total, fans without unit, chosen

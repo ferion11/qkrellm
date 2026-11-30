@@ -50,6 +50,16 @@ struct PanelConfig
     bool perCpu = false;              ///< cpu: one chart per logical CPU
     bool fanUnit = true;              ///< sensors: "5300rpm" rather than "5300"
     std::vector<std::string> devices; ///< net/fs/sensors selection; empty = automatic
+    /// labels[i] is the user's label for devices[i]; "" or a missing entry = the default.
+    /// loadConfig() always fills it to devices.size().
+    std::vector<std::string> labels;
+    /// The label of devices[i], or "" for the default.
+    [[nodiscard]] std::string_view deviceLabel(std::size_t i) const
+    {
+        return i < labels.size() ? std::string_view(labels[i]) : std::string_view();
+    }
+    /// cpu (aggregate), load, mem, swap, disk, uptime: the user's label; "" = the default.
+    std::string label;
 };
 
 /// File key of `kind`'s device list: "interfaces" (net), "mounts" (fs), "show" (sensors);

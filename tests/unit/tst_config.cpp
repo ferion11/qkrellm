@@ -9,6 +9,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <ranges>
 #include <vector>
 
 using qk::core::Config;
@@ -48,7 +49,9 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 {
     return a.enabled == b.enabled && a.chart == b.chart && a.chartHeight == b.chartHeight &&
            a.showTotal == b.showTotal && a.aggregate == b.aggregate && a.perCpu == b.perCpu &&
-           a.fanUnit == b.fanUnit && a.devices == b.devices;
+           a.fanUnit == b.fanUnit && a.devices == b.devices && a.label == b.label &&
+           std::ranges::all_of(std::views::iota(std::size_t{0}, a.devices.size()),
+                               [&](std::size_t i) { return a.deviceLabel(i) == b.deviceLabel(i); });
 }
 
 bool sameConfig(const Config& a, const Config& b)
@@ -223,6 +226,46 @@ private slots:
         const std::vector<std::string> itfs{"wlan0", "eth0"};
         QCOMPARE(load.config.panel(PanelKind::Net).devices, itfs);
         QCOMPARE(load.warnings.size(), std::size_t{1}); // repeated /tmp
+    }
+
+    void labelsRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        Config c = defaultConfig();
+        auto& sensors = c.panel(PanelKind::Sensors);
+        sensors.devices = {"acpitz.thermal_zone0.temp1", "coretemp.coretemp.0.temp2", "a.b.fan1"};
+        sensors.labels = {"zone0", "P-core", ""};
+        c.panel(PanelKind::Fs).devices = {"/var/tmp/portage"};
+        c.panel(PanelKind::Fs).labels = {"portage"};
+        c.panel(PanelKind::Mem).label = "RAM";
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        QVERIFY(sameConfig(load.config, c));
+    }
+
+    void labelsParsed()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path,
+                          "[sensors]\nshow=a.b.temp1=zone0, c.d.temp2= , e.f.fan1, a.b.temp1=x\n"
+                          "[mem]\nlabel= RAM \n[clock]\nlabel=ignored\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        const auto& sensors = load.config.panel(PanelKind::Sensors);
+        const std::vector<std::string> names{"a.b.temp1", "c.d.temp2", "e.f.fan1"};
+        const std::vector<std::string> labels{"zone0", "", ""};
+        QCOMPARE(sensors.devices, names);
+        QCOMPARE(sensors.labels, labels); // always parallel to devices
+        QCOMPARE(load.config.panel(PanelKind::Mem).label, std::string("RAM"));
+        QVERIFY(load.config.panel(PanelKind::Clock).label.empty()); // clock has no label key
+        QCOMPARE(load.warnings.size(), std::size_t{1});             // a.b.temp1 repeated
     }
 
     void devicesKeyNames()

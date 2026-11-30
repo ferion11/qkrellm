@@ -48,19 +48,24 @@ constexpr unsigned kShowTotal = 1U << 2U;
 constexpr unsigned kAggregate = 1U << 3U;
 constexpr unsigned kPerCpu = 1U << 4U;
 constexpr unsigned kFanUnit = 1U << 5U;
+constexpr unsigned kLabel = 1U << 6U;
 
 unsigned optionsOf(PanelKind kind)
 {
     constexpr unsigned kCharts = kChart | kChartHeight;
     switch (kind) {
     case PanelKind::Cpu:
-        return kCharts | kAggregate | kPerCpu;
+        return kCharts | kAggregate | kPerCpu | kLabel;
     case PanelKind::Mem:
     case PanelKind::Swap:
-        return kCharts | kShowTotal;
+        return kCharts | kShowTotal | kLabel;
     case PanelKind::Disk:
+        return kCharts | kLabel;
     case PanelKind::Net:
         return kCharts;
+    case PanelKind::Load:
+    case PanelKind::Uptime:
+        return kLabel;
     case PanelKind::Sensors:
         return kCharts | kFanUnit;
     default:
@@ -180,15 +185,25 @@ void readPanel(const Values& values, PanelKind kind, PanelConfig& panel,
             }
         }
     }
+    if ((options & kLabel) != 0) {
+        panel.label = values.value(sectionKey(kind, "label")).toString().trimmed().toStdString();
+    }
     if (const std::string_view listKey = devicesKey(kind); !listKey.empty()) {
         const QString key = sectionKey(kind, listKey);
         const QStringList items = readList(values.value(key));
         for (const QString& item : items) {
-            std::string name = item.toStdString();
+            // "name=label": the first '=' separates them; an empty label is the default.
+            const qsizetype eq = item.indexOf(u'=');
+            std::string name = item.left(eq).trimmed().toStdString();
+            std::string label = eq < 0 ? std::string() : item.mid(eq + 1).trimmed().toStdString();
+            if (name.empty()) {
+                continue;
+            }
             if (std::ranges::find(panel.devices, name) != panel.devices.end()) {
                 warnings.push_back(key.toStdString() + ": '" + name + "' repeated");
             } else {
                 panel.devices.push_back(std::move(name));
+                panel.labels.push_back(std::move(label));
             }
         }
     }
@@ -210,14 +225,27 @@ void writePanel(QSettings& settings, PanelKind kind, const PanelConfig& panel)
             settings.remove(key);
         }
     }
+    if ((options & kLabel) != 0) {
+        const QString key = sectionKey(kind, "label");
+        if (panel.label.empty()) {
+            settings.remove(key);
+        } else {
+            settings.setValue(key, QString::fromStdString(panel.label));
+        }
+    }
     if (const std::string_view listKey = devicesKey(kind); !listKey.empty()) {
         const QString key = sectionKey(kind, listKey);
         if (panel.devices.empty()) {
             settings.remove(key);
         } else {
             QStringList list;
-            for (const std::string& d : panel.devices) {
-                list.append(QString::fromStdString(d));
+            for (std::size_t i = 0; i < panel.devices.size(); ++i) {
+                QString item = QString::fromStdString(panel.devices[i]);
+                if (const std::string_view label = panel.deviceLabel(i); !label.empty()) {
+                    item += u'=' +
+                            QString::fromUtf8(label.data(), static_cast<qsizetype>(label.size()));
+                }
+                list.append(item);
             }
             settings.setValue(key, list);
         }

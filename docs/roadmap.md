@@ -89,7 +89,7 @@ section per panel type). Plans in `docs/superpowers/plans/`.
       and `enabled` per type (`docs/configuration.md`)
 - [x] 2. Per-CPU charts, sensor/interface/mount selection, value options (fan unit, mem
       total, chart on/off and height), absent devices, ISO 9660 default
-      (`docs/examples/qkrellm-maintainer.conf`)
+      (`docs/examples/qkrellm-maintainer.conf`); editable labels (`name=label`, `label=`)
 - [ ] 3. Window options (no decorations + drag, skip taskbar, always on top, position),
       window menu, tray icon (off by default, outside the budget)
 - [ ] 4. Preferences window with Apply (rebuilds panels)
@@ -115,8 +115,6 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 M3 slices 1–2 are done. Next: plan and implement slice 3 (window options, window menu, tray
 icon) from the M3 design. Left from the reviews:
-- the maintainer's example config uses coretemp Core 0 / Core 8: confirm which cores the
-  GKrellM "core1/core9" were on this laptop (its labels are Core 0, 4, 8, ... 31);
 - per-CPU user/system histories are registered even with `perCpu` off (~56 KiB): register
   them only when needed;
 - a configured sensor that appears after startup keeps its chip-name label and never becomes

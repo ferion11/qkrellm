@@ -59,6 +59,21 @@ public:
     void handOver(core::Sampler& sampler);
 
 private:
+    /// The kind's own label from the configuration, or `fallback`.
+    [[nodiscard]] QString sectionLabel(QString fallback) const
+    {
+        return m_options->label.empty() ? std::move(fallback)
+                                        : QString::fromStdString(m_options->label);
+    }
+    /// The label configured for device `k` of the kind's list, or `fallback`.
+    [[nodiscard]] QString deviceLabel(std::size_t k, QString fallback) const
+    {
+        const std::string_view label = m_options->deviceLabel(k);
+        return label.empty()
+                   ? std::move(fallback)
+                   : QString::fromUtf8(label.data(), static_cast<qsizetype>(label.size()));
+    }
+
     /// Adds a panel, applying the options every kind shares: chart on/off and height, and
     /// "used/total" (defaults leave the spec as built).
     void add(ui::PanelSpec spec)
@@ -279,7 +294,7 @@ void Builder::addCpu()
     const core::CpuMonitor& c = cpu();
     if (m_options->aggregate) {
         add({
-            .label = QStringLiteral("CPU"),
+            .label = sectionLabel(QStringLiteral("CPU")),
             .valueMetric = c.busy(),
             .series =
                 {
@@ -311,7 +326,7 @@ void Builder::addLoad()
         return;
     }
     add({
-        .label = QStringLiteral("Load"),
+        .label = sectionLabel(QStringLiteral("Load")),
         .valueText =
             [reg = m_registry, load = s.load1()](ui::TextBuffer& buffer) {
                 return ui::formatLoad(buffer, latestOf(*reg, load));
@@ -323,7 +338,7 @@ void Builder::addMem()
 {
     const core::MemoryMonitor& m = mem();
     add({
-        .label = QStringLiteral("Mem"),
+        .label = sectionLabel(QStringLiteral("Mem")),
         .valueMetric = m.usedBytes(),
         .valueFormat = ui::ValueFormat::Bytes,
         .totalMetric = m.totalBytes(),
@@ -342,7 +357,7 @@ void Builder::addSwap()
         return;
     }
     add({
-        .label = QStringLiteral("Swap"),
+        .label = sectionLabel(QStringLiteral("Swap")),
         .valueMetric = m.swapUsedBytes(),
         .valueFormat = ui::ValueFormat::Bytes,
         .totalMetric = m.swapTotalBytes(),
@@ -357,7 +372,7 @@ void Builder::addDisk()
         return;
     }
     add({
-        .label = QStringLiteral("Disk"),
+        .label = sectionLabel(QStringLiteral("Disk")),
         .valueMetric = d.total(),
         .valueFormat = ui::ValueFormat::Bytes,
         .series =
@@ -371,9 +386,11 @@ void Builder::addDisk()
 
 void Builder::addFilesystems()
 {
-    for (const auto& fs : filesystems().mounts()) { // "/home 25%"
+    const auto& mounts = filesystems().mounts();
+    for (std::size_t k = 0; k < mounts.size(); ++k) { // "/home 25%"
+        const auto& fs = mounts[k];
         add({
-            .label = QString::fromStdString(fs.mountPoint),
+            .label = deviceLabel(k, QString::fromStdString(fs.mountPoint)),
             .valueMetric = fs.used,
         });
     }
@@ -381,9 +398,11 @@ void Builder::addFilesystems()
 
 void Builder::addNet()
 {
-    for (const auto& itf : net().interfaces()) {
+    const auto& interfaces = net().interfaces();
+    for (std::size_t k = 0; k < interfaces.size(); ++k) {
+        const auto& itf = interfaces[k];
         add({
-            .label = QString::fromStdString(itf.name),
+            .label = deviceLabel(k, QString::fromStdString(itf.name)),
             .valueMetric = itf.total,
             .valueFormat = ui::ValueFormat::Bytes,
             .series =
@@ -444,7 +463,7 @@ void Builder::addSensors()
                      id.c_str(), core::HwmonMonitor::kRetryTicks, present.c_str());
             const bool temp = id.substr(id.rfind('.') + 1).starts_with("temp");
             add({
-                .label = QString::fromStdString(id.substr(0, id.find('.'))),
+                .label = deviceLabel(k, QString::fromStdString(id.substr(0, id.find('.')))),
                 .valueMetric = handle,
                 .valueFormat = temp ? ui::ValueFormat::Celsius : fanFormat,
             });
@@ -458,12 +477,12 @@ void Builder::addSensors()
         const HwmonSensor& s = h.sensors()[i];
         const bool temp = s.kind == HwmonSensor::Kind::Temperature;
         ui::PanelSpec spec{
-            .label = QString::fromStdString(h.rowLabel(i, temp && sharesChip(i))),
+            .label = deviceLabel(k, QString::fromStdString(h.rowLabel(i, temp && sharesChip(i)))),
             .valueMetric = handle,
             .valueFormat = temp ? ui::ValueFormat::Celsius : fanFormat,
         };
         if (cpuTemp && i == *cpuTemp) {
-            spec.label = QStringLiteral("Temp");
+            spec.label = deviceLabel(k, QStringLiteral("Temp"));
             spec.series = {{.metric = *handle, .color = m_theme->seriesSecondary}};
             spec.chartMaximum = kTemperatureChartMax;
         }
@@ -495,7 +514,7 @@ void Builder::addBattery()
 void Builder::addUptime()
 {
     add({
-        .label = QStringLiteral("Up"),
+        .label = sectionLabel(QStringLiteral("Up")),
         .valueText =
             [reg = m_registry, uptime = system().uptime()](ui::TextBuffer& buffer) {
                 return ui::formatUptime(buffer, latestOf(*reg, uptime));
