@@ -35,10 +35,26 @@ inline constexpr std::size_t kPanelKindCount = 12;
 [[nodiscard]] std::string_view panelKindKey(PanelKind kind);
 [[nodiscard]] std::optional<PanelKind> panelKindFromKey(std::string_view key);
 
+inline constexpr int kMinChartHeight = 4;   ///< px
+inline constexpr int kMaxChartHeight = 200; ///< px
+
+/// Options of one panel type. Each applies only to some types (docs/configuration.md);
+/// the others keep their defaults and are neither read nor written.
 struct PanelConfig
 {
     bool enabled = true;
+    bool chart = true;                ///< cpu, mem, swap, disk, net, sensors (CPU temperature)
+    std::optional<int> chartHeight;   ///< same types; nullopt = the theme's chart height
+    bool showTotal = true;            ///< mem, swap: "7.1G/62G" rather than "7.1G"
+    bool aggregate = true;            ///< cpu: the all-CPU chart
+    bool perCpu = false;              ///< cpu: one chart per logical CPU
+    bool fanUnit = true;              ///< sensors: "5300rpm" rather than "5300"
+    std::vector<std::string> devices; ///< net/fs/sensors selection; empty = automatic
 };
+
+/// File key of `kind`'s device list: "interfaces" (net), "mounts" (fs), "show" (sensors);
+/// empty for the other kinds.
+[[nodiscard]] std::string_view devicesKey(PanelKind kind);
 
 /// The user's configuration (docs/configuration.md). Plain data; defaults reproduce the
 /// layout qkrellm had before it was configurable.

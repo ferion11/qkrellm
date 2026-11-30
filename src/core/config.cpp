@@ -29,12 +29,61 @@ std::size_t indexOf(PanelKind kind)
     return static_cast<std::size_t>(kind);
 }
 
-QString enabledKey(PanelKind kind)
+QString latin1(std::string_view text)
 {
-    const std::string_view key = panelKindKey(kind);
-    return QString::fromLatin1(key.data(), static_cast<qsizetype>(key.size())) +
-           QStringLiteral("/enabled");
+    return QString::fromLatin1(text.data(), static_cast<qsizetype>(text.size()));
 }
+
+/// "Section/key" of `kind`.
+QString sectionKey(PanelKind kind, std::string_view key)
+{
+    return latin1(panelKindKey(kind)) + u'/' + latin1(key);
+}
+
+/// Which options each kind has in the file.
+enum Option : std::uint8_t {
+    kChart = 1U << 0U,
+    kChartHeight = 1U << 1U,
+    kShowTotal = 1U << 2U,
+    kAggregate = 1U << 3U,
+    kPerCpu = 1U << 4U,
+    kFanUnit = 1U << 5U,
+};
+
+std::uint8_t optionsOf(PanelKind kind)
+{
+    constexpr std::uint8_t kCharts = kChart | kChartHeight;
+    switch (kind) {
+    case PanelKind::Cpu:
+        return kCharts | kAggregate | kPerCpu;
+    case PanelKind::Mem:
+    case PanelKind::Swap:
+        return kCharts | kShowTotal;
+    case PanelKind::Disk:
+    case PanelKind::Net:
+        return kCharts;
+    case PanelKind::Sensors:
+        return kCharts | kFanUnit;
+    default:
+        return 0;
+    }
+}
+
+/// The boolean options and their PanelConfig members.
+struct BoolOption
+{
+    Option option;
+    std::string_view key;
+    bool PanelConfig::* member;
+};
+constexpr std::array<BoolOption, 6> kBoolOptions{{
+    {.option = kChart, .key = "chart", .member = &PanelConfig::chart},
+    {.option = kShowTotal, .key = "showTotal", .member = &PanelConfig::showTotal},
+    {.option = kAggregate, .key = "aggregate", .member = &PanelConfig::aggregate},
+    {.option = kPerCpu, .key = "perCpu", .member = &PanelConfig::perCpu},
+    {.option = kFanUnit, .key = "fanUnit", .member = &PanelConfig::fanUnit},
+    {.option = static_cast<Option>(0), .key = "enabled", .member = &PanelConfig::enabled},
+}};
 
 /// Every key of the file ("Section/key" -> value). Migrations rewrite this copy, never the
 /// file: only saveConfig() writes.
@@ -56,18 +105,30 @@ std::optional<bool> parseBool(const QString& text)
     return std::nullopt;
 }
 
+/// A comma list: QSettings gives a QStringList, or one QString when the value was quoted
+/// ("cpu, mem") or has a single item. Items are trimmed; empty ones are dropped.
+QStringList readList(const QVariant& value)
+{
+    QStringList items = value.toStringList();
+    if (items.size() == 1) {
+        items = items.front().split(u',');
+    }
+    QStringList out;
+    for (const QString& item : std::as_const(items)) {
+        if (const QString t = item.trimmed(); !t.isEmpty()) {
+            out.append(t);
+        }
+    }
+    return out;
+}
+
 std::vector<PanelKind> readOrder(const Values& values, std::vector<std::string>& warnings)
 {
     std::vector<PanelKind> order;
     if (values.contains(kOrderKey)) {
-        // A comma list is a QStringList; a single name is a QString.
-        QStringList items = values.value(kOrderKey).toStringList();
-        if (items.size() == 1) {
-            // A quoted list ("cpu, mem") reaches us as one string: split it too.
-            items = items.front().split(u',', Qt::SkipEmptyParts);
-        }
-        for (const QString& item : std::as_const(items)) {
-            const QByteArray name = item.trimmed().toLatin1();
+        const QStringList items = readList(values.value(kOrderKey));
+        for (const QString& item : items) {
+            const QByteArray name = item.toLatin1();
             const auto kind = panelKindFromKey(
                 std::string_view(name.constData(), static_cast<std::size_t>(name.size())));
             if (!kind) {
@@ -89,7 +150,94 @@ std::vector<PanelKind> readOrder(const Values& values, std::vector<std::string>&
     return order;
 }
 
+void readPanel(const Values& values, PanelKind kind, PanelConfig& panel,
+               std::vector<std::string>& warnings)
+{
+    const std::uint8_t options = optionsOf(kind);
+    for (const BoolOption& o : kBoolOptions) {
+        const QString key = sectionKey(kind, o.key);
+        if ((o.option != 0 && (options & o.option) == 0) || !values.contains(key)) {
+            continue;
+        }
+        if (const auto value = parseBool(values.value(key).toString())) {
+            panel.*o.member = *value;
+        } else {
+            warnings.push_back(key.toStdString() + ": expected true or false");
+        }
+    }
+    if ((options & kChartHeight) != 0) {
+        const QString key = sectionKey(kind, "chartHeight");
+        if (values.contains(key)) {
+            bool ok = false;
+            const int height = values.value(key).toString().trimmed().toInt(&ok);
+            if (ok && height >= kMinChartHeight && height <= kMaxChartHeight) {
+                panel.chartHeight = height;
+            } else {
+                warnings.push_back(key.toStdString() + ": expected " +
+                                   std::to_string(kMinChartHeight) + ".." +
+                                   std::to_string(kMaxChartHeight));
+            }
+        }
+    }
+    if (const std::string_view listKey = devicesKey(kind); !listKey.empty()) {
+        const QString key = sectionKey(kind, listKey);
+        const QStringList items = readList(values.value(key));
+        for (const QString& item : items) {
+            std::string name = item.toStdString();
+            if (std::ranges::find(panel.devices, name) != panel.devices.end()) {
+                warnings.push_back(key.toStdString() + ": '" + name + "' repeated");
+            } else {
+                panel.devices.push_back(std::move(name));
+            }
+        }
+    }
+}
+
+void writePanel(QSettings& settings, PanelKind kind, const PanelConfig& panel)
+{
+    const std::uint8_t options = optionsOf(kind);
+    for (const BoolOption& o : kBoolOptions) {
+        if (o.option == 0 || (options & o.option) != 0) {
+            settings.setValue(sectionKey(kind, o.key), panel.*o.member);
+        }
+    }
+    if ((options & kChartHeight) != 0) {
+        const QString key = sectionKey(kind, "chartHeight");
+        if (panel.chartHeight) {
+            settings.setValue(key, *panel.chartHeight);
+        } else {
+            settings.remove(key);
+        }
+    }
+    if (const std::string_view listKey = devicesKey(kind); !listKey.empty()) {
+        const QString key = sectionKey(kind, listKey);
+        if (panel.devices.empty()) {
+            settings.remove(key);
+        } else {
+            QStringList list;
+            for (const std::string& d : panel.devices) {
+                list.append(QString::fromStdString(d));
+            }
+            settings.setValue(key, list);
+        }
+    }
+}
+
 } // namespace
+
+std::string_view devicesKey(PanelKind kind)
+{
+    switch (kind) {
+    case PanelKind::Net:
+        return "interfaces";
+    case PanelKind::Fs:
+        return "mounts";
+    case PanelKind::Sensors:
+        return "show";
+    default:
+        return {};
+    }
+}
 
 std::string_view panelKindKey(PanelKind kind)
 {
@@ -170,15 +318,7 @@ ConfigLoad loadConfig(const QSettings& settings)
     load.config.order = readOrder(values, load.warnings);
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
-        const QString key = enabledKey(kind);
-        if (!values.contains(key)) {
-            continue;
-        }
-        if (const auto value = parseBool(values.value(key).toString())) {
-            load.config.panel(kind).enabled = *value;
-        } else {
-            load.warnings.push_back(key.toStdString() + ": expected true or false");
-        }
+        readPanel(values, kind, load.config.panel(kind), load.warnings);
     }
     return load;
 }
@@ -191,13 +331,12 @@ bool saveConfig(const Config& config, QSettings& settings)
     settings.setValue(kVersionKey, Config::kVersion);
     QStringList order;
     for (const PanelKind kind : config.order) {
-        const std::string_view key = panelKindKey(kind);
-        order.append(QString::fromLatin1(key.data(), static_cast<qsizetype>(key.size())));
+        order.append(latin1(panelKindKey(kind)));
     }
     settings.setValue(kOrderKey, order);
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
-        settings.setValue(enabledKey(kind), config.panel(kind).enabled);
+        writePanel(settings, kind, config.panel(kind));
     }
     settings.sync();
     return settings.status() == QSettings::NoError;

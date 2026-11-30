@@ -13,6 +13,7 @@
 
 using qk::core::Config;
 using qk::core::defaultConfig;
+using qk::core::devicesKey;
 using qk::core::kPanelKindCount;
 using qk::core::loadConfig;
 using qk::core::PanelKind;
@@ -43,13 +44,20 @@ QByteArray readText(const QString& path)
     return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
 }
 
+bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
+{
+    return a.enabled == b.enabled && a.chart == b.chart && a.chartHeight == b.chartHeight &&
+           a.showTotal == b.showTotal && a.aggregate == b.aggregate && a.perCpu == b.perCpu &&
+           a.fanUnit == b.fanUnit && a.devices == b.devices;
+}
+
 bool sameConfig(const Config& a, const Config& b)
 {
     if (a.order != b.order) {
         return false;
     }
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
-        if (a.panels.at(i).enabled != b.panels.at(i).enabled) {
+        if (!samePanel(a.panels.at(i), b.panels.at(i))) {
             return false;
         }
     }
@@ -141,6 +149,88 @@ private slots:
         QCOMPARE(load.config.order.at(0), PanelKind::Uptime);
         QCOMPARE(load.config.order.at(1), PanelKind::Cpu);
         QVERIFY(load.warnings.empty());
+    }
+
+    void panelOptionsRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        Config c = defaultConfig();
+        auto& cpu = c.panel(PanelKind::Cpu);
+        cpu.perCpu = true;
+        cpu.aggregate = false;
+        cpu.chartHeight = 10;
+        auto& mem = c.panel(PanelKind::Mem);
+        mem.showTotal = false;
+        mem.chart = false;
+        auto& sensors = c.panel(PanelKind::Sensors);
+        sensors.fanUnit = false;
+        sensors.devices = {"acpitz.thermal_zone0.temp1", "coretemp.coretemp.0.temp3"};
+        c.panel(PanelKind::Fs).devices = {"/tmp", "/var/tmp/portage"};
+        c.panel(PanelKind::Net).devices = {"wlan0"};
+        c.panel(PanelKind::Disk).chartHeight = 15;
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        QVERIFY(sameConfig(load.config, c));
+    }
+
+    void defaultsForNewKeys()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=1\norder=cpu\n[mem]\nenabled=true\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        for (const auto& p : load.config.panels) {
+            QVERIFY(p.chart && !p.chartHeight && p.showTotal && p.aggregate && !p.perCpu &&
+                    p.fanUnit && p.devices.empty());
+        }
+    }
+
+    void badChartHeights()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[cpu]\nchartHeight=abc\n[mem]\nchartHeight=0\n"
+                                "[disk]\nchartHeight=9999\n[swap]\nchartHeight=4\n"
+                                "[net]\nchartHeight=200\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(!load.config.panel(PanelKind::Cpu).chartHeight);
+        QVERIFY(!load.config.panel(PanelKind::Mem).chartHeight);
+        QVERIFY(!load.config.panel(PanelKind::Disk).chartHeight);
+        QCOMPARE(load.config.panel(PanelKind::Swap).chartHeight, std::optional(4));
+        QCOMPARE(load.config.panel(PanelKind::Net).chartHeight, std::optional(200));
+        QCOMPARE(load.warnings.size(), std::size_t{3});
+    }
+
+    void deviceListsCleanedUp()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[fs]\nmounts=/tmp,,/tmp, /var/tmp/portage\n"
+                                "[net]\ninterfaces=\"wlan0, eth0\"\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        const std::vector<std::string> mounts{"/tmp", "/var/tmp/portage"};
+        QCOMPARE(load.config.panel(PanelKind::Fs).devices, mounts);
+        const std::vector<std::string> itfs{"wlan0", "eth0"};
+        QCOMPARE(load.config.panel(PanelKind::Net).devices, itfs);
+        QCOMPARE(load.warnings.size(), std::size_t{1}); // repeated /tmp
+    }
+
+    void devicesKeyNames()
+    {
+        QCOMPARE(devicesKey(PanelKind::Net), std::string_view("interfaces"));
+        QCOMPARE(devicesKey(PanelKind::Fs), std::string_view("mounts"));
+        QCOMPARE(devicesKey(PanelKind::Sensors), std::string_view("show"));
+        QVERIFY(devicesKey(PanelKind::Cpu).empty());
     }
 
     void badBooleansFallBack()
