@@ -70,7 +70,10 @@ std::vector<MountEntry> selectDiskMounts(const std::vector<MountEntry>& mounts)
 {
     std::vector<MountEntry> selected;
     for (const MountEntry& m : mounts) {
-        if (!m.device.starts_with("/dev/") || m.fsType == "squashfs") {
+        // squashfs: snap/live images. fuse*: ntfs-3g, exfat-fuse... statvfs goes to a
+        // userspace daemon and could block the GUI thread.
+        if (!m.device.starts_with("/dev/") || m.fsType == "squashfs" ||
+            m.fsType.starts_with("fuse")) {
             continue;
         }
         const bool seen = std::ranges::any_of(

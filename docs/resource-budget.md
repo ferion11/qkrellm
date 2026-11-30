@@ -105,6 +105,18 @@ After a reboot, quiet machine (load ≈ 0.1):
 Same commit as the 1.52–1.69 ‰ of 2026-11-23: background load on the machine moves the
 figure more than most code changes do. Compare only runs taken in the same session.
 
+### After the M2 perf review fixes (2026-11-30, xcb, release, A/B alternated 3 × 2 runs × 40 s)
+
+| Binary | CPU per round (median of 2) | all 6 runs, median |
+|---|---|---|
+| main (3e504a7) | 1.32 / 1.33 / 1.43 ‰ | 1.33 ‰ |
+| hwmon fastest-of-3 + phases, battery deferred | 1.45 / 1.34 / 1.45 ‰ | 1.41 ‰ |
+
+Within the noise, possibly +0.05–0.1 ‰: classifying on the fastest of three reads instead of
+one keeps sensors near the 100 µs threshold (acpitz ~56 µs) at one read per tick, where one
+slow first read used to put them on a 10 s period. That is the intended behaviour; the
+threshold is what to tune if the cost matters. Startup 42 ms, private 2.8 MiB.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

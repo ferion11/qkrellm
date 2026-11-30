@@ -8,6 +8,13 @@ All notable changes to this project are documented here. Format:
 ## [Unreleased]
 
 ### Changed
+- hwmon read periods come from the fastest of each sensor's last 3 timed reads and are
+  re-evaluated (a busy first tick no longer slows the CPU temperature for good); sensors
+  have phases, so slow ones are not all read on the same tick.
+- Battery: supplies are classified from the static `type`/`scope` attributes and first
+  read at the first tick, so no ACPI query runs before the first paint; the monitor is not
+  sampled when there is no battery.
+- Filesystems: FUSE mounts (fuseblk) are not shown (statvfs could block on the daemon).
 - `benchmarks/measure.sh --runs N` (default 3): fresh process per run; reports median CPU
   with min/max and per-run values, checks the median CPU and the maximum private memory;
   results.tsv gains cpu_min, cpu_max, runs and seconds columns.

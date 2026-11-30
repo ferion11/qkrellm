@@ -37,6 +37,11 @@ struct PowerSupply
 /// Pure function: no I/O, no Qt, no allocation.
 [[nodiscard]] PowerSupply parsePowerSupplyUevent(std::string_view text);
 
+/// Parses the value of a TYPE property ("Battery", "Mains", "USB", ...), as found after
+/// "POWER_SUPPLY_TYPE=" or in the sysfs "type" attribute (a trailing newline is ignored).
+/// Pure function.
+[[nodiscard]] PowerSupply::Type parsePowerSupplyType(std::string_view value);
+
 /// What the battery panel shows, combining every system battery (laptops may have two).
 struct BatteryEstimate
 {

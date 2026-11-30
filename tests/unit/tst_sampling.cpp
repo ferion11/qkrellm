@@ -446,7 +446,8 @@ private slots:
         QCOMPARE(registry.info(*package).id, std::string("hwmon.coretemp.coretemp.0.temp1"));
         QCOMPARE(registry.info(*package).unit, MetricUnit::Celsius);
         QVERIFY(registry.history(*package).empty()); // first read happens in sample()
-        QCOMPARE(hwmon.periodTicksOf(7), 0);
+        QCOMPARE(hwmon.periodTicksOf(7), 1);         // read every tick until timed
+        QCOMPARE(hwmon.periodTicksOf(0), 0);         // not enabled
 
         const auto nvme = hwmon.enable(1);
         const auto fan = hwmon.enable(4);
@@ -489,15 +490,44 @@ private slots:
         // Threshold 0: every sensor counts as very slow.
         HwmonMonitor hwmon(registry, QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu/class/hwmon",
                            std::chrono::microseconds(0));
-        const auto handle = hwmon.enable(7);
-        QVERIFY(handle);
-        hwmon.sample(); // tick 0: first read, timed -> very slow
-        QCOMPARE(hwmon.periodTicksOf(7), HwmonMonitor::kVerySlowPeriodTicks);
-        for (int i = 1; i < 2 * HwmonMonitor::kVerySlowPeriodTicks; ++i) {
+        const auto first = hwmon.enable(7);
+        const auto second = hwmon.enable(8);
+        QVERIFY(first && second);
+        // Ticks 0, 1, 2: read every tick until timed kTimedReads times.
+        for (std::size_t i = 0; i < HwmonMonitor::kTimedReads; ++i) {
+            QCOMPARE(hwmon.periodTicksOf(7), 1);
             hwmon.sample();
         }
-        // Ticks 0 and 30 read; 60 ticks in total.
-        QCOMPARE(registry.history(*handle).size(), std::size_t{2});
+        QCOMPARE(hwmon.periodTicksOf(7), HwmonMonitor::kVerySlowPeriodTicks);
+        QCOMPARE(hwmon.periodTicksOf(8), HwmonMonitor::kVerySlowPeriodTicks);
+
+        // From tick 3 on, the two slow sensors are read on different ticks (phases 0 and 1).
+        for (int tick = 3; tick < 2 * HwmonMonitor::kVerySlowPeriodTicks; ++tick) {
+            const auto before = registry.history(*first).size();
+            const auto beforeSecond = registry.history(*second).size();
+            hwmon.sample();
+            const bool readFirst = registry.history(*first).size() != before;
+            const bool readSecond = registry.history(*second).size() != beforeSecond;
+            QVERIFY2(!(readFirst && readSecond), qPrintable(QString::number(tick)));
+            QCOMPARE(readFirst, tick % HwmonMonitor::kVerySlowPeriodTicks == 0);
+            QCOMPARE(readSecond, (tick + 1) % HwmonMonitor::kVerySlowPeriodTicks == 0);
+        }
+        // 60 ticks: 3 timing reads each, then one more each per 30 ticks.
+        QCOMPARE(registry.history(*first).size(), std::size_t{4});
+        QCOMPARE(registry.history(*second).size(), std::size_t{5}); // ticks 29 and 59
+    }
+
+    void hwmonMonitorFastSensorsStayEveryTick()
+    {
+        MetricRegistry registry(8);
+        // Fixture reads take microseconds; a 1 s threshold makes every read fast.
+        HwmonMonitor hwmon(registry, QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu/class/hwmon",
+                           std::chrono::seconds(1));
+        QVERIFY(hwmon.enable(7));
+        for (std::size_t i = 0; i < 2 * HwmonMonitor::kTimedReads; ++i) {
+            hwmon.sample();
+        }
+        QCOMPARE(hwmon.periodTicksOf(7), 1);
     }
 
     void hwmonMonitorWithoutSensors()
@@ -516,8 +546,12 @@ private slots:
         BatteryMonitor battery(registry,
                                QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu/class/power_supply");
         QVERIFY(battery.hasBattery());
+        // Classified from the fixture's uevent (no "type" files), but not sampled yet: the
+        // first read is at the first tick, so it cannot delay startup.
+        QVERIFY(registry.history(battery.charge()).empty());
+        QCOMPARE(battery.periodTicks(), 1);
+        battery.sample();
         QCOMPARE(battery.periodTicks(), BatteryMonitor::kPeriodTicks);
-        // Read at construction: values are there for the first paint.
         QCOMPARE(registry.history(battery.charge()).latest(),
                  static_cast<float>(2055000.0 / 3159000.0));
         QCOMPARE(registry.history(battery.ac()).latest(), 1.0F);
@@ -542,6 +576,7 @@ private slots:
         MetricRegistry registry(8);
         BatteryMonitor battery(registry, dir.path().toStdString());
         QVERIFY(battery.hasBattery());
+        battery.sample();
         QCOMPARE(registry.history(battery.charge()).latest(), 0.5F);
         QCOMPARE(registry.history(battery.seconds()).latest(), 2.0F * 3600.0F);
         QCOMPARE(registry.history(battery.ac()).latest(), 0.0F);
@@ -552,6 +587,40 @@ private slots:
         none.sample(); // must not crash
         QVERIFY(other.history(none.charge()).empty());
         QCOMPARE(other.history(none.ac()).latest(), 0.0F);
+    }
+
+    void batteryMonitorClassifiesFromTypeAttribute()
+    {
+        // Real sysfs has "type" (static) and, for peripherals, "scope": classification must
+        // use them, not uevent. These uevents contradict the attributes to prove it.
+        QTemporaryDir dir;
+        for (const char* d : {"BAT0", "hidpp_battery_0", "ACAD"}) {
+            QVERIFY(QDir(dir.path()).mkpath(QLatin1StringView(d)));
+        }
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("BAT0/type")), "Battery\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("BAT0/uevent")),
+                        "POWER_SUPPLY_TYPE=Mains\nPOWER_SUPPLY_CAPACITY=80\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("hidpp_battery_0/type")), "Battery\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("hidpp_battery_0/scope")), "Device\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("hidpp_battery_0/uevent")),
+                        "POWER_SUPPLY_TYPE=Battery\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("ACAD/type")), "Mains\n"));
+        QVERIFY(rewrite(dir.filePath(QStringLiteral("ACAD/uevent")),
+                        "POWER_SUPPLY_TYPE=Mains\nPOWER_SUPPLY_ONLINE=1\n"));
+        MetricRegistry registry(8);
+        BatteryMonitor battery(registry, dir.path().toStdString());
+        QVERIFY(battery.hasBattery());
+        battery.sample();
+        QCOMPARE(registry.history(battery.ac()).latest(), 1.0F);
+
+        QTemporaryDir onlyMouse;
+        QVERIFY(QDir(onlyMouse.path()).mkpath(QStringLiteral("hid")));
+        QVERIFY(rewrite(onlyMouse.filePath(QStringLiteral("hid/type")), "Battery\n"));
+        QVERIFY(rewrite(onlyMouse.filePath(QStringLiteral("hid/scope")), "Device\n"));
+        QVERIFY(rewrite(onlyMouse.filePath(QStringLiteral("hid/uevent")),
+                        "POWER_SUPPLY_TYPE=Battery\n"));
+        MetricRegistry other(8);
+        QVERIFY(!BatteryMonitor(other, onlyMouse.path().toStdString()).hasBattery());
     }
 
     void systemMonitorLoadAndUptime()

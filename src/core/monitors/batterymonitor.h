@@ -20,8 +20,9 @@ namespace qk::core {
 ///   "battery.state"    sensors::BatteryEstimate::State as a number
 ///   "power.ac"         1 if an adapter is online, else 0
 /// Battery state changes slowly, and the first read of a battery each second triggers an ACPI
-/// refresh (~0.4 ms of CPU on the reference laptop): sampled every kPeriodTicks ticks, and
-/// once at construction.
+/// refresh (~0.4 ms of CPU on the reference laptop): sampled every kPeriodTicks ticks. The
+/// constructor only classifies supplies from their static "type" attribute, so no hardware
+/// query delays startup; the first read is at the first tick (period 1 until then).
 class BatteryMonitor final : public Monitor
 {
 public:
@@ -32,7 +33,7 @@ public:
                             const std::string& root = "/sys/class/power_supply");
 
     void sample() override;
-    [[nodiscard]] int periodTicks() const override { return kPeriodTicks; }
+    [[nodiscard]] int periodTicks() const override { return m_read ? kPeriodTicks : 1; }
 
     /// A system battery was found at construction.
     [[nodiscard]] bool hasBattery() const { return m_hasBattery; }
@@ -52,6 +53,7 @@ private:
     MetricHandle m_state;
     MetricHandle m_ac;
     bool m_hasBattery = false;
+    bool m_read = false; ///< the first sample() happened
 };
 
 } // namespace qk::core

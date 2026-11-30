@@ -6,6 +6,7 @@
 #include "sensors/hwmon.h"
 #include "sensors/procfile.h"
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -19,10 +20,14 @@ namespace qk::core {
 /// registered, opened and read: reading some sensors is not free (coretemp wakes the core
 /// it measures), so unseen ones are left alone.
 /// Some inputs are expensive to read (measured on one laptop: Asus WMI fans ~0.6 ms of CPU
-/// each, NVMe temperatures 3–15 ms of wall time as they query the drive). The first read of
-/// every enabled sensor is timed; one slower than `slowThreshold` is then read only every
-/// `kSlowPeriodTicks` ticks, one slower than 5 × `slowThreshold` every `kVerySlowPeriodTicks`
-/// ticks. Cheap ones (coretemp ~5 µs) are read every tick.
+/// each, NVMe temperatures 3–15 ms of wall time as they query the drive). Every read is
+/// timed, and the fastest of a sensor's last kTimedReads reads sets its period: slower than
+/// `slowThreshold` -> every `kSlowPeriodTicks` ticks, slower than 5 × `slowThreshold` -> every
+/// `kVerySlowPeriodTicks` ticks, else every tick (coretemp ~5 µs). Using the fastest of
+/// several reads keeps one busy moment (login, swapping) from slowing a sensor for good, and
+/// re-timing lets it move both ways. Until kTimedReads reads exist a sensor is read every
+/// tick. Each sensor has its own phase, so slow sensors are not all read (and do not all
+/// block the GUI thread) on the same tick.
 /// Metric ids: "hwmon.<chip>.<device or hwmonN>.<temp|fan><channel>", stable across boots
 /// unlike hwmonN numbering.
 class HwmonMonitor final : public Monitor
@@ -31,6 +36,7 @@ public:
     static constexpr int kSlowPeriodTicks = 10;
     static constexpr int kVerySlowPeriodTicks = 30;
     static constexpr int kVerySlowFactor = 5;
+    static constexpr std::size_t kTimedReads = 3;
     static constexpr std::chrono::microseconds kDefaultSlowThreshold{100};
 
     explicit HwmonMonitor(MetricRegistry& registry, const std::string& root = "/sys/class/hwmon",
@@ -55,7 +61,8 @@ public:
     [[nodiscard]] std::vector<std::size_t> defaultSelection() const;
     /// Index of the recognised CPU temperature, if any.
     [[nodiscard]] std::optional<std::size_t> cpuTemperature() const;
-    /// Read period, in ticks, of an enabled sensor (0 if not enabled or not read yet).
+    /// Current read period, in ticks, of an enabled sensor (1 until it has been timed
+    /// kTimedReads times; 0 if not enabled).
     [[nodiscard]] int periodTicksOf(std::size_t index) const;
 
 private:
@@ -64,8 +71,13 @@ private:
         std::size_t index = 0;
         MetricHandle handle = 0;
         sensors::ProcFile file;
-        int period = 0; ///< 0 = not read yet (the first read decides)
+        std::uint64_t phase = 0; ///< read when (tick + phase) % period == 0
+        int period = 1;
+        std::size_t reads = 0; ///< timed reads so far
+        std::array<std::chrono::steady_clock::duration, kTimedReads> recent{};
     };
+
+    void readTimed(Active& active);
 
     void read(Active& active);
 

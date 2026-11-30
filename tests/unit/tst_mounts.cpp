@@ -85,6 +85,7 @@ private slots:
             "/dev/mapper/root /home btrfs rw,subvol=/@home 0 0\n" // same device: skipped
             "/dev/loop3 /snap/core/1 squashfs ro 0 0\n"           // snap image: skipped
             "server:/export /net nfs rw 0 0\n"                    // network: skipped
+            "/dev/sdb1 /media/win fuseblk rw 0 0\n"               // FUSE: skipped
             "/dev/sda1 /boot ext4 rw 0 0\n"));
         QCOMPARE(disks.size(), std::size_t{2});
         QCOMPARE(disks[0].mountPoint, std::string("/"));

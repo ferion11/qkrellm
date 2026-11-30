@@ -3,7 +3,7 @@
 # Snapshot the sysfs parts qkrellm reads, for fixtures:
 #  - /sys/class/hwmon: "name", temp*/fan* "_input" and "_label", and each "device" link
 #    (re-created as a relative link to an empty directory);
-#  - /sys/class/power_supply/*/uevent, with SERIAL_NUMBER blanked.
+#  - /sys/class/power_supply/*/uevent, with SERIAL_NUMBER blanked, plus "type" and "scope".
 # Writes /tmp/qkrellm/scratch/<tag>/sys/ and a tarball next to it; review, then extract into
 # tests/fixtures/sys/<tag>/ (tar xf <tarball> -C tests/fixtures/sys/<tag>).
 #
@@ -33,6 +33,9 @@ for p in /sys/class/power_supply/*; do
     mkdir -p "$out/class/power_supply/$(basename "$p")"
     sed 's/^\(POWER_SUPPLY_SERIAL_NUMBER=\).*/\1/' "$p/uevent" \
         >"$out/class/power_supply/$(basename "$p")/uevent"
+    for a in type scope; do
+        if [[ -r "$p/$a" ]]; then cat "$p/$a" >"$out/class/power_supply/$(basename "$p")/$a"; fi
+    done
 done
 uname -srm >"$out/UNAME"
 tar -C "$out" -cf "$scratch/sys-$tag.tar" .

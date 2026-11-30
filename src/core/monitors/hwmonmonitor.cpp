@@ -63,6 +63,7 @@ std::optional<MetricHandle> HwmonMonitor::enable(std::size_t index)
         .index = index,
         .handle = handle,
         .file = sensors::ProcFile(s.inputPath.c_str(), kValueCapacity),
+        .phase = m_active.size(), // spreads slow sensors over different ticks
     });
     return handle;
 }
@@ -70,20 +71,28 @@ std::optional<MetricHandle> HwmonMonitor::enable(std::size_t index)
 void HwmonMonitor::sample()
 {
     for (Active& a : m_active) {
-        if (a.period == 0) {
-            const auto start = std::chrono::steady_clock::now();
-            read(a);
-            const auto spent = std::chrono::steady_clock::now() - start;
-            if (spent > kVerySlowFactor * m_slowThreshold) {
-                a.period = kVerySlowPeriodTicks;
-            } else {
-                a.period = spent > m_slowThreshold ? kSlowPeriodTicks : 1;
-            }
-        } else if (m_tick % static_cast<std::uint64_t>(a.period) == 0) {
-            read(a);
+        if ((m_tick + a.phase) % static_cast<std::uint64_t>(a.period) == 0) {
+            readTimed(a);
         }
     }
     ++m_tick;
+}
+
+void HwmonMonitor::readTimed(Active& a)
+{
+    const auto start = std::chrono::steady_clock::now();
+    read(a);
+    a.recent.at(a.reads % kTimedReads) = std::chrono::steady_clock::now() - start;
+    ++a.reads;
+    if (a.reads < kTimedReads) {
+        return;
+    }
+    const auto fastest = std::ranges::min(a.recent);
+    if (fastest > kVerySlowFactor * m_slowThreshold) {
+        a.period = kVerySlowPeriodTicks;
+    } else {
+        a.period = fastest > m_slowThreshold ? kSlowPeriodTicks : 1;
+    }
 }
 
 int HwmonMonitor::periodTicksOf(std::size_t index) const

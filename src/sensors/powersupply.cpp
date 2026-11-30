@@ -15,8 +15,13 @@ namespace {
 constexpr double kSecondsPerHour = 3600.0;
 constexpr double kPercent = 100.0;
 
-PowerSupply::Type parseType(std::string_view v)
+} // namespace
+
+PowerSupply::Type parsePowerSupplyType(std::string_view v)
 {
+    while (v.ends_with('\n') || v.ends_with('\r')) {
+        v.remove_suffix(1);
+    }
     if (v == "Battery") {
         return PowerSupply::Type::Battery;
     }
@@ -28,6 +33,8 @@ PowerSupply::Type parseType(std::string_view v)
     }
     return v.empty() ? PowerSupply::Type::Unknown : PowerSupply::Type::Other;
 }
+
+namespace {
 
 PowerSupply::Status parseStatus(std::string_view v)
 {
@@ -85,7 +92,7 @@ PowerSupply parsePowerSupplyUevent(std::string_view text)
         const std::string_view value = line.substr(eq + 1);
         const auto number = [&] { return parseSysfsInteger(value); };
         if (key == "TYPE") {
-            ps.type = parseType(value);
+            ps.type = parsePowerSupplyType(value);
         } else if (key == "STATUS") {
             ps.status = parseStatus(value);
         } else if (key == "SCOPE") {

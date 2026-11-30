@@ -10,6 +10,7 @@
 
 using qk::sensors::BatteryEstimate;
 using qk::sensors::estimateBattery;
+using qk::sensors::parsePowerSupplyType;
 using qk::sensors::parsePowerSupplyUevent;
 using qk::sensors::PowerSupply;
 
@@ -84,6 +85,16 @@ private slots:
         QCOMPARE(parsePowerSupplyUevent("POWER_SUPPLY_STATUS=Full").status,
                  PowerSupply::Status::Full);
         QVERIFY(parsePowerSupplyUevent("POWER_SUPPLY_SCOPE=Device").deviceScope);
+    }
+
+    void parsesTypeAttribute()
+    {
+        QCOMPARE(parsePowerSupplyType("Battery\n"), PowerSupply::Type::Battery);
+        QCOMPARE(parsePowerSupplyType("Mains\r\n"), PowerSupply::Type::Mains);
+        QCOMPARE(parsePowerSupplyType("USB\n"), PowerSupply::Type::Usb);
+        QCOMPARE(parsePowerSupplyType("Wireless\n"), PowerSupply::Type::Other);
+        QCOMPARE(parsePowerSupplyType("\n"), PowerSupply::Type::Unknown);
+        QCOMPARE(parsePowerSupplyType(""), PowerSupply::Type::Unknown);
     }
 
     void dischargingEnergyFamily()

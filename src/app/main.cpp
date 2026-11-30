@@ -247,7 +247,9 @@ int main(int argc, char* argv[])
     sampler.addMonitor(std::move(filesystems));
     sampler.addMonitor(std::move(net));
     sampler.addMonitor(std::move(hwmon));
-    sampler.addMonitor(std::move(battery));
+    if (battery->hasBattery()) { // adapters alone are not shown: nothing to read for
+        sampler.addMonitor(std::move(battery));
+    }
     sampler.addMonitor(std::move(system));
     QObject::connect(&sampler, &qk::core::Sampler::sampled, &window, &qk::ui::MainWindow::refresh);
 

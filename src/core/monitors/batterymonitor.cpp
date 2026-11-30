@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 
 #include <dirent.h>
@@ -13,6 +14,7 @@ namespace qk::core {
 namespace {
 
 constexpr std::size_t kUeventCapacity = 4096;
+constexpr std::size_t kAttributeCapacity = 64;
 
 std::vector<std::string> supplyDirs(const std::string& root)
 {
@@ -32,6 +34,41 @@ std::vector<std::string> supplyDirs(const std::string& root)
     return names;
 }
 
+std::optional<std::string> readSmall(const std::string& path)
+{
+    sensors::ProcFile file(path.c_str(), kAttributeCapacity);
+    if (const auto text = file.read()) {
+        return std::string(*text);
+    }
+    return std::nullopt;
+}
+
+struct Kind
+{
+    sensors::PowerSupply::Type type = sensors::PowerSupply::Type::Unknown;
+    bool deviceScope = false;
+};
+
+/// Type and scope of a supply without querying the hardware. The "type" attribute is static
+/// in the kernel; "uevent" makes the driver read every property (an ACPI battery query, which
+/// can take tens of ms on some embedded controllers), so it is only the fallback for trees
+/// without "type" (the test fixtures keep only uevent).
+Kind classify(const std::string& dir)
+{
+    if (const auto type = readSmall(dir + "/type")) {
+        Kind kind{.type = sensors::parsePowerSupplyType(*type)};
+        if (const auto scope = readSmall(dir + "/scope")) {
+            kind.deviceScope = scope->starts_with("Device");
+        }
+        return kind;
+    }
+    if (const auto uevent = readSmall(dir + "/uevent")) {
+        const auto supply = sensors::parsePowerSupplyUevent(*uevent);
+        return {.type = supply.type, .deviceScope = supply.deviceScope};
+    }
+    return {};
+}
+
 } // namespace
 
 BatteryMonitor::BatteryMonitor(MetricRegistry& registry, const std::string& root)
@@ -47,29 +84,26 @@ BatteryMonitor::BatteryMonitor(MetricRegistry& registry, const std::string& root
         if (m_files.size() == kMaxSupplies) {
             break;
         }
-        std::string path = root;
-        path += '/';
-        path += name;
-        path += "/uevent";
-        sensors::ProcFile file(path.c_str(), kUeventCapacity);
-        const auto text = file.read();
-        if (!text) {
-            continue;
-        }
-        const auto supply = sensors::parsePowerSupplyUevent(*text);
+        std::string dir = root;
+        dir += '/';
+        dir += name;
+        const auto kind = classify(dir);
         using Type = sensors::PowerSupply::Type;
-        const bool battery = supply.type == Type::Battery && !supply.deviceScope;
-        if (battery || supply.type == Type::Mains || supply.type == Type::Usb) {
-            m_hasBattery = m_hasBattery || battery;
-            m_files.push_back(std::move(file));
+        const bool battery = kind.type == Type::Battery && !kind.deviceScope;
+        if (battery || kind.type == Type::Mains || kind.type == Type::Usb) {
+            sensors::ProcFile file((dir + "/uevent").c_str(), kUeventCapacity);
+            if (file.isOpen()) {
+                m_hasBattery = m_hasBattery || battery;
+                m_files.push_back(std::move(file));
+            }
         }
     }
-    read();
 }
 
 void BatteryMonitor::sample()
 {
     read();
+    m_read = true;
 }
 
 void BatteryMonitor::read()
