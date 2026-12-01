@@ -10,12 +10,14 @@
 #include <QMenu>
 #include <QObject>
 #include <QRegularExpression>
+#include <QSystemTrayIcon>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWidget>
 
 #include <algorithm>
 
+using qk::app::applyWindowOptions;
 using qk::app::createAppMenu;
 using qk::app::createTrayIcon;
 using qk::app::loadWindowPosition;
@@ -44,6 +46,19 @@ private slots:
         QVERIFY(windowFlagsFor({.decorations = false}, base).testFlag(Qt::FramelessWindowHint));
         QCOMPARE(windowFlagsFor({.skipTaskbar = true}, base) & Qt::WindowType_Mask, Qt::Tool);
         QVERIFY(windowFlagsFor({.alwaysOnTop = true}, base).testFlag(Qt::WindowStaysOnTopHint));
+    }
+
+    void closingStillQuitsOutOfTaskbar()
+    {
+        // Qt clears WA_QuitOnClose on Tool windows: closing would leave an invisible process.
+        for (const bool skipTaskbar : {false, true}) {
+            QWidget window;
+            applyWindowOptions(window, {.skipTaskbar = skipTaskbar});
+            window.show();
+            QVERIFY(window.testAttribute(Qt::WA_QuitOnClose));
+            QCOMPARE(window.windowFlags() & Qt::WindowType_Mask,
+                     skipTaskbar ? Qt::Tool : Qt::Window);
+        }
     }
 
     void positionRoundTrip()
@@ -98,12 +113,16 @@ private slots:
         // Triggering it would quit the test runner; the connection is checked by hand.
     }
 
-    void trayAbsentIsHarmless()
+    void trayCreatedEvenWithoutTrayYet()
     {
-        // The offscreen platform has no system tray.
+        // The offscreen platform has no system tray, like a session where qkrellm starts
+        // before the window manager's tray: the icon is still created (Qt docks it once a tray
+        // appears), with the shared menu, and nothing crashes.
         QWidget window;
         QMenu* menu = createAppMenu(&window);
-        QVERIFY(createTrayIcon(window, menu) == nullptr);
+        const QSystemTrayIcon* tray = createTrayIcon(window, menu);
+        QVERIFY(tray != nullptr);
+        QCOMPARE(tray->contextMenu(), menu);
     }
 
     void appIconLoads()

@@ -13,6 +13,7 @@
 #include <QGuiApplication>
 #include <QMenu>
 #include <QSettings>
+#include <QSystemTrayIcon>
 #include <QTimer>
 
 #include <chrono>
@@ -72,12 +73,15 @@ int main(int argc, char* argv[])
     qk::app::buildLayout(config, registry, sampler, window);
     QObject::connect(&sampler, &qk::core::Sampler::sampled, &window, &qk::ui::MainWindow::refresh);
 
-    window.setWindowFlags(qk::app::windowFlagsFor(config.window, window.windowFlags()));
+    qk::app::applyWindowOptions(window, config.window);
     QMenu* menu = qk::app::createAppMenu(&window);
     window.addActions(menu->actions()); // right click on the window
     window.setWindowIcon(qk::app::appIcon());
-    if (config.window.trayIcon && qk::app::createTrayIcon(window, menu) == nullptr) {
-        qWarning("qkrellm: no system tray available; the tray icon is not shown");
+    if (config.window.trayIcon) {
+        qk::app::createTrayIcon(window, menu);
+        if (!QSystemTrayIcon::isSystemTrayAvailable()) {
+            qWarning("qkrellm: no system tray yet; the icon appears when one starts");
+        }
     }
     window.setContextMenuPolicy(Qt::ActionsContextMenu);
     // The compositor places windows on Wayland: nothing to restore or save there.

@@ -23,6 +23,10 @@ namespace qk::app {
 [[nodiscard]] Qt::WindowFlags windowFlagsFor(const core::WindowConfig& config,
                                              Qt::WindowFlags base);
 
+/// Applies windowFlagsFor() to `window` (before it is shown); closing it still quits the
+/// application even as a Tool window, which Qt would otherwise exempt.
+void applyWindowOptions(QWidget& window, const core::WindowConfig& config);
+
 /// $XDG_STATE_HOME/qkrellm/state.ini (default ~/.local/state/qkrellm/state.ini): runtime
 /// state such as the window position, kept out of qkrellm.conf (which only the user's
 /// settings change).
@@ -44,9 +48,9 @@ bool saveWindowPosition(const QString& statePath, QPoint position);
 /// packaging/: no SVG support at run time).
 [[nodiscard]] QIcon appIcon();
 
-/// A tray icon with `menu`, or nullptr when there is no system tray (no StatusNotifier host
-/// nor XEmbed tray). A left click shows or hides `window`. Owned by `window`. Optional and off
-/// by default: outside the resource budget (ADR 0014).
+/// A tray icon with `menu`; shown as soon as a system tray exists (now or later). A left click
+/// shows or hides `window`. Owned by `window`. Optional and off by default: outside the
+/// resource budget (ADR 0014).
 QSystemTrayIcon* createTrayIcon(QWidget& window, QMenu* menu);
 
 } // namespace qk::app

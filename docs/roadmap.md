@@ -116,7 +116,14 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 M3 slices 1–3 are done. Next: plan and implement slice 4 (preferences window with Apply;
 "Preferences…" joins the window/tray menu) from the M3 design. Check on Fluxbox whether
 `skipTaskbar` (Qt::Tool: utility type + transient, no _NET_WM_STATE_SKIP_TASKBAR) really
-hides qkrellm from the iconbar. Left from the reviews:
+hides qkrellm from the iconbar. Left from the slice 3 review (minor):
+- `state.ini` is written ~2 s after every start (the initial move/placement emits `moved()`);
+  skip when the position did not change;
+- only the saved top-left corner is checked against the screens (a window slightly past the
+  edge loses its place; one barely inside a smaller screen is restored mostly off-screen);
+- the Wayland guard compares `platformName() == "wayland"` (misses `wayland-egl`);
+- a window hidden from the tray stays hidden if the tray goes away for good (restart works);
+- Quit has no keyboard shortcut (Ctrl+Q). Left from the reviews:
 - per-CPU user/system histories are registered even with `perCpu` off (~56 KiB): register
   them only when needed;
 - a configured sensor that appears after startup keeps its chip-name label and never becomes

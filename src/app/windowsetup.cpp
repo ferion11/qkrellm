@@ -29,6 +29,14 @@ Qt::WindowFlags windowFlagsFor(const core::WindowConfig& config, Qt::WindowFlags
     return flags;
 }
 
+void applyWindowOptions(QWidget& window, const core::WindowConfig& config)
+{
+    window.setWindowFlags(windowFlagsFor(config, window.windowFlags()));
+    // setWindowFlags() clears this for Tool windows (skipTaskbar): closing the window would
+    // leave an invisible process. Closing quits, with or without the taskbar entry.
+    window.setAttribute(Qt::WA_QuitOnClose, true);
+}
+
 QString defaultStatePath()
 {
     QString base = qEnvironmentVariable("XDG_STATE_HOME");
@@ -87,9 +95,8 @@ QIcon appIcon()
 
 QSystemTrayIcon* createTrayIcon(QWidget& window, QMenu* menu)
 {
-    if (!QSystemTrayIcon::isSystemTrayAvailable()) {
-        return nullptr;
-    }
+    // Created even when no tray exists yet (qkrellm started before the window manager's
+    // tray, e.g. from ~/.fluxbox/startup): Qt docks the icon once a tray appears.
     auto* tray = new QSystemTrayIcon(appIcon(), &window);
     tray->setToolTip(QStringLiteral("qkrellm"));
     tray->setContextMenu(menu);
