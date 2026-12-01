@@ -6,6 +6,7 @@ Contents (ADR 0005), one `.h/.cpp` pair each:
 - `loadavg` — /proc/loadavg (locale-independent decimals).
 - `meminfo` — /proc/meminfo and memory usage derivation.
 - `netdev` — /proc/net/dev; `rate` — `counterRate` for monotonically increasing counters.
+- `wireless` — /proc/net/wireless (signal level in dBm, with the kernel's "updated" flags).
 - `diskstats` — /proc/diskstats and `parseBlockStat` for /sys/block/<disk>/stat (what the
   disk monitor reads: much cheaper).
 - `hwmon` — startup discovery of /sys/class/hwmon inputs.

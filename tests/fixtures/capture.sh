@@ -13,7 +13,7 @@ out=${QKRELLM_OUT:-/tmp/qkrellm}/scratch/$tag
 paths=("$@")
 if (( ${#paths[@]} == 0 )); then
     paths=(/proc/stat /proc/meminfo /proc/net/dev /proc/diskstats /proc/uptime /proc/loadavg
-           /proc/mounts)
+           /proc/mounts /proc/net/wireless)
 fi
 mkdir -p "$out"
 for p in "${paths[@]}"; do

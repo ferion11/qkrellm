@@ -27,7 +27,9 @@ add_library(qkrellm_sensors STATIC
     sysfsvalue.cpp
     sysfsvalue.h
     textscan.cpp
-    textscan.h)
+    textscan.h
+    wireless.cpp
+    wireless.h)
 set_target_properties(qkrellm_sensors PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(qkrellm_sensors PUBLIC "${PROJECT_SOURCE_DIR}/src")
 qk_set_warnings(qkrellm_sensors)
