@@ -10,6 +10,7 @@
 #include <cmath>
 #include <limits>
 #include <string_view>
+#include <system_error>
 
 namespace qk::pluginhost {
 
@@ -58,140 +59,23 @@ std::int32_t guarded(const Call& call) noexcept
     }
 }
 
-} // namespace
+using Phase = PluginContext::Phase;
 
-std::unique_ptr<PluginMonitor>
-PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
-                      core::MetricRegistry& registry, std::chrono::milliseconds tick,
-                      const core::PluginSettings& settings)
+/// Reports a misuse once per kind (`flag`); false when the call must be ignored.
+bool allowed(PluginContext& ctx, Phase phase, std::atomic<bool>& flag, const char* what) noexcept
 {
-    const PluginLoader::Loaded& p = *plugin;
-    std::unique_ptr<PluginMonitor> monitor(new PluginMonitor(std::move(plugin), registry, tick));
-    PluginMonitor& m = *monitor;
-    m.m_options = std::make_unique<PluginOptions>(p.name, *p.descriptor, settings);
-    m.m_options->setActive(true);
-    m.m_phase = Phase::Create;
-    const qk_config* config = m.m_options->config();
-    const std::int32_t status =
-        guarded([&] { return p.descriptor->create(&m.m_host, config, &m.m_instance); });
-    m.m_phase = Phase::Idle;
-    m.m_options->setActive(false); // the plugin may not keep reading its config
-    if (status != QK_OK || m.m_instance == nullptr) {
-        m.m_instance = nullptr; // failed: the plugin freed what it made, nothing to destroy
-        qWarning("qkrellm: plugin '%s': create() failed", p.name.c_str());
-        return nullptr;
-    }
-    if (m.m_rows.empty()) {
-        qWarning("qkrellm: plugin '%s': declares no rows", p.name.c_str());
-        return nullptr; // destroys the instance
-    }
-    // The host's own options: labels, charts, interval.
-    const PluginOptions& options = *m.m_options;
-    std::vector<std::string> keys;
-    for (Row& row : m.m_rows) {
-        keys.push_back(row.key);
-        row.label = options.labelFor(row.key, row.label);
-        row.chart = row.chart && options.chart();
-        row.chartHeight = options.chartHeight();
-    }
-    options.checkLabels(keys);
-    if (const auto seconds = options.intervalSeconds()) {
-        const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
-        m.m_periodTicks = static_cast<int>(
-            std::max<std::int64_t>(((std::int64_t{*seconds} * 1000) + (tickMs / 2)) / tickMs, 1));
-    }
-    // Only now: a failed create() leaves nothing behind in the (persistent) registry.
-    for (Row& row : m.m_rows) {
-        row.metric = registry.add({
-            .id = "plugin." + p.name + '.' + row.key,
-            .label = row.label,
-            .unit = unitOf(row.format),
-        });
-    }
-    return monitor;
-}
-
-PluginMonitor::PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
-                             core::MetricRegistry& registry, std::chrono::milliseconds tick)
-    : m_plugin(std::move(plugin))
-    , m_registry(&registry)
-    , m_thread(std::this_thread::get_id())
-{
-    m_host = {
-        .struct_size = sizeof(qk_host_api),
-        .abi_major = QK_ABI_VERSION_MAJOR,
-        .abi_minor = QK_ABI_VERSION_MINOR,
-        .reserved0 = 0,
-        .host_ctx = this,
-        .log = &hostLog,
-        .add_row = &hostAddRow,
-        .push = &hostPush,
-        .plugin_dir = &hostPluginDir,
-        .config_bool = nullptr,
-        .config_int = nullptr,
-        .config_string = nullptr,
-        .config_list_count = nullptr,
-        .config_list_name = nullptr,
-        .config_list_label = nullptr,
-    };
-    PluginOptions::install(m_host);
-    const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
-    const auto period = static_cast<std::int64_t>(m_plugin->descriptor->period_ms);
-    m_periodTicks = static_cast<int>(
-        std::clamp<std::int64_t>((period + (tickMs / 2)) / tickMs, 1, std::int64_t{24} * 3600));
-}
-
-PluginMonitor::~PluginMonitor()
-{
-    if (m_instance != nullptr) {
-        void* instance = m_instance;
-        const auto* descriptor = m_plugin->descriptor;
-        guarded([&] {
-            descriptor->destroy(instance);
-            return std::int32_t{QK_OK};
-        });
-    }
-}
-
-void PluginMonitor::sample()
-{
-    for (Row& row : m_rows) {
-        row.pushed = false;
-    }
-    m_phase = Phase::Sample;
-    void* instance = m_instance;
-    const auto* descriptor = m_plugin->descriptor;
-    const std::int32_t status = guarded([&] { return descriptor->sample(instance); });
-    m_phase = Phase::Idle;
-    for (const Row& row : m_rows) {
-        if (status != QK_OK || !row.pushed) {
-            m_registry->push(row.metric, kNone);
-        }
-    }
-    if (status == QK_OK) {
-        m_errors = 0;
-    } else if (++m_errors == kErrorsBeforeWarning) {
-        qWarning("qkrellm: plugin '%s': sample() failed %d times in a row", name().c_str(),
-                 kErrorsBeforeWarning);
-    }
-}
-
-bool PluginMonitor::allowed(Phase phase, bool& flag, const char* what) noexcept
-{
-    const bool ok = m_phase == phase && std::this_thread::get_id() == m_thread;
-    if (!ok && !flag) {
-        flag = true;
+    const bool ok = ctx.phase.load() == phase && std::this_thread::get_id() == ctx.caller.load();
+    if (!ok && !flag.exchange(true)) {
         qWarning("qkrellm: plugin '%s': %s ignored (only from the thread inside %s)",
-                 name().c_str(), what, phase == Phase::Create ? "create()" : "sample()");
+                 ctx.name().c_str(), what, phase == Phase::Create ? "create()" : "sample()");
     }
     return ok;
 }
 
-void PluginMonitor::hostLog(void* ctx, std::uint32_t level, const char* message) noexcept
+void hostLog(void* ctx, std::uint32_t level, const char* message) noexcept
 {
-    const auto* self = static_cast<const PluginMonitor*>(ctx);
+    const char* name = static_cast<const PluginContext*>(ctx)->name().c_str();
     const char* text = message != nullptr ? message : "";
-    const char* name = self->name().c_str();
     switch (level) {
     case QK_LOG_DEBUG:
         qDebug("qkrellm: plugin '%s': %s", name, text);
@@ -208,10 +92,10 @@ void PluginMonitor::hostLog(void* ctx, std::uint32_t level, const char* message)
     }
 }
 
-std::int32_t PluginMonitor::hostAddRow(void* ctx, const qk_row_desc* row) noexcept
+std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept
 {
-    auto* self = static_cast<PluginMonitor*>(ctx);
-    if (!self->allowed(Phase::Create, self->m_addRowMisuseLogged, "add_row()")) {
+    auto& self = *static_cast<PluginContext*>(ctx);
+    if (!allowed(self, Phase::Create, self.addRowMisuseLogged, "add_row()")) {
         return -1;
     }
     const char* problem = nullptr;
@@ -223,68 +107,341 @@ std::int32_t PluginMonitor::hostAddRow(void* ctx, const qk_row_desc* row) noexce
         problem = "no label";
     } else if (row->key == nullptr || !core::isValidPluginName(row->key)) {
         problem = "key missing or not [a-z0-9-]+";
-    } else if (std::ranges::any_of(self->m_rows, [&](const Row& r) { return r.key == row->key; })) {
+    } else if (std::ranges::any_of(
+                   self.rows, [&](const PluginContext::Row& r) { return r.key == row->key; })) {
         problem = "key repeated";
     } else if (!std::isfinite(row->chart_max) || row->chart_max < 0.0) {
         problem = "chart_max negative or not finite";
-    } else if (self->m_rows.size() >= kMaxRows) {
+    } else if (self.rows.size() >= PluginMonitor::kMaxRows) {
         problem = "too many rows";
     }
     if (problem != nullptr) {
-        qWarning("qkrellm: plugin '%s': add_row() rejected: %s", self->name().c_str(), problem);
+        qWarning("qkrellm: plugin '%s': add_row() rejected: %s", self.name().c_str(), problem);
         return -1;
     }
     try {
         std::uint32_t format = row->format;
         if (!knownFormat(format)) {
             qWarning("qkrellm: plugin '%s': unknown format %u; shown as a number",
-                     self->name().c_str(), format);
+                     self.name().c_str(), format);
             format = QK_FORMAT_NUMBER;
         }
-        self->m_rows.push_back({
+        self.rows.push_back({
             .key = row->key,
             .label = row->label,
             .format = format,
             .chart = (row->flags & QK_ROW_CHART) != 0,
             .chartMax = row->chart_max,
         });
-        return static_cast<std::int32_t>(self->m_rows.size() - 1);
+        return static_cast<std::int32_t>(self.rows.size() - 1);
     } catch (...) {
         return -1;
     }
 }
 
-void PluginMonitor::hostPush(void* ctx, std::int32_t row, double value) noexcept
+void hostPush(void* ctx, std::int32_t row, double value) noexcept
 {
-    auto* self = static_cast<PluginMonitor*>(ctx);
-    if (!self->allowed(Phase::Sample, self->m_pushMisuseLogged, "push()")) {
+    auto& self = *static_cast<PluginContext*>(ctx);
+    if (!allowed(self, Phase::Sample, self.pushMisuseLogged, "push()")) {
         return;
     }
-    if (row < 0 || static_cast<std::size_t>(row) >= self->m_rows.size()) {
-        if (!self->m_pushMisuseLogged) {
-            self->m_pushMisuseLogged = true;
-            qWarning("qkrellm: plugin '%s': push() to an unknown row ignored",
-                     self->name().c_str());
+    if (row < 0 || static_cast<std::size_t>(row) >= self.rows.size()) {
+        if (!self.pushMisuseLogged.exchange(true)) {
+            qWarning("qkrellm: plugin '%s': push() to an unknown row ignored", self.name().c_str());
         }
         return;
     }
-    Row& r = self->m_rows[static_cast<std::size_t>(row)];
-    if (r.pushed) {
+    const auto index = static_cast<std::size_t>(row);
+    if (self.pushed[index] != 0) {
         return; // one value per row and round: the first wins
     }
-    r.pushed = true;
+    self.pushed[index] = 1;
     // Float storage: out-of-range values are clamped (the cast would be undefined),
     // infinities and NaN mean "no value".
-    const float stored =
+    self.staged[index] =
         std::isfinite(value)
             ? static_cast<float>(std::clamp(value, -double{FLT_MAX}, double{FLT_MAX}))
             : kNone;
-    self->m_registry->push(r.metric, stored);
 }
 
-const char* PluginMonitor::hostPluginDir(void* ctx) noexcept
+const char* hostPluginDir(void* ctx) noexcept
 {
-    return static_cast<const PluginMonitor*>(ctx)->m_plugin->dir.c_str();
+    return static_cast<const PluginContext*>(ctx)->plugin->dir.c_str();
+}
+
+/// Calls the plugin's sample() on the calling thread, which becomes the one allowed to push.
+std::int32_t runSample(PluginContext& ctx) noexcept
+{
+    std::ranges::fill(ctx.pushed, std::uint8_t{0});
+    ctx.caller.store(std::this_thread::get_id());
+    ctx.phase.store(Phase::Sample);
+    void* instance = ctx.instance;
+    const auto* descriptor = ctx.plugin->descriptor;
+    const std::int32_t status = guarded([&] { return descriptor->sample(instance); });
+    ctx.phase.store(Phase::Idle);
+    return status;
+}
+
+/// A slow plugin's worker: one sample() per request, until `stop`.
+void workerLoop(PluginContext* ctx) noexcept
+{
+    std::unique_lock lock(ctx->mutex);
+    for (;;) {
+        ctx->wake.wait(lock, [ctx] { return ctx->stop || ctx->startRequested; });
+        if (ctx->stop) {
+            return;
+        }
+        ctx->startRequested = false;
+        lock.unlock();
+        const std::int32_t status = runSample(*ctx);
+        lock.lock();
+        ctx->status = status;
+        ctx->running = false;
+        ctx->resultReady = true;
+        ctx->wake.notify_all();
+    }
+}
+
+/// Contexts of slow instances abandoned in a sample() that did not return: kept (and
+/// reachable) for the life of the process, with their instance and library.
+void keepForever(std::shared_ptr<PluginContext> context)
+{
+    // Never destroyed, not even at exit: the stuck thread may still run then, and the list's
+    // destructor would destroy the contexts (and unload the libraries) under it.
+    static std::mutex mutex;
+    static auto* const abandoned = new std::vector<std::shared_ptr<PluginContext>>;
+    const std::scoped_lock lock(mutex);
+    abandoned->push_back(std::move(context));
+}
+
+} // namespace
+
+std::unique_ptr<PluginMonitor>
+PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
+                      core::MetricRegistry& registry, std::chrono::milliseconds tick,
+                      const core::PluginSettings& settings, PluginLimits limits)
+{
+    const PluginLoader::Loaded& p = *plugin;
+    std::unique_ptr<PluginMonitor> monitor(
+        new PluginMonitor(std::move(plugin), registry, tick, limits));
+    PluginMonitor& m = *monitor;
+    PluginContext& ctx = *m.m_context;
+    m.m_options = std::make_unique<PluginOptions>(p.name, *p.descriptor, settings);
+    m.m_options->setActive(true);
+    ctx.phase.store(Phase::Create);
+    const qk_config* config = m.m_options->config();
+    const std::int32_t status =
+        guarded([&] { return p.descriptor->create(&ctx.host, config, &ctx.instance); });
+    ctx.phase.store(Phase::Idle);
+    m.m_options->setActive(false); // the plugin may not keep reading its config
+    if (status != QK_OK || ctx.instance == nullptr) {
+        ctx.instance = nullptr; // failed: the plugin freed what it made, nothing to destroy
+        qWarning("qkrellm: plugin '%s': create() failed", p.name.c_str());
+        return nullptr;
+    }
+    if (ctx.rows.empty()) {
+        qWarning("qkrellm: plugin '%s': declares no rows", p.name.c_str());
+        return nullptr; // destroys the instance
+    }
+    // The host's own options: labels, charts, interval.
+    const PluginOptions& options = *m.m_options;
+    std::vector<std::string> keys;
+    for (Row& row : ctx.rows) {
+        keys.push_back(row.key);
+        row.label = options.labelFor(row.key, row.label);
+        row.chart = row.chart && options.chart();
+        row.chartHeight = options.chartHeight();
+    }
+    options.checkLabels(keys);
+    if (const auto seconds = options.intervalSeconds()) {
+        const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
+        m.m_periodTicks = static_cast<int>(
+            std::max<std::int64_t>(((std::int64_t{*seconds} * 1000) + (tickMs / 2)) / tickMs, 1));
+    }
+    ctx.staged.assign(ctx.rows.size(), kNone);
+    ctx.pushed.assign(ctx.rows.size(), 0);
+    if (m.m_slow) {
+        try {
+            m.m_worker = std::thread(&workerLoop, &ctx);
+        } catch (const std::system_error&) {
+            qWarning("qkrellm: plugin '%s': cannot start its sampling thread", p.name.c_str());
+            return nullptr; // destroys the instance (no worker)
+        }
+    }
+    // Only now: a failed create() leaves nothing behind in the (persistent) registry.
+    for (Row& row : ctx.rows) {
+        row.metric = registry.add({
+            .id = "plugin." + p.name + '.' + row.key,
+            .label = row.label,
+            .unit = unitOf(row.format),
+        });
+    }
+    return monitor;
+}
+
+PluginMonitor::PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
+                             core::MetricRegistry& registry, std::chrono::milliseconds tick,
+                             PluginLimits limits)
+    : m_context(std::make_shared<PluginContext>())
+    , m_registry(&registry)
+    , m_limits(limits)
+    , m_slow((plugin->descriptor->flags & QK_PLUGIN_SLOW) != 0)
+{
+    PluginContext& ctx = *m_context;
+    ctx.plugin = std::move(plugin);
+    ctx.caller.store(std::this_thread::get_id());
+    ctx.host = {
+        .struct_size = sizeof(qk_host_api),
+        .abi_major = QK_ABI_VERSION_MAJOR,
+        .abi_minor = QK_ABI_VERSION_MINOR,
+        .reserved0 = 0,
+        .host_ctx = &ctx,
+        .log = &hostLog,
+        .add_row = &hostAddRow,
+        .push = &hostPush,
+        .plugin_dir = &hostPluginDir,
+        .config_bool = nullptr,
+        .config_int = nullptr,
+        .config_string = nullptr,
+        .config_list_count = nullptr,
+        .config_list_name = nullptr,
+        .config_list_label = nullptr,
+    };
+    PluginOptions::install(ctx.host);
+    const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
+    const auto period = static_cast<std::int64_t>(ctx.plugin->descriptor->period_ms);
+    m_periodTicks = static_cast<int>(
+        std::clamp<std::int64_t>((period + (tickMs / 2)) / tickMs, 1, std::int64_t{24} * 3600));
+}
+
+PluginMonitor::~PluginMonitor()
+{
+    if (!m_worker.joinable()) {
+        destroyInstance();
+        return;
+    }
+    PluginContext& ctx = *m_context;
+    bool idle = false;
+    {
+        std::unique_lock lock(ctx.mutex);
+        ctx.stop = true;
+        ctx.wake.notify_all();
+        idle = ctx.wake.wait_for(lock, m_limits.stopWait, [&ctx] { return !ctx.running; });
+    }
+    if (idle) {
+        m_worker.join();
+        destroyInstance();
+        return;
+    }
+    // The plugin is stuck in sample(): it cannot be stopped, and destroying (or unloading)
+    // it under the running call would crash. Leave it running with everything it uses.
+    m_worker.detach();
+    qWarning("qkrellm: plugin '%s': sample() did not return in %lld ms; abandoned (not "
+             "destroyed)",
+             name().c_str(), static_cast<long long>(m_limits.stopWait.count()));
+    keepForever(m_context);
+}
+
+void PluginMonitor::destroyInstance() noexcept
+{
+    PluginContext& ctx = *m_context;
+    if (ctx.instance != nullptr) {
+        void* instance = ctx.instance;
+        const auto* descriptor = ctx.plugin->descriptor;
+        guarded([&] {
+            descriptor->destroy(instance);
+            return std::int32_t{QK_OK};
+        });
+        ctx.instance = nullptr;
+    }
+}
+
+void PluginMonitor::sample()
+{
+    if (m_slow) {
+        sampleSlow();
+        return;
+    }
+    publish(runSample(*m_context));
+}
+
+void PluginMonitor::sampleSlow()
+{
+    PluginContext& ctx = *m_context;
+    const auto now = std::chrono::steady_clock::now();
+    bool ready = false;
+    bool running = false;
+    std::int32_t status = QK_OK;
+    std::chrono::steady_clock::time_point started;
+    {
+        const std::scoped_lock lock(ctx.mutex);
+        ready = ctx.resultReady;
+        ctx.resultReady = false;
+        running = ctx.running;
+        status = ctx.status;
+        started = ctx.started;
+    }
+    if (ready) {
+        publish(status); // the worker is idle until the next request: staging is ours
+    }
+    if (running && !m_longWarned && now - started > m_limits.longSample) {
+        m_longWarned = true;
+        qWarning("qkrellm: plugin '%s': sample() still running after %lld ms", name().c_str(),
+                 static_cast<long long>(
+                     std::chrono::duration_cast<std::chrono::milliseconds>(now - started).count()));
+    }
+    if (m_countdown > 0) {
+        --m_countdown;
+        return;
+    }
+    m_countdown = m_periodTicks - 1;
+    if (running) {
+        pushNone(); // the round is skipped: no queue
+        return;
+    }
+    {
+        const std::scoped_lock lock(ctx.mutex);
+        ctx.startRequested = true;
+        ctx.running = true;
+        ctx.started = now;
+    }
+    m_longWarned = false;
+    ctx.wake.notify_all();
+}
+
+void PluginMonitor::publish(std::int32_t status) noexcept
+{
+    const PluginContext& ctx = *m_context;
+    for (std::size_t i = 0; i < ctx.rows.size(); ++i) {
+        m_registry->push(ctx.rows[i].metric,
+                         status == QK_OK && ctx.pushed[i] != 0 ? ctx.staged[i] : kNone);
+    }
+    if (status == QK_OK) {
+        m_errors = 0;
+    } else if (++m_errors == kErrorsBeforeWarning) {
+        qWarning("qkrellm: plugin '%s': sample() failed %d times in a row", name().c_str(),
+                 kErrorsBeforeWarning);
+    }
+}
+
+void PluginMonitor::pushNone() noexcept
+{
+    for (const Row& row : m_context->rows) {
+        m_registry->push(row.metric, kNone);
+    }
+}
+
+bool PluginMonitor::sampling() const
+{
+    const std::scoped_lock lock(m_context->mutex);
+    return m_context->running;
+}
+
+bool PluginMonitor::waitIdle(std::chrono::milliseconds timeout)
+{
+    PluginContext& ctx = *m_context;
+    std::unique_lock lock(ctx.mutex);
+    return ctx.wake.wait_for(lock, timeout, [&ctx] { return !ctx.running; });
 }
 
 } // namespace qk::pluginhost

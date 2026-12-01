@@ -79,6 +79,20 @@ std::unique_ptr<PluginMonitor> cpufreqAt(PluginLoader& loader, MetricRegistry& r
     return monitor;
 }
 
+using namespace std::chrono_literals;
+
+/// Short limits for the slow-plugin tests (the defaults are 2 s and 30 s).
+constexpr qk::pluginhost::PluginLimits kFastLimits{.stopWait = 100ms, .longSample = 200ms};
+
+/// The "slow" test plugin (QK_PLUGIN_SLOW) with `settings`.
+std::unique_ptr<PluginMonitor> slowMonitor(PluginLoader& loader, MetricRegistry& registry,
+                                           const qk::core::PluginSettings& settings = {},
+                                           qk::pluginhost::PluginLimits limits = kFastLimits)
+{
+    const auto plugin = loader.load("slow");
+    return plugin ? PluginMonitor::create(plugin, registry, kTick, settings, limits) : nullptr;
+}
+
 class TestPluginHost final : public QObject
 {
     Q_OBJECT
@@ -300,6 +314,143 @@ private slots:
         qk::test::AllocProbe::start();
         for (int i = 0; i < 1000; ++i) {
             monitor->sample();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
+    }
+
+    void slowSampleRunsOnItsOwnThread()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = slowMonitor(loader, registry);
+        QVERIFY(monitor);
+        QVERIFY(monitor->slow());
+        QCOMPARE(monitor->periodTicks(), 1);
+        monitor->sample(); // starts round 1
+        QVERIFY(monitor->waitIdle(5s));
+        monitor->sample(); // publishes it, starts round 2
+        QCOMPARE(registry.history(monitor->rows()[0].metric).size(), std::size_t{1});
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.0F);
+        QCOMPARE(latest(registry, monitor->rows()[1].metric), 1.0F); // another thread
+        QVERIFY(monitor->waitIdle(5s));
+    }
+
+    void slowValuesPublishedAtNextTick()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = slowMonitor(loader, registry);
+        QVERIFY(monitor);
+        monitor->sample();
+        QVERIFY(monitor->waitIdle(5s));
+        QCOMPARE(registry.history(monitor->rows()[0].metric).size(), std::size_t{0});
+        monitor->sample();
+        QCOMPARE(registry.history(monitor->rows()[0].metric).size(), std::size_t{1});
+        QVERIFY(monitor->waitIdle(5s));
+    }
+
+    void slowSkippedRoundIsNaN()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = slowMonitor(loader, registry, {{"delayMs", "300"}},
+                                         {.stopWait = 2s, .longSample = 30s});
+        QVERIFY(monitor);
+        const auto metric = monitor->rows()[0].metric;
+        monitor->sample(); // round 1 starts
+        monitor->sample(); // round 2 due while round 1 runs: skipped
+        QVERIFY(monitor->sampling());
+        QCOMPARE(registry.history(metric).size(), std::size_t{1});
+        QVERIFY(std::isnan(latest(registry, metric)));
+        QVERIFY(monitor->waitIdle(5s));
+        monitor->sample(); // round 1 published, round 3 starts
+        QCOMPARE(registry.history(metric).size(), std::size_t{2});
+        QCOMPARE(latest(registry, metric), 1.0F);
+        QVERIFY(monitor->waitIdle(5s));
+    }
+
+    void slowPeriodCountsTicks()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = slowMonitor(loader, registry, {{"interval", "3"}});
+        QVERIFY(monitor);
+        QCOMPARE(monitor->periodTicks(), 1); // the monitor counts its own period
+        const auto metric = monitor->rows()[0].metric;
+        for (int tick = 0; tick < 7; ++tick) { // rounds start at ticks 0, 3 and 6
+            monitor->sample();
+            QVERIFY(monitor->waitIdle(5s));
+        }
+        QCOMPARE(registry.history(metric).size(), std::size_t{2}); // round 3 not published yet
+        QCOMPARE(latest(registry, metric), 2.0F);
+    }
+
+    void slowLongSampleWarnsOnce()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        // interval=60: no second round starts while the loop below ticks.
+        const auto monitor = slowMonitor(loader, registry, {{"delayMs", "700"}, {"interval", "60"}},
+                                         {.stopWait = 2s, .longSample = 200ms});
+        QVERIFY(monitor);
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral(
+                                 "plugin 'slow': sample\\(\\) still running after \\d+ ms")));
+        monitor->sample();
+        while (monitor->sampling()) {
+            std::this_thread::sleep_for(100ms);
+            monitor->sample(); // every tick checks; only one warning
+        }
+        QVERIFY(monitor->waitIdle(5s));
+    }
+
+    void abandonedSampleIsLeakedSafely()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        auto monitor = slowMonitor(loader, registry, {{"delayMs", "1500"}});
+        QVERIFY(monitor);
+        monitor->sample();
+        QTest::ignoreMessage(
+            QtWarningMsg, QRegularExpression(QStringLiteral(
+                              "plugin 'slow': sample\\(\\) did not return in 100 ms; abandoned")));
+        const auto before = std::chrono::steady_clock::now();
+        monitor.reset();
+        QVERIFY(std::chrono::steady_clock::now() - before < 1s);
+        std::this_thread::sleep_for(2s); // the late sample() returns into the kept context
+    }
+
+    void slowForeignThreadIgnored()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = slowMonitor(loader, registry, {{"foreignPush", "true"}});
+        QVERIFY(monitor);
+        QTest::ignoreMessage(QtWarningMsg,
+                             "qkrellm: plugin 'slow': push() ignored (only from the thread "
+                             "inside sample())");
+        monitor->sample();
+        QVERIFY(monitor->waitIdle(5s));
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.0F);
+        QVERIFY(monitor->waitIdle(5s));
+    }
+
+    void slowTickDoesNotAllocate()
+    {
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        PluginLoader loader;
+        MetricRegistry registry(64);
+        const auto monitor = slowMonitor(loader, registry);
+        QVERIFY(monitor);
+        monitor->sample(); // warm-up: the worker's first round
+        QVERIFY(monitor->waitIdle(5s));
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 20; ++i) {
+            monitor->sample();
+            QVERIFY(monitor->waitIdle(5s));
         }
         QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
     }

@@ -3,6 +3,7 @@
 
 #include "core/metricregistry.h"
 #include "core/monitor.h"
+#include "pluginhost/plugincontext.h"
 #include "pluginhost/pluginloader.h"
 #include "pluginhost/pluginoptions.h"
 
@@ -15,35 +16,38 @@
 
 namespace qk::pluginhost {
 
+/// Time limits for slow plugins (QK_PLUGIN_SLOW); tests shorten them.
+struct PluginLimits
+{
+    std::chrono::milliseconds stopWait{2000};    ///< destroying waits this long for sample()
+    std::chrono::milliseconds longSample{30000}; ///< then one "still running" warning
+};
+
 /// One plugin instance as a core::Monitor: create() declares its rows (each a metric
-/// "plugin.<name>.<key>", registered only once create() succeeded), sample() pushes their
-/// values. Every call into the plugin happens on the thread that owns this object, and host
-/// functions called from any other thread are ignored. A row not pushed during a sample(),
-/// or every row when sample() fails, gets NaN ("--") for that round, so charts stay aligned
-/// in time. A C++ exception escaping the plugin counts as a failure.
+/// "plugin.<name>.<key>", registered only once create() succeeded), sample() publishes their
+/// values. The plugin's pushes land in its PluginContext; this monitor publishes them to the
+/// registry on the main thread — right after the plugin's sample() for normal plugins, at the
+/// first tick after it returned for slow ones, whose sample() runs on a worker thread of
+/// their own (one round at a time: a round due while one runs is skipped, NaN). A row not
+/// pushed, or every row when sample() fails, gets NaN ("--") for that round, so charts stay
+/// aligned in time. Host functions called from any other thread are ignored. A C++
+/// exception escaping the plugin counts as a failure.
 class PluginMonitor final : public core::Monitor
 {
 public:
     static constexpr int kErrorsBeforeWarning = 10;
     static constexpr std::size_t kMaxRows = 64;
 
-    struct Row
-    {
-        std::string key;
-        std::string label;
-        std::uint32_t format = QK_FORMAT_NUMBER; ///< qk_format (unknown ones -> NUMBER)
-        bool chart = false;
-        double chartMax = 0.0; ///< 0 = automatic scale
-        int chartHeight = 0;   ///< px; 0 = the theme's (option chartHeight)
-        core::MetricHandle metric = 0;
-        bool pushed = false; ///< during the current sample()
-    };
+    using Row = PluginContext::Row;
 
     /// nullptr after one warning when create() fails or declares no row.
     /// `settings`: the plugin's [plugin.<name>] section (validated by PluginOptions).
     [[nodiscard]] static std::unique_ptr<PluginMonitor>
     create(std::shared_ptr<const PluginLoader::Loaded> plugin, core::MetricRegistry& registry,
-           std::chrono::milliseconds tick, const core::PluginSettings& settings = {});
+           std::chrono::milliseconds tick, const core::PluginSettings& settings = {},
+           PluginLimits limits = {});
+    /// Slow plugins: waits at most PluginLimits::stopWait for a running sample(); after that
+    /// the instance is abandoned (no destroy(), the library stays loaded) with one warning.
     ~PluginMonitor() override;
     PluginMonitor(const PluginMonitor&) = delete;
     PluginMonitor& operator=(const PluginMonitor&) = delete;
@@ -51,37 +55,39 @@ public:
     PluginMonitor& operator=(PluginMonitor&&) = delete;
 
     void sample() override;
-    [[nodiscard]] int periodTicks() const override { return m_periodTicks; }
+    /// Slow plugins: 1 (every tick publishes; the monitor counts its own period).
+    [[nodiscard]] int periodTicks() const override { return m_slow ? 1 : m_periodTicks; }
 
-    [[nodiscard]] const std::string& name() const { return m_plugin->name; }
-    [[nodiscard]] const std::vector<Row>& rows() const { return m_rows; }
+    [[nodiscard]] const std::string& name() const { return m_context->name(); }
+    [[nodiscard]] const std::vector<Row>& rows() const { return m_context->rows; }
+    [[nodiscard]] bool slow() const { return m_slow; }
+    /// A slow sample() is running (tests).
+    [[nodiscard]] bool sampling() const;
+    /// Tests: blocks until a running slow sample() returns or `timeout` passes; true if idle.
+    bool waitIdle(std::chrono::milliseconds timeout);
 
 private:
-    enum class Phase : std::uint8_t { Idle, Create, Sample };
-
     PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
-                  core::MetricRegistry& registry, std::chrono::milliseconds tick);
+                  core::MetricRegistry& registry, std::chrono::milliseconds tick,
+                  PluginLimits limits);
 
-    /// Reports a misuse once per kind (`flag`); false when the call must be ignored.
-    bool allowed(Phase phase, bool& flag, const char* what) noexcept;
+    void sampleSlow();
+    /// Pushes the staged values (NaN for rows not pushed, all NaN on failure) and counts
+    /// failures.
+    void publish(std::int32_t status) noexcept;
+    void pushNone() noexcept;
+    void destroyInstance() noexcept;
 
-    static void hostLog(void* ctx, std::uint32_t level, const char* message) noexcept;
-    static std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept;
-    static void hostPush(void* ctx, std::int32_t row, double value) noexcept;
-    static const char* hostPluginDir(void* ctx) noexcept;
-
-    std::shared_ptr<const PluginLoader::Loaded> m_plugin; ///< keeps the library loaded
+    std::shared_ptr<PluginContext> m_context;
     std::unique_ptr<PluginOptions> m_options;
     core::MetricRegistry* m_registry;
-    qk_host_api m_host{};
-    void* m_instance = nullptr;
-    std::vector<Row> m_rows;
-    Phase m_phase = Phase::Idle;
+    PluginLimits m_limits;
+    std::thread m_worker; ///< slow plugins only
+    bool m_slow = false;
+    bool m_longWarned = false;
     int m_periodTicks = 1;
+    int m_countdown = 0; ///< slow: ticks until the next round is due
     int m_errors = 0;
-    std::thread::id m_thread;
-    bool m_addRowMisuseLogged = false;
-    bool m_pushMisuseLogged = false;
 };
 
 } // namespace qk::pluginhost
