@@ -85,6 +85,11 @@ qk_add_unit_test(tst_devicecatalog
     SOURCES tst_devicecatalog.cpp
     LIBS qkrellm_core)
 
+qk_add_unit_test(tst_preferences
+    SOURCES tst_preferences.cpp
+    LIBS qkrellm_ui)
+target_compile_definitions(tst_preferences PRIVATE QK_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+
 qk_add_unit_test(tst_ringbuffer
     SOURCES tst_ringbuffer.cpp
     LIBS qkrellm_core)

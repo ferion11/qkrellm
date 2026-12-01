@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include "core/config.h"
+#include "core/devicecatalog.h"
+
+#include <QDialog>
+
+#include <array>
+
+class QCheckBox;
+class QLineEdit;
+class QListWidget;
+class QSpinBox;
+class QTableWidget;
+
+namespace qk::ui {
+
+/// Edits a copy of the configuration: panel order and enabled types, per-type options, device
+/// selections with labels, window options. Created when the user opens it and deleted when
+/// closed: it uses Qt's standard widgets and system fonts, which the panels avoid (ADR 0011),
+/// so that cost is only paid while configuring. Widgets carry object names
+/// ("cpu.chartHeight", "sensors.devices", ...) for tests.
+class PreferencesDialog final : public QDialog
+{
+    Q_OBJECT
+
+public:
+    PreferencesDialog(core::Config config, core::DeviceCatalog catalog, QWidget* parent = nullptr);
+
+    /// The configuration as currently edited.
+    [[nodiscard]] core::Config config() const;
+
+signals:
+    /// Apply or OK was pressed with this configuration.
+    void applyRequested(const qk::core::Config& config);
+
+private:
+    /// Widgets of one panel type's page (null when the type has no such option).
+    struct KindWidgets
+    {
+        QCheckBox* aggregate = nullptr;
+        QCheckBox* perCpu = nullptr;
+        QCheckBox* chart = nullptr;
+        QSpinBox* chartHeight = nullptr;
+        QCheckBox* showTotal = nullptr;
+        QCheckBox* fanUnit = nullptr;
+        QLineEdit* label = nullptr;
+        QCheckBox* automatic = nullptr;
+        QTableWidget* devices = nullptr;
+    };
+
+    QWidget* generalPage();
+    QWidget* kindPage(core::PanelKind kind);
+    QTableWidget* deviceTable(core::PanelKind kind, QWidget* page);
+
+    core::Config m_original;
+    core::DeviceCatalog m_catalog;
+    QListWidget* m_order = nullptr;
+    QCheckBox* m_decorations = nullptr;
+    QCheckBox* m_skipTaskbar = nullptr;
+    QCheckBox* m_alwaysOnTop = nullptr;
+    QCheckBox* m_trayIcon = nullptr;
+    std::array<KindWidgets, core::kPanelKindCount> m_kinds{};
+};
+
+} // namespace qk::ui
+
+Q_DECLARE_METATYPE(qk::core::Config)

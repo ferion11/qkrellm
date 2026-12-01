@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "ui/preferencesdialog.h"
+
+#include <QCheckBox>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QStackedWidget>
+#include <QTableWidget>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <utility>
+
+namespace qk::ui {
+
+namespace {
+
+using core::PanelKind;
+
+constexpr int kNameColumn = 1;
+constexpr int kLabelColumn = 2;
+
+QString kindTitle(PanelKind kind)
+{
+    switch (kind) {
+    case PanelKind::Clock:
+        return PreferencesDialog::tr("Clock");
+    case PanelKind::Cpu:
+        return PreferencesDialog::tr("CPU");
+    case PanelKind::Load:
+        return PreferencesDialog::tr("Load");
+    case PanelKind::Mem:
+        return PreferencesDialog::tr("Memory");
+    case PanelKind::Swap:
+        return PreferencesDialog::tr("Swap");
+    case PanelKind::Disk:
+        return PreferencesDialog::tr("Disk");
+    case PanelKind::Fs:
+        return PreferencesDialog::tr("Filesystems");
+    case PanelKind::Net:
+        return PreferencesDialog::tr("Network");
+    case PanelKind::Wifi:
+        return PreferencesDialog::tr("WiFi");
+    case PanelKind::Sensors:
+        return PreferencesDialog::tr("Sensors");
+    case PanelKind::Battery:
+        return PreferencesDialog::tr("Battery");
+    case PanelKind::Uptime:
+        return PreferencesDialog::tr("Uptime");
+    }
+    return {};
+}
+
+/// The label a panel shows when the user sets none (layout.cpp's defaults).
+QString defaultLabel(PanelKind kind)
+{
+    switch (kind) {
+    case PanelKind::Cpu:
+        return QStringLiteral("CPU");
+    case PanelKind::Load:
+        return QStringLiteral("Load");
+    case PanelKind::Mem:
+        return QStringLiteral("Mem");
+    case PanelKind::Swap:
+        return QStringLiteral("Swap");
+    case PanelKind::Disk:
+        return QStringLiteral("Disk");
+    case PanelKind::Uptime:
+        return QStringLiteral("Up");
+    default:
+        return {};
+    }
+}
+
+QString optionName(PanelKind kind, const char* option)
+{
+    const std::string_view key = core::panelKindKey(kind);
+    return QString::fromLatin1(key.data(), static_cast<qsizetype>(key.size())) + u'.' +
+           QString::fromLatin1(option);
+}
+
+QCheckBox* addCheck(QFormLayout* form, PanelKind kind, const char* option, const QString& text,
+                    bool checked)
+{
+    auto* box = new QCheckBox(text);
+    box->setObjectName(optionName(kind, option));
+    box->setChecked(checked);
+    form->addRow(box);
+    return box;
+}
+
+/// Moves the current row of `table` by `delta` (-1 up, +1 down), keeping it current.
+void moveRow(QTableWidget* table, int delta)
+{
+    const int row = table->currentRow();
+    const int target = row + delta;
+    if (row < 0 || target < 0 || target >= table->rowCount()) {
+        return;
+    }
+    for (int column = 0; column < table->columnCount(); ++column) {
+        QTableWidgetItem* a = table->takeItem(row, column);
+        QTableWidgetItem* b = table->takeItem(target, column);
+        table->setItem(row, column, b);
+        table->setItem(target, column, a);
+    }
+    table->setCurrentCell(target, table->currentColumn());
+}
+
+} // namespace
+
+PreferencesDialog::PreferencesDialog(core::Config config, core::DeviceCatalog catalog,
+                                     QWidget* parent)
+    : QDialog(parent)
+    , m_original(std::move(config))
+    , m_catalog(std::move(catalog))
+{
+    setWindowTitle(tr("qkrellm preferences"));
+
+    auto* pages = new QListWidget;
+    pages->setObjectName(QStringLiteral("pages"));
+    auto* stack = new QStackedWidget;
+    pages->addItem(tr("General"));
+    stack->addWidget(generalPage());
+    for (const PanelKind kind :
+         {PanelKind::Cpu, PanelKind::Load, PanelKind::Mem, PanelKind::Swap, PanelKind::Disk,
+          PanelKind::Fs, PanelKind::Net, PanelKind::Sensors, PanelKind::Uptime}) {
+        pages->addItem(kindTitle(kind));
+        stack->addWidget(kindPage(kind));
+    }
+    pages->setFixedWidth(pages->sizeHintForColumn(0) + (4 * pages->frameWidth()) + 8);
+    connect(pages, &QListWidget::currentRowChanged, stack, &QStackedWidget::setCurrentIndex);
+    pages->setCurrentRow(0);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply |
+                                         QDialogButtonBox::Cancel);
+    buttons->setObjectName(QStringLiteral("buttons"));
+    connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this,
+            [this] { emit applyRequested(this->config()); });
+    connect(buttons, &QDialogButtonBox::accepted, this, [this] {
+        emit applyRequested(this->config());
+        accept();
+    });
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+    auto* body = new QHBoxLayout;
+    body->addWidget(pages);
+    body->addWidget(stack, 1);
+    auto* layout = new QVBoxLayout(this);
+    layout->addLayout(body);
+    layout->addWidget(buttons);
+}
+
+QWidget* PreferencesDialog::generalPage()
+{
+    auto* page = new QWidget;
+    auto* layout = new QVBoxLayout(page);
+    layout->addWidget(new QLabel(tr("Panels, top to bottom (unchecked: hidden):")));
+
+    m_order = new QListWidget;
+    m_order->setObjectName(QStringLiteral("order"));
+    for (const PanelKind kind : m_original.order) {
+        auto* item = new QListWidgetItem(kindTitle(kind), m_order);
+        item->setData(Qt::UserRole, static_cast<int>(kind));
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(m_original.panel(kind).enabled ? Qt::Checked : Qt::Unchecked);
+    }
+    auto* up = new QPushButton(tr("Up"));
+    up->setObjectName(QStringLiteral("orderUp"));
+    auto* down = new QPushButton(tr("Down"));
+    down->setObjectName(QStringLiteral("orderDown"));
+    const auto move = [this](int delta) {
+        const int row = m_order->currentRow();
+        const int target = row + delta;
+        if (row < 0 || target < 0 || target >= m_order->count()) {
+            return;
+        }
+        QListWidgetItem* item = m_order->takeItem(row);
+        m_order->insertItem(target, item);
+        m_order->setCurrentRow(target);
+    };
+    connect(up, &QPushButton::clicked, this, [move] { move(-1); });
+    connect(down, &QPushButton::clicked, this, [move] { move(+1); });
+    auto* orderRow = new QHBoxLayout;
+    orderRow->addWidget(m_order, 1);
+    auto* orderButtons = new QVBoxLayout;
+    orderButtons->addWidget(up);
+    orderButtons->addWidget(down);
+    orderButtons->addStretch();
+    orderRow->addLayout(orderButtons);
+    layout->addLayout(orderRow, 1);
+
+    const auto check = [&](const char* name, const QString& text, bool checked) {
+        auto* box = new QCheckBox(text);
+        box->setObjectName(QString::fromLatin1(name));
+        box->setChecked(checked);
+        layout->addWidget(box);
+        return box;
+    };
+    const core::WindowConfig& w = m_original.window;
+    m_decorations = check("decorations", tr("Window decorations (title bar)"), w.decorations);
+    m_skipTaskbar = check("skipTaskbar", tr("Keep out of the taskbar"), w.skipTaskbar);
+    m_alwaysOnTop = check("alwaysOnTop", tr("Always on top"), w.alwaysOnTop);
+    m_trayIcon = check("trayIcon", tr("Tray icon"), w.trayIcon);
+    return page;
+}
+
+QWidget* PreferencesDialog::kindPage(PanelKind kind)
+{
+    const core::PanelConfig& p = m_original.panel(kind);
+    KindWidgets& k = m_kinds.at(static_cast<std::size_t>(kind));
+    auto* page = new QWidget;
+    auto* form = new QFormLayout(page);
+
+    const bool charts = kind == PanelKind::Cpu || kind == PanelKind::Mem ||
+                        kind == PanelKind::Swap || kind == PanelKind::Disk ||
+                        kind == PanelKind::Net || kind == PanelKind::Sensors;
+    const bool devices = !core::devicesKey(kind).empty();
+    const bool labelled = !defaultLabel(kind).isEmpty();
+
+    if (kind == PanelKind::Cpu) {
+        k.aggregate = addCheck(form, kind, "aggregate", tr("All-CPU chart"), p.aggregate);
+        k.perCpu = addCheck(form, kind, "perCpu", tr("One chart per CPU"), p.perCpu);
+    }
+    if (kind == PanelKind::Mem || kind == PanelKind::Swap) {
+        k.showTotal =
+            addCheck(form, kind, "showTotal", tr("Show the total (used/total)"), p.showTotal);
+    }
+    if (kind == PanelKind::Sensors) {
+        k.fanUnit = addCheck(form, kind, "fanUnit", tr("Fan speed unit (rpm)"), p.fanUnit);
+    }
+    if (charts) {
+        k.chart = addCheck(form, kind, "chart",
+                           kind == PanelKind::Sensors ? tr("CPU temperature chart") : tr("Chart"),
+                           p.chart);
+        k.chartHeight = new QSpinBox;
+        k.chartHeight->setObjectName(optionName(kind, "chartHeight"));
+        k.chartHeight->setRange(0, core::kMaxChartHeight);
+        k.chartHeight->setSpecialValueText(tr("theme default"));
+        k.chartHeight->setSuffix(tr(" px"));
+        k.chartHeight->setValue(p.chartHeight.value_or(0));
+        form->addRow(tr("Chart height:"), k.chartHeight);
+    }
+    if (labelled) {
+        k.label = new QLineEdit(QString::fromStdString(p.label));
+        k.label->setObjectName(optionName(kind, "label"));
+        k.label->setPlaceholderText(defaultLabel(kind));
+        form->addRow(tr("Label:"), k.label);
+    }
+    if (devices) {
+        k.automatic =
+            addCheck(form, kind, "automatic", tr("Automatic selection"), p.devices.empty());
+        k.devices = deviceTable(kind, page);
+        form->addRow(k.devices);
+        auto* up = new QPushButton(tr("Up"));
+        up->setObjectName(optionName(kind, "up"));
+        auto* down = new QPushButton(tr("Down"));
+        down->setObjectName(optionName(kind, "down"));
+        QTableWidget* table = k.devices;
+        connect(up, &QPushButton::clicked, table, [table] { moveRow(table, -1); });
+        connect(down, &QPushButton::clicked, table, [table] { moveRow(table, +1); });
+        auto* buttons = new QHBoxLayout;
+        buttons->addWidget(up);
+        buttons->addWidget(down);
+        buttons->addStretch();
+        form->addRow(buttons);
+        const auto sync = [table, up, down](bool automatic) {
+            table->setEnabled(!automatic);
+            up->setEnabled(!automatic);
+            down->setEnabled(!automatic);
+        };
+        connect(k.automatic, &QCheckBox::toggled, this, sync);
+        sync(k.automatic->isChecked());
+    }
+    return page;
+}
+
+QTableWidget* PreferencesDialog::deviceTable(PanelKind kind, QWidget* page)
+{
+    const core::PanelConfig& p = m_original.panel(kind);
+    auto* table = new QTableWidget(0, 3, page);
+    table->setObjectName(optionName(kind, "devices"));
+    table->setHorizontalHeaderLabels({tr("Show"), tr("Name"), tr("Label")});
+    table->verticalHeader()->hide();
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->horizontalHeader()->setSectionResizeMode(kNameColumn, QHeaderView::Stretch);
+
+    struct Entry
+    {
+        std::string name; ///< what qkrellm.conf stores
+        QString text;     ///< what the user reads
+        QString tip;
+    };
+    std::vector<Entry> known;
+    switch (kind) {
+    case PanelKind::Sensors:
+        for (const auto& s : m_catalog.sensors) {
+            known.push_back({.name = s.id,
+                             .text = QString::fromStdString(s.chip + " " + s.label),
+                             .tip = QString::fromStdString(s.id)});
+        }
+        break;
+    case PanelKind::Fs:
+        for (const auto& m : m_catalog.mounts) {
+            known.push_back({.name = m.mountPoint,
+                             .text = QString::fromStdString(m.mountPoint),
+                             .tip = QString::fromStdString(m.fsType)});
+        }
+        break;
+    default:
+        for (const auto& name : m_catalog.interfaces) {
+            known.push_back({.name = name, .text = QString::fromStdString(name), .tip = {}});
+        }
+        break;
+    }
+
+    const auto addRow = [table](const Entry& e, bool shown, const QString& label) {
+        const int row = table->rowCount();
+        table->insertRow(row);
+        auto* show = new QTableWidgetItem;
+        show->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
+        show->setCheckState(shown ? Qt::Checked : Qt::Unchecked);
+        auto* name = new QTableWidgetItem(e.text);
+        name->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+        name->setData(Qt::UserRole, QString::fromStdString(e.name));
+        name->setToolTip(e.tip);
+        table->setItem(row, 0, show);
+        table->setItem(row, kNameColumn, name);
+        table->setItem(row, kLabelColumn, new QTableWidgetItem(label));
+    };
+    // Configured devices first, in their order (also those absent now: kept, not dropped).
+    for (std::size_t i = 0; i < p.devices.size(); ++i) {
+        const std::string& name = p.devices[i];
+        const auto it = std::ranges::find(known, name, &Entry::name);
+        Entry e = it != known.end() ? *it : Entry{.name = name, .text = {}, .tip = {}};
+        if (it == known.end()) {
+            e.text = QString::fromStdString(name) + tr(" (not present)");
+        }
+        const std::string_view label = p.deviceLabel(i);
+        addRow(e, true, QString::fromUtf8(label.data(), static_cast<qsizetype>(label.size())));
+    }
+    for (const Entry& e : known) {
+        if (std::ranges::find(p.devices, e.name) == p.devices.end()) {
+            addRow(e, false, QString());
+        }
+    }
+    return table;
+}
+
+core::Config PreferencesDialog::config() const
+{
+    core::Config c = m_original;
+    c.order.clear();
+    for (int row = 0; row < m_order->count(); ++row) {
+        const QListWidgetItem* item = m_order->item(row);
+        const auto kind = static_cast<PanelKind>(item->data(Qt::UserRole).toInt());
+        c.order.push_back(kind);
+        c.panel(kind).enabled = item->checkState() == Qt::Checked;
+    }
+    c.window.decorations = m_decorations->isChecked();
+    c.window.skipTaskbar = m_skipTaskbar->isChecked();
+    c.window.alwaysOnTop = m_alwaysOnTop->isChecked();
+    c.window.trayIcon = m_trayIcon->isChecked();
+
+    for (std::size_t i = 0; i < core::kPanelKindCount; ++i) {
+        const KindWidgets& k = m_kinds.at(i);
+        core::PanelConfig& p = c.panels.at(i);
+        const auto read = [](const QCheckBox* box, bool& out) {
+            if (box != nullptr) {
+                out = box->isChecked();
+            }
+        };
+        read(k.aggregate, p.aggregate);
+        read(k.perCpu, p.perCpu);
+        read(k.chart, p.chart);
+        read(k.showTotal, p.showTotal);
+        read(k.fanUnit, p.fanUnit);
+        if (k.chartHeight != nullptr) {
+            const int h = k.chartHeight->value();
+            p.chartHeight = h >= core::kMinChartHeight ? std::optional(h) : std::nullopt;
+        }
+        if (k.label != nullptr) {
+            p.label = k.label->text().trimmed().toStdString();
+        }
+        if (k.devices != nullptr) {
+            p.devices.clear();
+            p.labels.clear();
+            if (!k.automatic->isChecked()) {
+                for (int row = 0; row < k.devices->rowCount(); ++row) {
+                    if (k.devices->item(row, 0)->checkState() != Qt::Checked) {
+                        continue;
+                    }
+                    p.devices.push_back(k.devices->item(row, kNameColumn)
+                                            ->data(Qt::UserRole)
+                                            .toString()
+                                            .toStdString());
+                    p.labels.push_back(
+                        k.devices->item(row, kLabelColumn)->text().trimmed().toStdString());
+                }
+            }
+        }
+    }
+    return c;
+}
+
+} // namespace qk::ui

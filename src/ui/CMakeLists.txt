@@ -9,6 +9,8 @@ add_library(qkrellm_ui STATIC
     mainwindow.h
     panel.cpp
     panel.h
+    preferencesdialog.cpp
+    preferencesdialog.h
     systemfonttextrenderer.cpp
     systemfonttextrenderer.h
     textatlas.cpp
