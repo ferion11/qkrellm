@@ -133,6 +133,9 @@ static const qk_plugin_descriptor test_descriptor = {
     .create = test_create,
     .sample = VARIANT == 3 ? NULL : test_sample,
     .destroy = test_destroy,
+    .options = NULL,
+    .option_count = 0,
+    .reserved1 = 0,
 };
 
 #if VARIANT != 2

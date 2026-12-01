@@ -269,6 +269,9 @@ static const qk_plugin_descriptor cpufreq_descriptor = {
     .create = cpufreq_create,
     .sample = cpufreq_sample,
     .destroy = cpufreq_destroy,
+    .options = NULL,
+    .option_count = 0,
+    .reserved1 = 0,
 };
 
 QK_DECLARE_PLUGIN_ENTRY(&cpufreq_descriptor)

@@ -28,7 +28,7 @@
  */
 
 #define QK_ABI_VERSION_MAJOR 0u
-#define QK_ABI_VERSION_MINOR 2u
+#define QK_ABI_VERSION_MINOR 3u
 
 /* Name of the single symbol a plugin shared object must export. */
 #define QK_PLUGIN_ENTRY_NAME "qk_plugin_entry"
@@ -85,7 +85,33 @@ typedef struct qk_row_desc
     const char* key;
 } qk_row_desc;
 
-/* The plugin's options as stored by the host. Opaque; accessors arrive in a later 0.x. */
+/* Types of qk_option.type, passed as uint32_t. */
+typedef enum qk_option_type {
+    QK_OPTION_BOOL = 0,        /* "true"/"false" (also 1/0, any case) */
+    QK_OPTION_INT = 1,         /* a whole number within [min, max] */
+    QK_OPTION_STRING = 2,      /* free text, UTF-8 */
+    QK_OPTION_STRING_LIST = 3, /* comma-separated items, each "name" or "name=label" */
+} qk_option_type;
+
+/* One option the plugin understands, set by the user in [plugin.<name>] of qkrellm.conf
+ * and on the plugin's preferences page. The host validates values against it (a bad value
+ * becomes default_value, with a warning). */
+typedef struct qk_option
+{
+    uint32_t struct_size;
+    uint32_t type; /* qk_option_type */
+    int64_t min;   /* QK_OPTION_INT only */
+    int64_t max;   /* QK_OPTION_INT only */
+    /* [a-zA-Z0-9]+, unique; not one of the host's own keys: interval, chart, chartHeight,
+     * labels. */
+    const char* key;
+    const char* label;         /* for the preferences, UTF-8 */
+    const char* default_value; /* as written in qkrellm.conf: "true", "5", "a, b=c" */
+    const char* reserved1;     /* NULL; keeps the 32-bit size a multiple of 8 */
+} qk_option;
+
+/* The plugin's option values, given to create() and read with the host's config_*
+ * functions; valid only during create(). */
 typedef struct qk_config qk_config;
 
 /* Services the host offers to a plugin. Owned by the host; valid until destroy().
@@ -110,6 +136,16 @@ typedef struct qk_host_api
     /* The absolute directory the plugin was loaded from (for its data files), UTF-8;
      * valid until destroy(). */
     const char* (*plugin_dir)(void* host_ctx);
+    /* Option values (only during create(), with the config it received). A key that is not
+     * a declared option of that type gives QK_ERROR, NULL or -1. Strings stay valid until
+     * create() returns. */
+    int32_t (*config_bool)(const qk_config* config, const char* key, int32_t* out);
+    int32_t (*config_int)(const qk_config* config, const char* key, int64_t* out);
+    const char* (*config_string)(const qk_config* config, const char* key);
+    int32_t (*config_list_count)(const qk_config* config, const char* key);
+    const char* (*config_list_name)(const qk_config* config, const char* key, int32_t index);
+    /* "" when the item has no label. */
+    const char* (*config_list_label)(const qk_config* config, const char* key, int32_t index);
 } qk_host_api;
 
 /* What a plugin exposes. Must have static storage duration inside the plugin. */
@@ -134,6 +170,9 @@ typedef struct qk_plugin_descriptor
     int32_t (*sample)(void* instance);
     /* Called exactly once for every instance create() returned with QK_OK. */
     void (*destroy)(void* instance);
+    const qk_option* options; /* option_count entries, static in the plugin; may be NULL */
+    uint32_t option_count;
+    uint32_t reserved1; /* explicit padding; must be 0 */
 } qk_plugin_descriptor;
 
 typedef const qk_plugin_descriptor* (*qk_plugin_entry_fn)(void);

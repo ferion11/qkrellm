@@ -46,6 +46,28 @@ bool knownFormat(std::uint32_t format)
     return format <= QK_FORMAT_DBM;
 }
 
+// Options arrive in the next commit: until then a plugin sees no option at all.
+std::int32_t noBool(const qk_config* /*config*/, const char* /*key*/, std::int32_t* /*out*/)
+{
+    return QK_ERROR;
+}
+std::int32_t noInt(const qk_config* /*config*/, const char* /*key*/, std::int64_t* /*out*/)
+{
+    return QK_ERROR;
+}
+const char* noString(const qk_config* /*config*/, const char* /*key*/)
+{
+    return nullptr;
+}
+std::int32_t noCount(const qk_config* /*config*/, const char* /*key*/)
+{
+    return -1;
+}
+const char* noItem(const qk_config* /*config*/, const char* /*key*/, std::int32_t /*index*/)
+{
+    return nullptr;
+}
+
 /// Calls into the plugin with a C++ exception boundary (a C++ plugin not using plugin.hpp
 /// may throw); an exception counts as QK_ERROR.
 template<typename Call>
@@ -107,6 +129,12 @@ PluginMonitor::PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
         .add_row = &hostAddRow,
         .push = &hostPush,
         .plugin_dir = &hostPluginDir,
+        .config_bool = &noBool,
+        .config_int = &noInt,
+        .config_string = &noString,
+        .config_list_count = &noCount,
+        .config_list_name = &noItem,
+        .config_list_label = &noItem,
     };
     const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
     const auto period = static_cast<std::int64_t>(m_plugin->descriptor->period_ms);

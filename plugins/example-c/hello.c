@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Minimal plugin in plain C11: proves the public ABI is usable without C++ or Qt.
- * One row, "Hello", showing how many times it has been sampled. */
+ * One row, "Hello", counting its samples in steps of the option "step" (default 1). */
 #include <qkrellm/plugin.h>
 
 #include <stdlib.h>
@@ -10,13 +10,26 @@ typedef struct hello_instance
     const qk_host_api* host;
     int32_t row;
     double count;
+    double step;
 } hello_instance;
+
+static const qk_option hello_options[] = {
+    {
+        .struct_size = sizeof(qk_option),
+        .type = QK_OPTION_INT,
+        .min = 1,
+        .max = 100,
+        .key = "step",
+        .label = "Count in steps of",
+        .default_value = "1",
+        .reserved1 = NULL,
+    },
+};
 
 static int32_t hello_create(const qk_host_api* host, const qk_config* config, void** out_instance)
 {
-    (void)config;
     if (host == NULL || out_instance == NULL || host->abi_major != QK_ABI_VERSION_MAJOR ||
-        !QK_HAS_FIELD(host, qk_host_api, plugin_dir)) {
+        !QK_HAS_FIELD(host, qk_host_api, config_list_label)) {
         return QK_ERROR;
     }
     hello_instance* self = calloc(1, sizeof *self);
@@ -24,6 +37,8 @@ static int32_t hello_create(const qk_host_api* host, const qk_config* config, vo
         return QK_ERROR;
     }
     self->host = host;
+    int64_t step = 1;
+    self->step = host->config_int(config, "step", &step) == QK_OK ? (double)step : 1.0;
     const qk_row_desc row = {
         .struct_size = sizeof(qk_row_desc),
         .format = QK_FORMAT_NUMBER,
@@ -46,7 +61,7 @@ static int32_t hello_create(const qk_host_api* host, const qk_config* config, vo
 static int32_t hello_sample(void* instance)
 {
     hello_instance* self = instance;
-    self->count += 1.0;
+    self->count += self->step;
     self->host->push(self->host->host_ctx, self->row, self->count);
     return QK_OK;
 }
@@ -70,6 +85,9 @@ static const qk_plugin_descriptor hello_descriptor = {
     .create = hello_create,
     .sample = hello_sample,
     .destroy = hello_destroy,
+    .options = hello_options,
+    .option_count = sizeof hello_options / sizeof hello_options[0],
+    .reserved1 = 0,
 };
 
 QK_DECLARE_PLUGIN_ENTRY(&hello_descriptor)

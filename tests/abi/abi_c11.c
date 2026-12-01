@@ -11,49 +11,66 @@
 _Static_assert(offsetof(qk_host_api, struct_size) == 0, "struct_size must be first");
 _Static_assert(offsetof(qk_plugin_descriptor, struct_size) == 0, "struct_size must be first");
 _Static_assert(offsetof(qk_row_desc, struct_size) == 0, "struct_size must be first");
-_Static_assert(offsetof(qk_row_desc, format) == 4, "qk_row_desc v0.2 layout changed");
-_Static_assert(offsetof(qk_row_desc, flags) == 8, "qk_row_desc v0.2 layout changed");
-_Static_assert(offsetof(qk_row_desc, chart_max) == 16, "qk_row_desc v0.2 layout changed");
-_Static_assert(offsetof(qk_row_desc, label) == 24, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, format) == 4, "qk_row_desc v0.3 layout changed");
+_Static_assert(offsetof(qk_row_desc, flags) == 8, "qk_row_desc v0.3 layout changed");
+_Static_assert(offsetof(qk_row_desc, chart_max) == 16, "qk_row_desc v0.3 layout changed");
+_Static_assert(offsetof(qk_row_desc, label) == 24, "qk_row_desc v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, id) == 16,
-               "qk_plugin_descriptor v0.2 layout changed");
-_Static_assert(offsetof(qk_host_api, host_ctx) == 16, "qk_host_api v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
+_Static_assert(offsetof(qk_host_api, host_ctx) == 16, "qk_host_api v0.3 layout changed");
+_Static_assert(offsetof(qk_option, min) == 8, "qk_option v0.3 layout changed");
+_Static_assert(offsetof(qk_option, max) == 16, "qk_option v0.3 layout changed");
+_Static_assert(offsetof(qk_option, key) == 24, "qk_option v0.3 layout changed");
 #if UINTPTR_MAX == 0xFFFFFFFFFFFFFFFFu
-_Static_assert(sizeof(qk_row_desc) == 40, "qk_row_desc v0.2 layout changed");
-_Static_assert(offsetof(qk_row_desc, key) == 32, "qk_row_desc v0.2 layout changed");
-_Static_assert(sizeof(qk_host_api) == 56, "qk_host_api v0.2 layout changed");
-_Static_assert(offsetof(qk_host_api, log) == 24, "qk_host_api v0.2 layout changed");
-_Static_assert(offsetof(qk_host_api, add_row) == 32, "qk_host_api v0.2 layout changed");
-_Static_assert(offsetof(qk_host_api, push) == 40, "qk_host_api v0.2 layout changed");
-_Static_assert(offsetof(qk_host_api, plugin_dir) == 48, "qk_host_api v0.2 layout changed");
-_Static_assert(sizeof(qk_plugin_descriptor) == 80, "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(sizeof(qk_row_desc) == 40, "qk_row_desc v0.3 layout changed");
+_Static_assert(offsetof(qk_row_desc, key) == 32, "qk_row_desc v0.3 layout changed");
+_Static_assert(sizeof(qk_host_api) == 104, "qk_host_api v0.3 layout changed");
+_Static_assert(offsetof(qk_host_api, config_bool) == 56, "qk_host_api v0.3 layout changed");
+_Static_assert(offsetof(qk_host_api, config_list_label) == 96, "qk_host_api v0.3 layout changed");
+_Static_assert(sizeof(qk_option) == 56, "qk_option v0.3 layout changed");
+_Static_assert(offsetof(qk_option, default_value) == 40, "qk_option v0.3 layout changed");
+_Static_assert(offsetof(qk_host_api, log) == 24, "qk_host_api v0.3 layout changed");
+_Static_assert(offsetof(qk_host_api, add_row) == 32, "qk_host_api v0.3 layout changed");
+_Static_assert(offsetof(qk_host_api, push) == 40, "qk_host_api v0.3 layout changed");
+_Static_assert(offsetof(qk_host_api, plugin_dir) == 48, "qk_host_api v0.3 layout changed");
+_Static_assert(sizeof(qk_plugin_descriptor) == 96, "qk_plugin_descriptor v0.3 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, options) == 80,
+               "qk_plugin_descriptor v0.3 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, option_count) == 88,
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, name) == 24,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, version) == 32,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, description) == 40,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, period_ms) == 48,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, flags) == 52,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, create) == 56,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, sample) == 64,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, destroy) == 72,
-               "qk_plugin_descriptor v0.2 layout changed");
+               "qk_plugin_descriptor v0.3 layout changed");
 #elif UINTPTR_MAX == 0xFFFFFFFFu
-_Static_assert(sizeof(qk_row_desc) == 32, "qk_row_desc v0.2 layout changed (32-bit)");
-_Static_assert(offsetof(qk_row_desc, key) == 28, "qk_row_desc v0.2 layout changed (32-bit)");
-_Static_assert(sizeof(qk_host_api) == 36, "qk_host_api v0.2 layout changed (32-bit)");
-_Static_assert(offsetof(qk_host_api, plugin_dir) == 32, "qk_host_api v0.2 layout changed (32-bit)");
-_Static_assert(sizeof(qk_plugin_descriptor) == 52,
-               "qk_plugin_descriptor v0.2 layout changed (32-bit)");
+_Static_assert(sizeof(qk_row_desc) == 32, "qk_row_desc v0.3 layout changed (32-bit)");
+_Static_assert(offsetof(qk_row_desc, key) == 28, "qk_row_desc v0.3 layout changed (32-bit)");
+_Static_assert(sizeof(qk_host_api) == 60, "qk_host_api v0.3 layout changed (32-bit)");
+_Static_assert(offsetof(qk_host_api, config_bool) == 36,
+               "qk_host_api v0.3 layout changed (32-bit)");
+_Static_assert(sizeof(qk_option) == 40, "qk_option v0.3 layout changed (32-bit)");
+_Static_assert(offsetof(qk_option, default_value) == 32, "qk_option v0.3 layout changed (32-bit)");
+_Static_assert(offsetof(qk_host_api, plugin_dir) == 32, "qk_host_api v0.3 layout changed (32-bit)");
+_Static_assert(sizeof(qk_plugin_descriptor) == 64,
+               "qk_plugin_descriptor v0.3 layout changed (32-bit)");
+_Static_assert(offsetof(qk_plugin_descriptor, options) == 52,
+               "qk_plugin_descriptor v0.3 layout changed (32-bit)");
 _Static_assert(offsetof(qk_plugin_descriptor, period_ms) == 32,
-               "qk_plugin_descriptor v0.2 layout changed (32-bit)");
+               "qk_plugin_descriptor v0.3 layout changed (32-bit)");
 _Static_assert(offsetof(qk_plugin_descriptor, destroy) == 48,
-               "qk_plugin_descriptor v0.2 layout changed (32-bit)");
+               "qk_plugin_descriptor v0.3 layout changed (32-bit)");
 #endif
 
 static int g_log_calls = 0;
@@ -85,6 +102,47 @@ static void test_push(void* ctx, int32_t row, double value)
         g_pushed[g_push_calls] = value;
     }
     ++g_push_calls;
+}
+
+/* A fake config: every int option is 5 ("step"), nothing else exists. */
+static int32_t test_config_bool(const qk_config* config, const char* key, int32_t* out)
+{
+    (void)config;
+    (void)key;
+    (void)out;
+    return QK_ERROR;
+}
+
+static int32_t test_config_int(const qk_config* config, const char* key, int64_t* out)
+{
+    (void)config;
+    if (key == NULL || strcmp(key, "step") != 0) {
+        return QK_ERROR;
+    }
+    *out = 5;
+    return QK_OK;
+}
+
+static const char* test_config_string(const qk_config* config, const char* key)
+{
+    (void)config;
+    (void)key;
+    return NULL;
+}
+
+static int32_t test_config_list_count(const qk_config* config, const char* key)
+{
+    (void)config;
+    (void)key;
+    return -1;
+}
+
+static const char* test_config_list_item(const qk_config* config, const char* key, int32_t index)
+{
+    (void)config;
+    (void)key;
+    (void)index;
+    return NULL;
 }
 
 static const char* test_plugin_dir(void* ctx)
@@ -128,6 +186,10 @@ int main(int argc, char** argv)
     if (!QK_HAS_FIELD(desc, qk_plugin_descriptor, destroy)) {
         return fail("descriptor too small");
     }
+    if (desc->option_count != 1 || desc->options == NULL ||
+        desc->options[0].type != QK_OPTION_INT) {
+        return fail("expected one INT option");
+    }
     if (desc->id == NULL || desc->create == NULL || desc->sample == NULL || desc->destroy == NULL ||
         desc->description == NULL || desc->flags != 0) {
         return fail("descriptor incomplete");
@@ -143,6 +205,12 @@ int main(int argc, char** argv)
         .add_row = test_add_row,
         .push = test_push,
         .plugin_dir = test_plugin_dir,
+        .config_bool = test_config_bool,
+        .config_int = test_config_int,
+        .config_string = test_config_string,
+        .config_list_count = test_config_list_count,
+        .config_list_name = test_config_list_item,
+        .config_list_label = test_config_list_item,
     };
     void* instance = NULL;
     if (desc->create(&host, NULL, &instance) != QK_OK || instance == NULL) {
@@ -160,8 +228,8 @@ int main(int argc, char** argv)
     if (g_log_calls != 1) {
         return fail("plugin did not log through the host API");
     }
-    if (g_push_calls != 2 || g_pushed[0] != 1.0 || g_pushed[1] != 2.0) {
-        return fail("expected pushes 1 then 2 on row 0");
+    if (g_push_calls != 2 || g_pushed[0] != 5.0 || g_pushed[1] != 10.0) {
+        return fail("expected pushes 5 then 10 on row 0 (option step = 5)");
     }
 
     /* Descriptor strings live inside the plugin: use them before dlclose(). */

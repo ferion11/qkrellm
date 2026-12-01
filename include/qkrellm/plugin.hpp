@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <optional>
 #include <string_view>
 
 namespace qk::plugin {
@@ -42,6 +43,55 @@ public:
 
 private:
     const qk_host_api* m_host;
+};
+
+/// The option values given to the constructor (valid only while it runs).
+class Config
+{
+public:
+    constexpr Config(const qk_host_api& host, const qk_config* config) noexcept
+        : m_host(&host)
+        , m_config(config)
+    {}
+
+    [[nodiscard]] std::optional<bool> boolean(const char* key) const noexcept
+    {
+        std::int32_t value = 0;
+        if (m_config == nullptr || m_host->config_bool(m_config, key, &value) != QK_OK) {
+            return std::nullopt;
+        }
+        return value != 0;
+    }
+    [[nodiscard]] std::optional<std::int64_t> integer(const char* key) const noexcept
+    {
+        std::int64_t value = 0;
+        if (m_config == nullptr || m_host->config_int(m_config, key, &value) != QK_OK) {
+            return std::nullopt;
+        }
+        return value;
+    }
+    /// nullptr when `key` is not a string option.
+    [[nodiscard]] const char* string(const char* key) const noexcept
+    {
+        return m_config == nullptr ? nullptr : m_host->config_string(m_config, key);
+    }
+    /// -1 when `key` is not a list option.
+    [[nodiscard]] int listCount(const char* key) const noexcept
+    {
+        return m_config == nullptr ? -1 : m_host->config_list_count(m_config, key);
+    }
+    [[nodiscard]] const char* listName(const char* key, int index) const noexcept
+    {
+        return m_config == nullptr ? nullptr : m_host->config_list_name(m_config, key, index);
+    }
+    [[nodiscard]] const char* listLabel(const char* key, int index) const noexcept
+    {
+        return m_config == nullptr ? nullptr : m_host->config_list_label(m_config, key, index);
+    }
+
+private:
+    const qk_host_api* m_host;
+    const qk_config* m_config;
 };
 
 namespace detail {
@@ -88,7 +138,8 @@ void destroy(void* instance) noexcept
 template<typename Impl>
 [[nodiscard]] constexpr qk_plugin_descriptor
 makeDescriptor(const char* id, const char* name, const char* version, const char* description,
-               std::uint32_t periodMs = 1000) noexcept
+               std::uint32_t periodMs = 1000, const qk_option* options = nullptr,
+               std::uint32_t optionCount = 0) noexcept
 {
     return qk_plugin_descriptor{
         .struct_size = sizeof(qk_plugin_descriptor),
@@ -104,6 +155,9 @@ makeDescriptor(const char* id, const char* name, const char* version, const char
         .create = &detail::create<Impl>,
         .sample = &detail::sample<Impl>,
         .destroy = &detail::destroy<Impl>,
+        .options = options,
+        .option_count = optionCount,
+        .reserved1 = 0,
     };
 }
 
