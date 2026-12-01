@@ -117,6 +117,9 @@ M3 is done: slices 1–6 (plus the host name panel and `[fs] showBytes`). Next: 
 ABI v1) — brainstorm and write its design first.
 
 Left from the reviews (minor):
+- slice 6: the WiFi panel reads wireless extensions (`/proc/net/wireless`), which Wi-Fi 7/MLO
+  hardware no longer feeds ("--dBm", and a one-time kernel warning); a follow-up could ask
+  nl80211 (`NL80211_CMD_GET_STATION` over raw generic netlink, no libnl) — needs an ADR;
 - `state.ini` is written ~2 s after every start (the initial move/placement emits `moved()`);
   skip when the position did not change;
 - only the saved top-left corner is checked against the screens (a window slightly past the

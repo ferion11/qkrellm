@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/monitors/wifimonitor.h"
 
+#include <cmath>
 #include <limits>
 
 namespace qk::core {
@@ -68,7 +69,17 @@ void WifiMonitor::sample()
     constexpr float kNone = std::numeric_limits<float>::quiet_NaN();
     (void)read(); // on failure count is 0: every row shows "--"
     if (m_automatic) {
-        const float level = m_current->count > 0 ? levelOf(m_current->interfaces[0]) : kNone;
+        // Its own interface while listed (the row is labelled with it), else the first one
+        // that reports a level.
+        float level = kNone;
+        if (const auto own =
+                m_rows.front().name.empty() ? std::nullopt : m_current->find(m_rows.front().name)) {
+            level = levelOf(m_current->interfaces.at(*own));
+        } else {
+            for (std::size_t i = 0; i < m_current->count && std::isnan(level); ++i) {
+                level = levelOf(m_current->interfaces.at(i));
+            }
+        }
         m_registry->push(m_rows.front().level, level);
         return;
     }

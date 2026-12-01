@@ -43,7 +43,8 @@ All notable changes to this project are documented here. Format:
 ### Added
 - WiFi panel (`[wifi]`, off by default): signal level in dBm from `/proc/net/wireless`,
   per configured interface (`interfaces=wlan0=wifi`) or the first one listed; "--dBm" when
-  not associated. Preferences → WiFi lists the wireless interfaces.
+  not associated, and always on Wi-Fi 7/MLO hardware (wireless extensions no longer report
+  it there). Preferences → WiFi lists the wireless interfaces.
 - Themes: colours and sizes in a `theme.ini` (no images, ADR 0016), `dark` (default) and
   `light` built in, user themes in `$XDG_DATA_HOME/qkrellm/themes/` (`docs/themes.md`).
 - `font=system` (with `fontFamily`, `fontSize`) for the panel text; `bitmap` stays the

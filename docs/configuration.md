@@ -100,8 +100,9 @@ An empty or absent list means the automatic choice:
 - `sensors`: the CPU temperature (as a chart), the first temperature of every other chip,
   and every fan;
 - `net`: every interface backed by a device (not `lo`, bridges, veth, tun...);
-- `wifi`: one row following the first interface listed in `/proc/net/wireless`, named after
-  the one listed at startup ("WiFi" if there was none);
+- `wifi`: one row named after the first interface listed in `/proc/net/wireless` at startup
+  ("WiFi" if there was none); it follows that interface while it is listed, otherwise the
+  first one that reports a level;
 - `fs`: local disk filesystems (block devices; not squashfs, ISO 9660 or FUSE), each device
   once.
 
@@ -110,7 +111,10 @@ qkrellm started (one that disappears later reads 0 until it is back), a sensor w
 is not loaded (reported once on stderr with the ids that are present, and looked for again
 every 30 s), a mount point that is not mounted (never the usage of the filesystem
 underneath). A WiFi row shows "--dBm" while its interface is not associated (or absent),
-never the last level. A type whose data does not exist on the machine (no battery, no swap) shows
+never the last level. `/proc/net/wireless` (wireless extensions) has limits: Wi-Fi 7/MLO
+hardware (Intel BE200, MediaTek MT7925, ath12k...) always reads "--dBm" (the kernel no
+longer reports it there and logs a one-time warning naming qkrellm), and so does a driver that
+reports a relative level instead of dBm. nl80211 support is a possible follow-up. A type whose data does not exist on the machine (no battery, no swap) shows
 nothing even if enabled.
 
 ### Sensor ids

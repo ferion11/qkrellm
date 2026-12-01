@@ -15,7 +15,11 @@ namespace qk::sensors {
 /// three quality numbers is followed by '.' when the driver updated it, a space otherwise.
 /// The level and noise are printed in dBm (already minus 256) when the driver reports dBm
 /// (every cfg80211 driver); a wireless interface that is not associated is listed with
-/// zeros and no '.'.
+/// zeros and no '.', and so is every interface of Wi-Fi 7/MLO hardware (the kernel stopped
+/// feeding wireless extensions there, and logs once "uses wireless extensions which will stop
+/// working for Wi-Fi 7 hardware; use nl80211" naming the reader). Old drivers that implement
+/// wireless extensions themselves have their flags cleared by each read, so a concurrent
+/// reader can make a value look not updated.
 /// Fixtures: tests/fixtures/proc/<tag>/proc/net/wireless (real captures).
 struct WirelessInterface
 {

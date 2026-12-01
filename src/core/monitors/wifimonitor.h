@@ -14,10 +14,13 @@ namespace qk::core {
 
 /// WiFi signal level (dBm) from /proc/net/wireless, every tick (one small file).
 /// `interfaces` non-empty: one row per name, in order, metric "wifi.<name>.level".
-/// Empty: one automatic row, metric "wifi.level", following whichever interface the file
-/// lists first at each sample; its name is the one listed at construction ("" if none).
-/// A row pushes NaN ("--") when its interface is not listed, not associated (level not
-/// updated), reports a relative level rather than dBm, or the file cannot be read.
+/// Empty: one automatic row, metric "wifi.level", named after the interface listed first at
+/// construction ("" if none); it follows that interface while it is listed, otherwise the
+/// first interface that reports a level.
+/// A row pushes NaN ("--") when its interface is not listed, reports no updated level (not
+/// associated; Wi-Fi 7/MLO hardware, whose cfg80211 drivers no longer feed wireless
+/// extensions; or an old WEXT driver whose flags another reader of the file just cleared),
+/// reports a relative level rather than dBm, or the file cannot be read.
 class WifiMonitor final : public Monitor
 {
 public:

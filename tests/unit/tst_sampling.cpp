@@ -443,6 +443,21 @@ private slots:
 
         WifiMonitor named(registry, {}, qPrintable(path));
         QCOMPARE(named.rows()[0].name, std::string("wlan0")); // listed at construction
+
+        // The automatic row keeps following its interface while it is listed (its label)...
+        const QByteArray idleWlan0 = " wlan0: 0000    0     0     0        0      0      0 "
+                                     "     0      0        0\n";
+        const QByteArray usb = " wlan1: 0000   50.  -60.  -256        0      0      0 "
+                               "     0      0        0\n";
+        QVERIFY(rewrite(path, wireless(idleWlan0 + usb)));
+        named.sample();
+        QVERIFY(std::isnan(latestOr(registry, named.rows()[0].level, 1.0F)));
+        // ... and while it is gone, shows the first associated one rather than nothing.
+        QVERIFY(rewrite(path, wireless(" wlan2: 0000    0     0     0        0      0      0 "
+                                       "     0      0        0\n" +
+                                       usb)));
+        named.sample();
+        QCOMPARE(latestOr(registry, named.rows()[0].level, 1.0F), -60.0F);
     }
 
     void wifiMonitorSurvivesMissingFileAndDoesNotAllocate()
