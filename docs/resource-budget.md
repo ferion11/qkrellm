@@ -164,6 +164,18 @@ menu) is unchanged.
 - `font=system` (the user's choice, ADR 0011): 189 ms startup, 12.0 MiB private, 2.15 ‰ —
   Qt's font database and `drawText` instead of the atlases.
 
+### M3 slice 6: WiFi panel (2026-12-01, release, offscreen)
+
+- Default configuration (`wifi` off), A/B against `main` (3 rounds × 2 runs × 40 s): 1.43 ‰
+  vs 1.50 ‰ (round 3: 1.40 vs 1.40), private +~16 KiB (code) — within noise.
+  `measure.sh --check` (5 × 40 s): 23 ms, 2.7 MiB, 1.49 ‰ — OK.
+- `[wifi] enabled=true` (the user's choice, off by default): 1.71–1.91 ‰, about +0.3 ‰
+  over the default — one /proc/net/wireless read (24 µs hot, which asks the driver for
+  station info) and one header repaint per tick.
+- Maintainer's configuration, now with WiFi: 22 ms, 2.8 MiB, 1.61 ‰ (reference only).
+- These runs used the offscreen platform (no DISPLAY in the session), so absolute numbers
+  are lower than the xcb ones above; the A/B comparison is what counts.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

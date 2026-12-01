@@ -41,6 +41,9 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- WiFi panel (`[wifi]`, off by default): signal level in dBm from `/proc/net/wireless`,
+  per configured interface (`interfaces=wlan0=wifi`) or the first one listed; "--dBm" when
+  not associated. Preferences → WiFi lists the wireless interfaces.
 - Themes: colours and sizes in a `theme.ini` (no images, ADR 0016), `dark` (default) and
   `light` built in, user themes in `$XDG_DATA_HOME/qkrellm/themes/` (`docs/themes.md`).
 - `font=system` (with `fontFamily`, `fontSize`) for the panel text; `bitmap` stays the

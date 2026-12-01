@@ -95,7 +95,7 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 - [x] 4. Preferences window with Apply (rebuilds panels, keeps chart history)
 - [x] 5. Themes: colours and sizes only (`theme.ini`, ADR 0016), `dark`/`light` built in,
       font option (`SystemFontTextRenderer`), clock formats
-- [ ] 6. WiFi signal monitor (`/proc/net/wireless`)
+- [x] 6. WiFi signal monitor (`/proc/net/wireless`, `[wifi] interfaces`, Preferences page)
 
 ## M4 — Plugin ABI v1
 
@@ -113,8 +113,8 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M3 slices 1–5 are done (plus the host name panel and `[fs] showBytes`). Next: plan and
-implement slice 6 (WiFi signal monitor, `/proc/net/wireless`) from the M3 design.
+M3 is done: slices 1–6 (plus the host name panel and `[fs] showBytes`). Next: M4 (plugin
+ABI v1) — brainstorm and write its design first.
 
 Left from the reviews (minor):
 - `state.ini` is written ~2 s after every start (the initial move/placement emits `moved()`);
@@ -136,8 +136,8 @@ Left from the reviews (minor):
   `XDG_DATA_HOME` set if it fails; `theme.h` comment still points to ADR 0007; the Preferences
   clock preview does not warn when bitmap text cannot show non-Latin-1 names.
 - slice 4 review: a large /proc/self/mounts (>16 KiB, containers) may truncate the
-  Preferences' filesystem list; the order list shows WiFi/Clock/Battery without option
-  pages (WiFi does nothing until slice 6); no session-level test that Cancel leaves the file
+  Preferences' filesystem list; the order list shows Clock/Battery without option
+  pages; no session-level test that Cancel leaves the file
   and panels untouched; after toggling decorations the window may shift by the frame size
   on some window managers.
 

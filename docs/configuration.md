@@ -65,7 +65,7 @@ One section per type, named by its key:
 | `disk` | read + write throughput of all disks |
 | `fs` | used space per mounted filesystem |
 | `net` | throughput per network interface |
-| `wifi` | WiFi signal (not implemented yet) |
+| `wifi` | WiFi signal level in dBm (`wlan0 -70dBm`), from `/proc/net/wireless` |
 | `sensors` | temperatures and fans (hwmon) |
 | `battery` | battery charge and time (only if there is a battery) |
 | `uptime` | time since boot |
@@ -85,7 +85,7 @@ exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 | `sensors` | `fanUnit` | `true` | "5300rpm" rather than "5300" |
 | `host`, `cpu`, `load`, `mem`, `swap`, `disk`, `uptime` | `label` | the host name, "CPU", "Mem", ... | the panel's name; for `cpu` the all-CPU chart |
 | `sensors` | `show` | automatic | sensor ids to show, in order (below) |
-| `net` | `interfaces` | automatic | interface names to show, in order |
+| `net`, `wifi` | `interfaces` | automatic | interface names to show, in order |
 | `fs` | `mounts` | automatic | mount points to show, in order (any filesystem, tmpfs too) |
 
 Lists are comma-separated (`mounts=/tmp, /var/tmp/portage`); empty items are skipped and
@@ -100,6 +100,8 @@ An empty or absent list means the automatic choice:
 - `sensors`: the CPU temperature (as a chart), the first temperature of every other chip,
   and every fan;
 - `net`: every interface backed by a device (not `lo`, bridges, veth, tun...);
+- `wifi`: one row following the first interface listed in `/proc/net/wireless`, named after
+  the one listed at startup ("WiFi" if there was none);
 - `fs`: local disk filesystems (block devices; not squashfs, ISO 9660 or FUSE), each device
   once.
 
@@ -107,7 +109,8 @@ A configured device that does not exist shows "--": an interface that has not ap
 qkrellm started (one that disappears later reads 0 until it is back), a sensor whose driver
 is not loaded (reported once on stderr with the ids that are present, and looked for again
 every 30 s), a mount point that is not mounted (never the usage of the filesystem
-underneath). A type whose data does not exist on the machine (no battery, no swap) shows
+underneath). A WiFi row shows "--dBm" while its interface is not associated (or absent),
+never the last level. A type whose data does not exist on the machine (no battery, no swap) shows
 nothing even if enabled.
 
 ### Sensor ids
