@@ -57,6 +57,24 @@ bool rewrite(const QString& path, const QByteArray& content)
     return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(content) == content.size();
 }
 
+/// Sets a flag when destroyed.
+class FlagMonitor final : public Monitor
+{
+public:
+    explicit FlagMonitor(bool& destroyed)
+        : m_destroyed(&destroyed)
+    {}
+    ~FlagMonitor() override { *m_destroyed = true; }
+    FlagMonitor(const FlagMonitor&) = delete;
+    FlagMonitor& operator=(const FlagMonitor&) = delete;
+    FlagMonitor(FlagMonitor&&) = delete;
+    FlagMonitor& operator=(FlagMonitor&&) = delete;
+    void sample() override {}
+
+private:
+    bool* m_destroyed;
+};
+
 class CountingMonitor final : public Monitor
 {
 public:
@@ -92,6 +110,19 @@ private slots:
         QCOMPARE(registry.history(a).latest(), 0.5F);
         QCOMPARE(registry.history(a).capacity(), std::size_t{4});
         QVERIFY(registry.history(b).empty());
+    }
+
+    void clearMonitorsDestroysThem()
+    {
+        Sampler sampler(std::chrono::milliseconds(1000));
+        bool destroyed = false;
+        sampler.addMonitor(std::make_unique<FlagMonitor>(destroyed));
+        sampler.clearMonitors();
+        QVERIFY(destroyed);
+        int sampled = 0;
+        connect(&sampler, &Sampler::sampled, this, [&sampled] { ++sampled; });
+        sampler.tick(); // nothing left to sample; still reports a round
+        QCOMPARE(sampled, 1);
     }
 
     void cpuMonitorMatchesSensorMath()

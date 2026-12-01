@@ -391,7 +391,10 @@ ConfigLoad loadConfig(const QSettings& settings)
 bool saveConfig(const Config& config, QSettings& settings)
 {
     if (settings.value(kVersionKey).toInt() > Config::kVersion) {
-        return false;
+        return false; // written by a newer qkrellm: never overwrite
+    }
+    if (QFileInfo::exists(settings.fileName()) && settings.status() == QSettings::FormatError) {
+        return false; // the user's file has a syntax error: do not replace it with ours
     }
     settings.setValue(kVersionKey, Config::kVersion);
     QStringList order;

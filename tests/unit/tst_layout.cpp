@@ -247,6 +247,18 @@ private slots:
         QCOMPARE(p[4]->label(), QStringLiteral("Up"));
     }
 
+    void eachKindOnce()
+    {
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({PanelKind::Uptime, PanelKind::Cpu});
+        c.order.insert(c.order.begin(), PanelKind::Uptime); // a hand-built Config, not loaded
+        const auto result = buildLayout(c, registry, sampler, window);
+        QCOMPARE(std::ranges::count(result.built, PanelKind::Uptime), 1);
+        QCOMPARE(result.panelCount, std::size_t{2});
+    }
+
     void unusedMonitorsAreNotCreated()
     {
         MetricRegistry registry(256);

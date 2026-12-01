@@ -108,7 +108,8 @@ struct ConfigLoad
 [[nodiscard]] ConfigLoad loadConfig(const QSettings& settings);
 
 /// Writes every value and configVersion. Returns false and writes nothing when `settings`
-/// holds a configVersion newer than Config::kVersion.
+/// holds a configVersion newer than Config::kVersion, or when the existing file could not be
+/// parsed (a syntax error of the user's: replacing it would lose their text).
 bool saveConfig(const Config& config, QSettings& settings);
 
 /// $XDG_CONFIG_HOME/qkrellm/qkrellm.conf (QStandardPaths::GenericConfigLocation).

@@ -310,6 +310,19 @@ private slots:
         QCOMPARE(load.warnings.size(), std::size_t{1});
     }
 
+    void saveRefusesUnparsableFile()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        const QByteArray text = "[swap\nenabled=false\n"; // a user's typo
+        QVERIFY(writeText(path, text));
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(!saveConfig(defaultConfig(), s));
+        }
+        QCOMPARE(readText(path), text);
+    }
+
     void devicesKeyNames()
     {
         QCOMPARE(devicesKey(PanelKind::Net), std::string_view("interfaces"));

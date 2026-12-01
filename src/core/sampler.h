@@ -29,6 +29,8 @@ public:
 
     /// Takes ownership. Call during setup, before start().
     void addMonitor(std::unique_ptr<Monitor> monitor);
+    /// Destroys every monitor (setup time, e.g. before rebuilding the layout).
+    void clearMonitors();
 
     /// Starts the timer. Does not sample immediately: monitors take their baseline in their
     /// constructors, so the first tick already yields values.

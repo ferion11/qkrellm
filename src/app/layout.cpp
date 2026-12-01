@@ -15,6 +15,7 @@
 #include "ui/textformat.h"
 
 #include <algorithm>
+#include <array>
 #include <ctime>
 #include <memory>
 #include <optional>
@@ -529,10 +530,14 @@ LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& regis
 {
     Builder builder(registry, window);
     LayoutResult result;
+    std::array<bool, core::kPanelKindCount> done{};
     for (const PanelKind kind : config.order) {
-        if (!config.panel(kind).enabled) {
+        // A Config built by hand (the preferences) may repeat a kind: build it once.
+        bool& seen = done.at(static_cast<std::size_t>(kind));
+        if (seen || !config.panel(kind).enabled) {
             continue;
         }
+        seen = true;
         if (const std::size_t added = builder.build(kind, config.panel(kind)); added > 0) {
             result.built.push_back(kind);
             result.panelCount += added;

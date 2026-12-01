@@ -19,6 +19,11 @@ void Sampler::addMonitor(std::unique_ptr<Monitor> monitor)
     m_monitors.push_back(std::move(monitor));
 }
 
+void Sampler::clearMonitors()
+{
+    m_monitors.clear();
+}
+
 void Sampler::start()
 {
     m_timer.start();
