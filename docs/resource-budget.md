@@ -187,6 +187,14 @@ menu) is unchanged.
   (`scaling_cur_freq` ~210 µs, measured from Python including its overhead): the average
   file is kept for its meaning (average over the interval, not an instant).
 
+### M4 slice 2: plugin options and Preferences (2026-12-01, release, offscreen)
+
+- Default configuration, A/B against `main` (3 rounds × 2 runs × 40 s): 1.16 ‰ vs 1.23 ‰
+  mean (rounds 1.02/1.14, 1.21/1.17, 1.26/1.38) — within this machine's noise: nothing new
+  runs per tick and nothing is looked up without plugins (discovery only when Preferences
+  opens); private +~35 KiB (code). `measure.sh --check` (5 × 40 s): 25 ms, 2.7 MiB,
+  1.34 ‰ — OK.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

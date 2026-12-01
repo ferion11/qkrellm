@@ -1,6 +1,6 @@
 # Plugin API
 
-> **Status: v0.2 draft — unstable until M4 freezes ABI v1.** Breaking changes are still
+> **Status: v0.3 draft — unstable until M4 freezes ABI v1.** Breaking changes are still
 > allowed (noted in `CHANGELOG.md`); do not ship third-party plugins against v0.
 
 Design: ADR 0004 and `docs/superpowers/specs/2026-12-01-m4-plugin-abi-v1-design.md`.
@@ -12,13 +12,13 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
 1. A plugin is a shared object `<name>.so` (`name`: `[a-z0-9-]+`, how `qkrellm.conf`
    refers to it) exporting exactly one public symbol, `qk_plugin_entry`
    (`QK_PLUGIN_ENTRY_NAME`), returning a pointer to a static `qk_plugin_descriptor`.
-2. Until the freeze the host accepts exactly the ABI version it was built with (0.2); any
+2. Until the freeze the host accepts exactly the ABI version it was built with (0.3); any
    other version, a descriptor smaller than `qk_plugin_descriptor`, missing
    `id`/`name`/`version` or `create`/`sample`/`destroy`, or non-zero `flags` is refused with
    one warning, and startup continues without the plugin.
 3. `create(host, config, &instance)` returns a `qk_status` as `int32_t`: set a non-NULL
    instance and declare the rows with `host->add_row()` (only here), top to bottom.
-   `config` may be ignored in 0.2 and is valid only during the call. A `create` that fails
+   `config` (see Options) is valid only during the call. A `create` that fails
    (or returns `QK_OK` with a NULL instance) must free what it made: `destroy` is not
    called; a plugin without rows is dropped. Either is reported with a warning, and rows
    added before the failure leave nothing behind.
@@ -28,7 +28,7 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    clamped; the first push of a row in a round wins). A row not pushed, or every row when
    `sample` returns `QK_ERROR` (or a C++ exception escapes it), shows "--" for that round;
    10 failed rounds in a row are reported once.
-5. `destroy(instance)` is called exactly once for every successful `create`. In 0.2 every
+5. `destroy(instance)` is called exactly once for every successful `create`. In 0.3 every
    call happens on the host's main thread: `sample` must not block (slow plugins come in a
    later 0.x). Host functions must be called only from the thread inside `create`/`sample`:
    calls from a plugin's own threads, `add_row` outside `create` and `push` outside
@@ -56,6 +56,27 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
     `abi.*_has_no_cxx_or_qt` tests). They run in qkrellm's process: a crash in a plugin
     crashes qkrellm.
 
+## Options
+
+A plugin lists its options in `descriptor->options` (`qk_option`: `key` `[a-zA-Z0-9]+`, a
+label, a type — `QK_OPTION_BOOL`, `INT` with `min`/`max`, `STRING`, `STRING_LIST` of
+`name[=label]` items — and `default_value` written as in `qkrellm.conf`). The host:
+
+- validates the declarations (an invalid one, or one named like the host's own keys
+  `interval`, `chart`, `chartHeight`, `labels`, is ignored with a warning);
+- reads `[plugin.<name>]` (a missing value is the default; a bad one the default plus a
+  warning);
+- passes a `qk_config` to `create()`, read with `host->config_bool/int/string` and
+  `config_list_count/name/label` — only during `create()` (outside it, or for a key that is
+  not a declared option of that type, they answer `QK_ERROR`, NULL or -1);
+- applies its own keys to the plugin's rows: `interval` (seconds, overrides `period_ms`),
+  `chart`, `chartHeight` and `labels` (`row-key=label`);
+- builds the plugin's preferences page from the declarations; Apply creates the plugin
+  again with the new values (history kept, the rows' keys being the same).
+
+`plugin.hpp` wraps the accessors in `qk::plugin::Config` and takes the options in
+`makeDescriptor`.
+
 ## Loading
 
 Only plugins listed in `[plugins] enabled` are loaded (`docs/configuration.md`); with none
@@ -79,7 +100,7 @@ Layout of each version is pinned by `_Static_assert`s in `tests/abi/abi_c11.c`.
 
 | Name | Shows |
 |---|---|
-| `cpufreq` | average CPU frequency, "P-cores" and "E-cores" on hybrid CPUs (else "CPU"), with charts scaled to `cpuinfo_max_freq` |
+| `cpufreq` | average CPU frequency, "P-cores" and "E-cores" on hybrid CPUs (else "CPU"), with charts scaled to `cpuinfo_max_freq`; option `maximum`: the fastest core instead |
 
 ## Minimal plugin (C)
 
@@ -119,5 +140,4 @@ QK_DECLARE_PLUGIN_ENTRY(&kHello)
 
 ## Still to come in M4
 
-Plugin options (`qk_config` accessors, Preferences pages), slow plugins on their own
-thread, images, then the v1 freeze with the plugin licence exception (design, section 7).
+Slow plugins on their own thread, images, then the v1 freeze with the plugin licence exception (design, section 7).

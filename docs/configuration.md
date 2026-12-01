@@ -171,6 +171,37 @@ are looked for in `$QKRELLM_PLUGIN_PATH` (directories separated by `:`), then
 `$XDG_DATA_HOME/qkrellm/plugins`, then `<prefix>/<libdir>/qkrellm/plugins` next to the
 installed binary; a plugin that is missing or invalid is reported once and skipped.
 
+In the Preferences window plugins appear in the panel list (checked = enabled, placed where
+they are in the list) and each one has a page with its options.
+
+### `[plugin.<name>]`
+
+A plugin's options, e.g.
+
+```ini
+[plugin.cpufreq]
+maximum=true
+labels=p-cores=P, e-cores=E
+chartHeight=12
+```
+
+Every plugin has these keys from qkrellm itself:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `interval` | the plugin's | seconds between updates, 1–3600 |
+| `chart` | `true` | draw the charts of the rows that have one |
+| `chartHeight` | theme (36) | chart height in px, 0–200 (0 = the theme's) |
+| `labels` | the plugin's | `row=label` items replacing row labels (rows are named by the plugin, e.g. `p-cores`) |
+
+The plugin's own options are listed in its documentation and on its preferences page; a bad
+value falls back to the default with a warning. The section is kept when the plugin is
+disabled or not installed, and keys the plugin does not know are kept too.
+
+| Plugin | Key | Default | Meaning |
+|---|---|---|---|
+| `cpufreq` | `maximum` | `false` | the fastest core of each group instead of the average |
+
 ## Versions and migrations
 
 - `configVersion` grows when the format changes. qkrellm converts older files when reading

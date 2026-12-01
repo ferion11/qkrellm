@@ -105,7 +105,8 @@ exception). Plans in `docs/superpowers/plans/`.
 
 - [x] 1. ABI v0.2 (rows, push, sample, period), `src/pluginhost/` (loader, monitor
       adapter), `[plugins] enabled` + `plugin.<name>` in `order`, Hz/ms formats, **cpufreq**
-- [ ] 2. Plugin options (`qk_config`), Preferences pages, Apply
+- [x] 2. Plugin options (`qk_option`, `qk_config`, `[plugin.<name>]`, host keys interval/
+      chart/chartHeight/labels), plugins in the Preferences order list + generated pages
 - [ ] 3. Slow plugins (own thread, staging), instances kept across Apply, **ping**
 - [ ] 4. Images (`set_image_png`/`rgba`), **moon**
 - [ ] 5. Freeze v1: docs, ADR, plugin licence exception, reviews, AppImage ships the plugins
@@ -119,8 +120,8 @@ exception). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M4 slice 1 is done (plugin core and cpufreq). Next: plan and implement M4 slice 2 (plugin
-options and Preferences) from the M4 design.
+M4 slices 1–2 are done (plugin core, cpufreq, options, Preferences). Next: plan and
+implement M4 slice 3 (slow plugins on their own thread, instances kept across Apply, ping).
 
 Left from the reviews (minor):
 - M4 slice 1 reviews: at the freeze (slice 5) accept major 1 with any minor and
