@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <string>
 #include <thread>
 
 #include <unistd.h>
@@ -93,6 +94,14 @@ bool pingAllowed()
     const QList<QByteArray> range = f.readAll().simplified().split(' ');
     const auto gid = static_cast<qlonglong>(getgid());
     return range.size() == 2 && range[0].toLongLong() <= gid && gid <= range[1].toLongLong();
+}
+
+/// The "text-image" test plugin in `mode` (see textimageplugin.c).
+std::unique_ptr<PluginMonitor> textImage(PluginLoader& loader, MetricRegistry& registry, int mode)
+{
+    const auto plugin = loader.load("text-image");
+    return plugin ? PluginMonitor::create(plugin, registry, kTick, {{"mode", std::to_string(mode)}})
+                  : nullptr;
 }
 
 /// The ping plugin with `settings`.
@@ -292,7 +301,7 @@ private slots:
         MetricRegistry registry(64);
         const auto monitor = PluginMonitor::create(plugin, registry, kTick);
         QVERIFY(monitor);
-        QCOMPARE(monitor->periodTicks(), 3); // 2500 ms at 1 s, rounded
+        QCOMPARE(monitor->samplePeriodTicks(), 3); // 2500 ms at 1 s, rounded
         QTest::ignoreMessage(QtWarningMsg,
                              "qkrellm: plugin 'errors': add_row() ignored (only from the "
                              "thread inside create())");
@@ -300,7 +309,7 @@ private slots:
                              "qkrellm: plugin 'errors': push() to an unknown row ignored");
         QTest::ignoreMessage(QtWarningMsg,
                              "qkrellm: plugin 'errors': sample() failed 10 times in a row");
-        for (int i = 0; i < 12; ++i) {
+        for (int tick = 0; tick < 36; ++tick) { // 12 rounds of 3 ticks
             monitor->sample();
         }
         const auto& history = registry.history(monitor->rows()[0].metric);
@@ -317,7 +326,7 @@ private slots:
         QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
         const auto fast = PluginMonitor::create(plugin, registry, std::chrono::seconds(5));
         QVERIFY(fast);
-        QCOMPARE(fast->periodTicks(), 1); // 1000 ms at a 5 s tick
+        QCOMPARE(fast->samplePeriodTicks(), 1); // 1000 ms at a 5 s tick
     }
 
     void sampleDoesNotAllocate()
@@ -575,6 +584,114 @@ private slots:
         QVERIFY(monitor->waitIdle(1s));
     }
 
+    void textRowsShowSetText()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 0);
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows()[0].format, std::uint32_t{QK_FORMAT_TEXT});
+        QVERIFY(monitor->text(0).empty());
+        monitor->sample();
+        QVERIFY(monitor->text(0) == u"hello");
+        QCOMPARE(registry.size(), std::size_t{1}); // only the NUMBER row has a metric
+    }
+
+    void textPersistsAcrossRounds()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 1);
+        QVERIFY(monitor);
+        monitor->sample();
+        monitor->sample(); // sets nothing
+        QVERIFY(monitor->text(0) == u"hello");
+    }
+
+    void setTextChangesLabel()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 3);
+        QVERIFY(monitor);
+        monitor->sample();
+        QVERIFY(monitor->text(2) == u"Ticks"); // the NUMBER row's label
+        monitor->sample();                     // "" restores the declared label
+        QVERIFY(monitor->text(2).empty());
+        QCOMPARE(latest(registry, monitor->rows()[2].metric), 2.0F);
+    }
+
+    void pushToTextRowIgnored()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 8);
+        QVERIFY(monitor);
+        QTest::ignoreMessage(QtWarningMsg,
+                             "qkrellm: plugin 'text-image': push() to a text or picture row "
+                             "ignored");
+        monitor->sample();
+        monitor->sample(); // once
+    }
+
+    void rowDescValidation()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        for (const char* problem :
+             {"chart on a text or picture row", "picture size missing or above 256",
+              "picture size missing or above 256", "picture size on a non-picture row",
+              "chart on a text or picture row"}) {
+            QTest::ignoreMessage(QtWarningMsg,
+                                 qPrintable(QStringLiteral("qkrellm: plugin 'text-image': "
+                                                           "add_row() rejected: %1")
+                                                .arg(QLatin1StringView(problem))));
+        }
+        const auto monitor = textImage(loader, registry, 9);
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{3});
+        QCOMPARE(monitor->rows()[1].imageWidth, std::uint32_t{16});
+    }
+
+    void firstRoundOnFirstTick()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto plugin = loader.load("example-hello");
+        QVERIFY(plugin != nullptr);
+        QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick, {{"interval", "60"}});
+        QVERIFY(monitor);
+        QCOMPARE(monitor->periodTicks(), 1);
+        QCOMPARE(monitor->samplePeriodTicks(), 60);
+        const auto metric = monitor->rows()[0].metric;
+        monitor->sample(); // tick 1: the first round
+        QCOMPARE(registry.history(metric).size(), std::size_t{1});
+        for (int tick = 2; tick <= 60; ++tick) {
+            monitor->sample();
+        }
+        QCOMPARE(registry.history(metric).size(), std::size_t{1});
+        monitor->sample(); // tick 61
+        QCOMPARE(registry.history(metric).size(), std::size_t{2});
+    }
+
+    void textDoesNotAllocate()
+    {
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        PluginLoader loader;
+        MetricRegistry registry(64);
+        const auto monitor = textImage(loader, registry, 2);
+        QVERIFY(monitor);
+        monitor->sample(); // warm-up
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 100; ++i) {
+            monitor->sample();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
+    }
+
     void monitorKeepsLibraryLoaded()
     {
         // A monitor may outlive its loader (declaration order in a caller): the library
@@ -828,7 +945,7 @@ private slots:
         QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
         const auto monitor = PluginMonitor::create(plugin, registry, kTick, {{"interval", "10"}});
         QVERIFY(monitor);
-        QCOMPARE(monitor->periodTicks(), 10);
+        QCOMPARE(monitor->samplePeriodTicks(), 10);
     }
 
     void chartAndLabels()

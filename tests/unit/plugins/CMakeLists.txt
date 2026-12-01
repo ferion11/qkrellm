@@ -22,6 +22,18 @@ foreach(variant IN LISTS variants)
 endforeach()
 set(QK_TEST_PLUGINS ${QK_TEST_PLUGINS} PARENT_SCOPE)
 
+# Text and picture rows (text-image.so).
+add_library(qkrellm_testplugin_text_image MODULE textimageplugin.c)
+target_include_directories(qkrellm_testplugin_text_image PRIVATE "${PROJECT_SOURCE_DIR}/include")
+qk_set_warnings(qkrellm_testplugin_text_image)
+set_target_properties(qkrellm_testplugin_text_image PROPERTIES
+    AUTOMOC OFF
+    PREFIX ""
+    OUTPUT_NAME "text-image"
+    C_VISIBILITY_PRESET hidden
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/unit/plugins")
+list(APPEND QK_TEST_PLUGINS qkrellm_testplugin_text_image)
+
 # A QK_PLUGIN_SLOW plugin (slow.so): sample() on the host's worker thread.
 add_library(qkrellm_testplugin_slow MODULE slowplugin.c)
 target_include_directories(qkrellm_testplugin_slow PRIVATE "${PROJECT_SOURCE_DIR}/include")

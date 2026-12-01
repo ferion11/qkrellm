@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -37,6 +38,7 @@ class PluginMonitor final : public core::Monitor
 public:
     static constexpr int kErrorsBeforeWarning = 10;
     static constexpr std::size_t kMaxRows = 64;
+    static constexpr std::uint32_t kMaxImageSide = 256; ///< IMAGE rows, logical px
 
     using Row = PluginContext::Row;
 
@@ -55,12 +57,18 @@ public:
     PluginMonitor& operator=(PluginMonitor&&) = delete;
 
     void sample() override;
-    /// Slow plugins: 1 (every tick publishes; the monitor counts its own period).
-    [[nodiscard]] int periodTicks() const override { return m_slow ? 1 : m_periodTicks; }
+    /// 1: the monitor counts its own period, so the first round runs on the first tick
+    /// (and a slow plugin's results are published at the next one).
+    [[nodiscard]] int periodTicks() const override { return 1; }
+    /// The plugin's period in ticks (period_ms or the interval option).
+    [[nodiscard]] int samplePeriodTicks() const { return m_periodTicks; }
 
     [[nodiscard]] const std::string& name() const { return m_context->name(); }
     [[nodiscard]] const std::vector<Row>& rows() const { return m_context->rows; }
     [[nodiscard]] bool slow() const { return m_slow; }
+    /// The text set_text() gave the row (published); empty = none (the declared label, or
+    /// nothing for a TEXT row).
+    [[nodiscard]] std::u16string_view text(std::size_t row) const;
     /// A slow sample() is running (tests).
     [[nodiscard]] bool sampling() const;
     /// Tests: blocks until a running slow sample() returns or `timeout` passes; true if idle.
@@ -86,7 +94,7 @@ private:
     bool m_slow = false;
     bool m_longWarned = false;
     int m_periodTicks = 1;
-    int m_countdown = 0; ///< slow: ticks until the next round is due
+    int m_countdown = 0; ///< ticks until the next round is due
     int m_errors = 0;
 };
 

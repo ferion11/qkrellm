@@ -3,9 +3,11 @@
 
 #include "core/metricregistry.h"
 #include "pluginhost/pluginloader.h"
+#include "pluginhost/utf8.h"
 
 #include <qkrellm/plugin.h>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -33,9 +35,27 @@ struct PluginContext
         std::string label;
         std::uint32_t format = QK_FORMAT_NUMBER; ///< qk_format (unknown ones -> NUMBER)
         bool chart = false;
-        double chartMax = 0.0; ///< 0 = automatic scale
-        int chartHeight = 0;   ///< px; 0 = the theme's (option chartHeight)
-        core::MetricHandle metric = 0;
+        double chartMax = 0.0;        ///< 0 = automatic scale
+        int chartHeight = 0;          ///< px; 0 = the theme's (option chartHeight)
+        std::uint32_t imageWidth = 0; ///< IMAGE rows: logical px
+        std::uint32_t imageHeight = 0;
+        core::MetricHandle metric = 0; ///< only rows with hasMetric()
+
+        /// TEXT and IMAGE rows have no value history.
+        [[nodiscard]] bool hasMetric() const
+        {
+            return format != QK_FORMAT_TEXT && format != QK_FORMAT_IMAGE;
+        }
+    };
+
+    /// set_text() of one row: staged by the sampling thread, published on the main thread.
+    struct TextSlot
+    {
+        std::array<char16_t, kMaxTextUnits> staged{};
+        std::array<char16_t, kMaxTextUnits> shown{};
+        std::uint8_t stagedLength = 0;
+        std::uint8_t shownLength = 0;
+        bool set = false; ///< during the current sample()
     };
 
     std::shared_ptr<const PluginLoader::Loaded> plugin; ///< keeps the library loaded
@@ -47,11 +67,15 @@ struct PluginContext
     // (a slow plugin hands them over under `mutex`). Sized when create() succeeded.
     std::vector<float> staged;
     std::vector<std::uint8_t> pushed;
+    std::vector<TextSlot> texts;
 
     std::atomic<Phase> phase{Phase::Idle};
     std::atomic<std::thread::id> caller; ///< the thread allowed to call the host now
     std::atomic<bool> addRowMisuseLogged{false};
     std::atomic<bool> pushMisuseLogged{false};
+    std::atomic<bool> pushToTextLogged{false};
+    std::atomic<bool> setTextMisuseLogged{false};
+    std::atomic<bool> imageMisuseLogged{false};
 
     // Slow plugins: the worker thread's hand-over, all guarded by `mutex`.
     std::mutex mutex;

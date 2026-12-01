@@ -668,6 +668,9 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
             continue;
         }
         for (const auto& row : monitor->rows()) {
+            if (!row.hasMetric()) {
+                continue; // text and picture rows: shown from slice 4 task 3
+            }
             ui::PanelSpec spec{
                 .label = QString::fromStdString(row.label),
                 .valueMetric = row.metric,

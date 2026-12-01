@@ -10,7 +10,9 @@ add_library(qkrellm_pluginhost STATIC
     pluginmonitor.cpp
     pluginmonitor.h
     pluginoptions.cpp
-    pluginoptions.h)
+    pluginoptions.h
+    utf8.cpp
+    utf8.h)
 target_include_directories(qkrellm_pluginhost PUBLIC "${PROJECT_SOURCE_DIR}/include")
 find_package(Threads REQUIRED)
 target_link_libraries(qkrellm_pluginhost PUBLIC qkrellm_core Threads::Threads PRIVATE ${CMAKE_DL_LIBS})

@@ -118,6 +118,10 @@ qk_add_unit_test(tst_panels
     LIBS qkrellm_ui ${CMAKE_DL_LIBS})
 set_target_properties(tst_panels PROPERTIES ENABLE_EXPORTS ON)
 
+qk_add_unit_test(tst_utf8
+    SOURCES tst_utf8.cpp
+    LIBS qkrellm_pluginhost)
+
 # QK_HAVE_PLUGINS: the example plugin is built (QKRELLM_BUILD_PLUGINS), else tests skip it.
 foreach(test tst_layout tst_session)
     if(NOT QKRELLM_BUILD_PLUGINS)

@@ -44,7 +44,7 @@ core::MetricUnit unitOf(std::uint32_t format)
 
 bool knownFormat(std::uint32_t format)
 {
-    return format <= QK_FORMAT_DBM;
+    return format <= QK_FORMAT_IMAGE;
 }
 
 /// Calls into the plugin with a C++ exception boundary (a C++ plugin not using plugin.hpp
@@ -116,6 +116,16 @@ std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept
         problem = "chart_max negative or not finite";
     } else if (self.rows.size() >= PluginMonitor::kMaxRows) {
         problem = "too many rows";
+    } else if ((row->format == QK_FORMAT_TEXT || row->format == QK_FORMAT_IMAGE) &&
+               (row->flags & QK_ROW_CHART) != 0) {
+        problem = "chart on a text or picture row";
+    } else if (row->format == QK_FORMAT_IMAGE &&
+               (row->image_width < 1 || row->image_width > PluginMonitor::kMaxImageSide ||
+                row->image_height < 1 || row->image_height > PluginMonitor::kMaxImageSide)) {
+        problem = "picture size missing or above 256";
+    } else if (row->format != QK_FORMAT_IMAGE &&
+               (row->image_width != 0 || row->image_height != 0)) {
+        problem = "picture size on a non-picture row";
     }
     if (problem != nullptr) {
         qWarning("qkrellm: plugin '%s': add_row() rejected: %s", self.name().c_str(), problem);
@@ -134,6 +144,8 @@ std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept
             .format = format,
             .chart = (row->flags & QK_ROW_CHART) != 0,
             .chartMax = row->chart_max,
+            .imageWidth = row->image_width,
+            .imageHeight = row->image_height,
         });
         return static_cast<std::int32_t>(self.rows.size() - 1);
     } catch (...) {
@@ -154,6 +166,13 @@ void hostPush(void* ctx, std::int32_t row, double value) noexcept
         return;
     }
     const auto index = static_cast<std::size_t>(row);
+    if (!self.rows[index].hasMetric()) {
+        if (!self.pushToTextLogged.exchange(true)) {
+            qWarning("qkrellm: plugin '%s': push() to a text or picture row ignored",
+                     self.name().c_str());
+        }
+        return;
+    }
     if (self.pushed[index] != 0) {
         return; // one value per row and round: the first wins
     }
@@ -166,6 +185,46 @@ void hostPush(void* ctx, std::int32_t row, double value) noexcept
             : kNone;
 }
 
+void hostSetText(void* ctx, std::int32_t row, const char* utf8) noexcept
+{
+    auto& self = *static_cast<PluginContext*>(ctx);
+    if (!allowed(self, Phase::Sample, self.setTextMisuseLogged, "set_text()")) {
+        return;
+    }
+    if (row < 0 || static_cast<std::size_t>(row) >= self.rows.size()) {
+        if (!self.setTextMisuseLogged.exchange(true)) {
+            qWarning("qkrellm: plugin '%s': set_text() to an unknown row ignored",
+                     self.name().c_str());
+        }
+        return;
+    }
+    PluginContext::TextSlot& slot = self.texts[static_cast<std::size_t>(row)];
+    slot.stagedLength = static_cast<std::uint8_t>(
+        utf8ToUtf16(utf8 != nullptr ? std::string_view(utf8) : std::string_view(), slot.staged));
+    slot.set = true;
+}
+
+void hostSetImagePng(void* ctx, std::int32_t /*row*/, const void* /*data*/,
+                     std::uint32_t /*size*/) noexcept
+{
+    auto& self = *static_cast<PluginContext*>(ctx);
+    if (!self.imageMisuseLogged.exchange(true)) {
+        qWarning("qkrellm: plugin '%s': set_image_png() ignored: not an IMAGE row",
+                 self.name().c_str());
+    }
+}
+
+void hostSetImageRgba(void* ctx, std::int32_t /*row*/, std::uint32_t /*width*/,
+                      std::uint32_t /*height*/, std::uint32_t /*stride*/,
+                      const void* /*pixels*/) noexcept
+{
+    auto& self = *static_cast<PluginContext*>(ctx);
+    if (!self.imageMisuseLogged.exchange(true)) {
+        qWarning("qkrellm: plugin '%s': set_image_rgba() ignored: not an IMAGE row",
+                 self.name().c_str());
+    }
+}
+
 // NOLINTNEXTLINE(misc-const-correctness): the ABI fixes the signature
 const char* hostPluginDir(void* ctx) noexcept
 {
@@ -176,6 +235,9 @@ const char* hostPluginDir(void* ctx) noexcept
 std::int32_t runSample(PluginContext& ctx) noexcept
 {
     std::ranges::fill(ctx.pushed, std::uint8_t{0});
+    for (PluginContext::TextSlot& slot : ctx.texts) {
+        slot.set = false;
+    }
     ctx.caller.store(std::this_thread::get_id());
     ctx.phase.store(Phase::Sample);
     void* instance = ctx.instance;
@@ -268,6 +330,7 @@ PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
     }
     ctx.staged.assign(ctx.rows.size(), kNone);
     ctx.pushed.assign(ctx.rows.size(), 0);
+    ctx.texts.assign(ctx.rows.size(), {});
     if (m.m_slow) {
         try {
             m.m_worker = std::thread(&workerLoop, &ctx);
@@ -278,6 +341,9 @@ PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
     }
     // Only now: a failed create() leaves nothing behind in the (persistent) registry.
     for (Row& row : ctx.rows) {
+        if (!row.hasMetric()) {
+            continue;
+        }
         row.metric = registry.add({
             .id = "plugin." + p.name + '.' + row.key,
             .label = row.label,
@@ -314,6 +380,9 @@ PluginMonitor::PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
         .config_list_count = nullptr,
         .config_list_name = nullptr,
         .config_list_label = nullptr,
+        .set_text = &hostSetText,
+        .set_image_png = &hostSetImagePng,
+        .set_image_rgba = &hostSetImageRgba,
     };
     PluginOptions::install(ctx.host);
     const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
@@ -370,6 +439,11 @@ void PluginMonitor::sample()
         sampleSlow();
         return;
     }
+    if (m_countdown > 0) {
+        --m_countdown;
+        return;
+    }
+    m_countdown = m_periodTicks - 1;
     publish(runSample(*m_context));
 }
 
@@ -419,10 +493,17 @@ void PluginMonitor::sampleSlow()
 
 void PluginMonitor::publish(std::int32_t status) noexcept
 {
-    const PluginContext& ctx = *m_context;
+    PluginContext& ctx = *m_context;
     for (std::size_t i = 0; i < ctx.rows.size(); ++i) {
-        m_registry->push(ctx.rows[i].metric,
-                         status == QK_OK && ctx.pushed[i] != 0 ? ctx.staged[i] : kNone);
+        if (ctx.rows[i].hasMetric()) {
+            m_registry->push(ctx.rows[i].metric,
+                             status == QK_OK && ctx.pushed[i] != 0 ? ctx.staged[i] : kNone);
+        }
+        PluginContext::TextSlot& slot = ctx.texts[i];
+        if (slot.set) { // text is kept until set again, also through failed rounds
+            slot.shown = slot.staged;
+            slot.shownLength = slot.stagedLength;
+        }
     }
     if (status == QK_OK) {
         m_errors = 0;
@@ -435,8 +516,16 @@ void PluginMonitor::publish(std::int32_t status) noexcept
 void PluginMonitor::pushNone() noexcept
 {
     for (const Row& row : m_context->rows) {
-        m_registry->push(row.metric, kNone);
+        if (row.hasMetric()) {
+            m_registry->push(row.metric, kNone);
+        }
     }
+}
+
+std::u16string_view PluginMonitor::text(std::size_t row) const
+{
+    const PluginContext::TextSlot& slot = m_context->texts.at(row);
+    return {slot.shown.data(), slot.shownLength};
 }
 
 bool PluginMonitor::sampling() const

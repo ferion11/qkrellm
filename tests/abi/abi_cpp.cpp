@@ -106,6 +106,9 @@ int main()
         .config_list_count = &fakeCount,
         .config_list_name = &fakeItem,
         .config_list_label = &fakeItem,
+        .set_text = nullptr,
+        .set_image_png = nullptr,
+        .set_image_rgba = nullptr,
     };
 
     void* instance = nullptr;

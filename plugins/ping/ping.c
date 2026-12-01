@@ -124,6 +124,8 @@ static int32_t ping_create(const qk_host_api* host, const qk_config* config, voi
             .chart_max = 0.0,
             .label = (label != NULL && label[0] != '\0') ? label : name,
             .key = key,
+            .image_width = 0,
+            .image_height = 0,
         };
         h->row = host->add_row(host->host_ctx, &row);
         if (h->row < 0) {

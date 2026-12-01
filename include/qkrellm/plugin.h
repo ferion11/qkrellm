@@ -2,7 +2,7 @@
 /*
  * qkrellm plugin ABI — public C interface.
  *
- * STATUS: v0.4 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
+ * STATUS: v0.5 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
  * allowed until then and noted in CHANGELOG.md).
  *
  * Rules (enforced by tests/abi and include/qkrellm/AGENTS.md):
@@ -28,7 +28,7 @@
  */
 
 #define QK_ABI_VERSION_MAJOR 0u
-#define QK_ABI_VERSION_MINOR 4u
+#define QK_ABI_VERSION_MINOR 5u
 
 /* Name of the single symbol a plugin shared object must export. */
 #define QK_PLUGIN_ENTRY_NAME "qk_plugin_entry"
@@ -66,12 +66,15 @@ typedef enum qk_format {
     QK_FORMAT_HERTZ = 6,            /* "800MHz", "3.2GHz" */
     QK_FORMAT_MILLISECONDS = 7,     /* "0.3ms", "12ms" */
     QK_FORMAT_DBM = 8,              /* "-70dBm" */
+    QK_FORMAT_TEXT = 9,             /* the value is text the plugin sets (set_text) */
+    QK_FORMAT_IMAGE = 10,           /* a picture (set_image_*), no header, image_* size */
 } qk_format;
 
 /* qk_row_desc.flags */
 #define QK_ROW_CHART 0x1u /* draw a chart under the header */
 
-/* One row of a plugin's panel: a header "label  value" and an optional chart. */
+/* One row of a plugin's panel: a header "label  value" and an optional chart, or a picture
+ * (QK_FORMAT_IMAGE). TEXT and IMAGE rows take no chart and no push(). */
 typedef struct qk_row_desc
 {
     uint32_t struct_size;
@@ -83,6 +86,10 @@ typedef struct qk_row_desc
     /* Stable identifier of the row within the plugin, [a-z0-9-]+, unique: the host keys the
      * row's history (and future settings) on it, so keep it across plugin versions. */
     const char* key;
+    /* QK_FORMAT_IMAGE: the picture's size in logical px, 1..256 each (the host scales what
+     * the plugin sends to it, for the screen's pixel ratio too); other formats: 0. */
+    uint32_t image_width;
+    uint32_t image_height;
 } qk_row_desc;
 
 /* Types of qk_option.type, passed as uint32_t. */
@@ -163,6 +170,19 @@ typedef struct qk_host_api
     const char* (*config_list_name)(const qk_config* config, const char* key, int32_t index);
     /* "" when the item has no label. */
     const char* (*config_list_label)(const qk_config* config, const char* key, int32_t index);
+    /* Only inside sample(), like push(). Copied; kept until set again (a failed round does
+     * not clear it). On a TEXT row it is the value; on any other row it replaces the label
+     * ("" restores the declared one). UTF-8 (invalid bytes shown as U+FFFD), cut to 31
+     * UTF-16 units; NULL counts as "". */
+    void (*set_text)(void* host_ctx, int32_t row, const char* utf8);
+    /* Only inside sample(), on IMAGE rows: a PNG file in memory (at most 1 MiB), copied;
+     * shown until replaced. Send it when the picture changes, not every round (the host
+     * decodes each one it gets). */
+    void (*set_image_png)(void* host_ctx, int32_t row, const void* data, uint32_t size);
+    /* Like set_image_png, with raw pixels: R, G, B, A bytes (straight alpha), `stride`
+     * bytes per line (>= 4 * width), width and height 1..1024. */
+    void (*set_image_rgba)(void* host_ctx, int32_t row, uint32_t width, uint32_t height,
+                           uint32_t stride, const void* pixels);
 } qk_host_api;
 
 /* What a plugin exposes. Must have static storage duration inside the plugin. */

@@ -184,6 +184,8 @@ static int add_group(cpufreq* self, const char* key, const char* label, const in
         .chart_max = max_frequency(cpus, count),
         .label = label,
         .key = key,
+        .image_width = 0,
+        .image_height = 0,
     };
     g->row = self->host->add_row(self->host->host_ctx, &row);
     return g->row >= 0 ? 0 : -1;

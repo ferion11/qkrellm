@@ -49,6 +49,8 @@ static int32_t hello_create(const qk_host_api* host, const qk_config* config, vo
         .chart_max = 0.0,
         .label = "Hello",
         .key = "count",
+        .image_width = 0,
+        .image_height = 0,
     };
     self->row = host->add_row(host->host_ctx, &row);
     if (self->row < 0) {

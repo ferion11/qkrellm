@@ -1,6 +1,6 @@
 # Plugin API
 
-> **Status: v0.4 draft — unstable until M4 freezes ABI v1.** Breaking changes are still
+> **Status: v0.5 draft — unstable until M4 freezes ABI v1.** Breaking changes are still
 > allowed (noted in `CHANGELOG.md`); do not ship third-party plugins against v0.
 
 Design: ADR 0004 and `docs/superpowers/specs/2026-12-01-m4-plugin-abi-v1-design.md`.
@@ -12,7 +12,7 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
 1. A plugin is a shared object `<name>.so` (`name`: `[a-z0-9-]+`, how `qkrellm.conf`
    refers to it) exporting exactly one public symbol, `qk_plugin_entry`
    (`QK_PLUGIN_ENTRY_NAME`), returning a pointer to a static `qk_plugin_descriptor`.
-2. Until the freeze the host accepts exactly the ABI version it was built with (0.4); any
+2. Until the freeze the host accepts exactly the ABI version it was built with (0.5); any
    other version, a descriptor smaller than `qk_plugin_descriptor`, missing
    `id`/`name`/`version` or `create`/`sample`/`destroy`, or unknown `flags` bits is refused with
    one warning, and startup continues without the plugin.
@@ -53,6 +53,17 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    for percent, the byte scale for bytes, otherwise a 1-2-5 scale labelled in the row's
    format). `reserved0` must be 0 and unknown flags are refused. The host draws everything
    with the built-in panels, fonts and themes.
+   Two formats carry no value history (no chart, `push` ignored): `QK_FORMAT_TEXT`, whose
+   value is the text the plugin sets with `host->set_text(row, utf8)`, and
+   `QK_FORMAT_IMAGE`, a picture of `image_width × image_height` logical px (1–256 each;
+   0 for other formats) drawn centred in its own row. `set_text` on any other row replaces
+   its label ("" restores the declared one). Text is copied, cut to 31 UTF-16 units on a
+   code point (invalid UTF-8 shows as U+FFFD) and kept until set again; it costs no
+   allocation. Pictures come as a PNG file in memory (`set_image_png`, at most 1 MiB) or
+   raw pixels (`set_image_rgba`: R, G, B, A bytes, straight alpha, 1–1024 px each,
+   `stride` bytes per line); they are copied, kept until replaced, and decoded and scaled
+   by the host once per change, so send one only when the picture changes. Like `push`,
+   these calls are allowed only inside `sample`.
 8. `host->plugin_dir()` is the absolute directory the `.so` was loaded from (for data
    files), valid until `destroy`.
 9. Every struct starts with `uint32_t struct_size`. Before reading a field added in a later
@@ -144,7 +155,7 @@ public:
     {
         const qk_row_desc row{.struct_size = sizeof row, .format = QK_FORMAT_NUMBER,
                               .flags = 0, .reserved0 = 0, .chart_max = 0, .label = "Hello",
-                              .key = "count"};
+                              .key = "count", .image_width = 0, .image_height = 0};
         m_row = host.add_row(host.host_ctx, &row);
     }
     qk_status sample()

@@ -157,6 +157,9 @@ All notable changes to this project are documented here. Format:
   default; system fonts become opt-in. Investigation numbers in `docs/resource-budget.md`.
 
 ### Plugin ABI
+- v0.5: `QK_FORMAT_TEXT` and `QK_FORMAT_IMAGE` rows (`qk_row_desc.image_width`/
+  `image_height`), `qk_host_api.set_text`, `set_image_png`, `set_image_rgba`. Every
+  plugin's first round now runs on the first tick. Plugins built against 0.4 must be rebuilt.
 - v0.4: descriptor flag `QK_PLUGIN_SLOW` — `sample()` may block and runs on a host thread of
   the plugin's own (values published at the next tick, overdue rounds skipped, destroy waits
   at most 2 s, then the instance is abandoned). Other flag bits are still refused.

@@ -44,6 +44,8 @@ static int32_t add(const qk_host_api* host, const char* key, uint32_t flags, uin
         .chart_max = 0.0,
         .label = "Test",
         .key = key,
+        .image_width = 0,
+        .image_height = 0,
     };
     return host->add_row(host->host_ctx, &row);
 }
