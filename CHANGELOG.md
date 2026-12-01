@@ -7,6 +7,14 @@ All notable changes to this project are documented here. Format:
 
 ## [Unreleased]
 
+### Added
+- Plugins (M4, ABI still a draft): `[plugins] enabled=` loads `<name>.so` from
+  `$QKRELLM_PLUGIN_PATH`, `$XDG_DATA_HOME/qkrellm/plugins` or `<libdir>/qkrellm/plugins`;
+  `plugin.<name>` in `order` places its rows. Nothing is loaded by default.
+- `cpufreq` plugin: average frequency of the P-cores and the E-cores (one "CPU" row on
+  other CPUs), with charts.
+- Hz and ms value formats ("3.2GHz", "12ms").
+
 ### Changed
 - ISO 9660 mounts (CDs, live-USB boot media) are no longer shown automatically; an
   automatically chosen mount point that gets unmounted shows "--".
@@ -141,5 +149,9 @@ All notable changes to this project are documented here. Format:
   default; system fonts become opt-in. Investigation numbers in `docs/resource-budget.md`.
 
 ### Plugin ABI
+- v0.2 (breaking, allowed before the M4 freeze): `qk_plugin_descriptor` gains
+  `description`, `period_ms`, `flags` and `sample()`; `create()` takes a `qk_config`
+  (opaque for now); `qk_host_api` gains `add_row`, `push` and `plugin_dir`; `qk_row_desc`,
+  `qk_format`, `QK_ROW_CHART`.
 - v0.1 draft: `qk_host_api`, `qk_plugin_descriptor`, `qk_plugin_entry`; C example plugin;
   header-only C++ wrapper. Unstable until M4.

@@ -176,6 +176,17 @@ menu) is unchanged.
 - These runs used the offscreen platform (no DISPLAY in the session), so absolute numbers
   are lower than the xcb ones above; the A/B comparison is what counts.
 
+### M4 slice 1: plugin core and cpufreq (2026-12-01, release, offscreen)
+
+- Default configuration (no plugin enabled: nothing searched or loaded), A/B against `main`
+  (3 rounds × 2 runs × 40 s): 1.37 ‰ vs 1.40 ‰ median — noise; private +~14 KiB (the
+  plugin host code). `measure.sh --check` (5 × 40 s): 24 ms, 2.7 MiB, 1.10 ‰ — OK.
+- `cpufreq` enabled after `cpu` (the user's choice): same rounds 1.37–1.79 ‰, about
+  +0.25 ‰ and +~70 KiB private (the library, two rows with charts); alone later 23 ms,
+  2.7 MiB, 1.06 ‰. Reading 20 CPUs' `cpuinfo_avg_freq` costs ~230 µs per round at 1 Hz
+  (`scaling_cur_freq` ~210 µs, measured from Python including its overhead): the average
+  file is kept for its meaning (average over the interval, not an instant).
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

@@ -51,10 +51,12 @@ Rules that keep this cheap:
 
 ## Plugins (M4)
 
-Plugins are shared objects found in `$XDG_DATA_HOME/qkrellm/plugins` and
-`<prefix>/lib/qkrellm/plugins`. The host `dlopen`s them, resolves `qk_plugin_entry`,
-checks `abi_major`, then calls `create()` with a `qk_host_api`. Plugins provide values;
-the host renders them with the same widgets as built-in monitors. See `plugin-api.md` and
+Only the plugins enabled in `qkrellm.conf` are loaded. `pluginhost::PluginLoader` finds
+`<name>.so` on the search path (`$QKRELLM_PLUGIN_PATH`, `$XDG_DATA_HOME/qkrellm/plugins`,
+`<prefix>/<libdir>/qkrellm/plugins`), `dlopen`s it and validates the descriptor;
+`pluginhost::PluginMonitor` wraps an instance as a `core::Monitor`: its rows are ordinary
+metrics (`plugin.<name>.<row>`) sampled by the one timer, and the layout builder shows them
+with the built-in panels where `plugin.<name>` sits in `order`. See `plugin-api.md` and
 ADR 0004.
 
 ## Testing strategy

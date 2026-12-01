@@ -99,10 +99,16 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 ## M4 — Plugin ABI v1
 
-- [ ] `src/pluginhost/`: discovery, dlopen, version checks, fault isolation
-- [ ] Metric + panel description in the ABI; host-side rendering
-- [ ] Plugin config via host; threading model
-- [ ] Header licence decision; freeze v1; `docs/plugin-api.md` complete
+Design: `docs/superpowers/specs/2026-12-01-m4-plugin-abi-v1-design.md` (approach A: rows
+declared by the plugin, values pushed at its period; in-process; licence: GPL with a plugin
+exception). Plans in `docs/superpowers/plans/`.
+
+- [x] 1. ABI v0.2 (rows, push, sample, period), `src/pluginhost/` (loader, monitor
+      adapter), `[plugins] enabled` + `plugin.<name>` in `order`, Hz/ms formats, **cpufreq**
+- [ ] 2. Plugin options (`qk_config`), Preferences pages, Apply
+- [ ] 3. Slow plugins (own thread, staging), instances kept across Apply, **ping**
+- [ ] 4. Images (`set_image_png`/`rgba`), **moon**
+- [ ] 5. Freeze v1: docs, ADR, plugin licence exception, reviews, AppImage ships the plugins
 
 ## M5 — Polish and 1.0
 
@@ -113,10 +119,12 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M3 is done: slices 1–6 (plus the host name panel and `[fs] showBytes`). Next: M4 (plugin
-ABI v1) — brainstorm and write its design first.
+M4 slice 1 is done (plugin core and cpufreq). Next: plan and implement M4 slice 2 (plugin
+options and Preferences) from the M4 design.
 
 Left from the reviews (minor):
+- M4 slice 1: a chart with an automatic scale labels it in bytes ("1.0G") whatever the
+  row's format (cpufreq avoids it with a fixed scale); the label should follow the format;
 - slice 6: the WiFi panel reads wireless extensions (`/proc/net/wireless`), which Wi-Fi 7/MLO
   hardware no longer feeds ("--dBm", and a one-time kernel warning); a follow-up could ask
   nl80211 (`NL80211_CMD_GET_STATION` over raw generic netlink, no libnl) — needs an ADR;
