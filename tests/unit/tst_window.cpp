@@ -38,7 +38,8 @@ private slots:
     void flagsFromConfig()
     {
         const Qt::WindowFlags base = Qt::Window;
-        const Qt::WindowFlags none = windowFlagsFor(WindowConfig{}, base);
+        const WindowConfig defaults;
+        const Qt::WindowFlags none = windowFlagsFor(defaults, base);
         QVERIFY(!none.testFlag(Qt::FramelessWindowHint));
         QVERIFY(!none.testFlag(Qt::WindowStaysOnTopHint));
         QCOMPARE(none & Qt::WindowType_Mask, Qt::Window);
