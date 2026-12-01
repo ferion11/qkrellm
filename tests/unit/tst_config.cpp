@@ -27,9 +27,9 @@ namespace {
 std::vector<PanelKind> defaultOrder()
 {
     return {
-        PanelKind::Clock, PanelKind::Cpu,     PanelKind::Load,    PanelKind::Mem,
-        PanelKind::Swap,  PanelKind::Disk,    PanelKind::Fs,      PanelKind::Net,
-        PanelKind::Wifi,  PanelKind::Sensors, PanelKind::Battery, PanelKind::Uptime,
+        PanelKind::Host,    PanelKind::Clock,   PanelKind::Cpu,    PanelKind::Load, PanelKind::Mem,
+        PanelKind::Swap,    PanelKind::Disk,    PanelKind::Fs,     PanelKind::Net,  PanelKind::Wifi,
+        PanelKind::Sensors, PanelKind::Battery, PanelKind::Uptime,
     };
 }
 
@@ -89,6 +89,7 @@ private slots:
             QCOMPARE(panelKindFromKey(panelKindKey(k)), std::optional(k));
         }
         QCOMPARE(panelKindKey(PanelKind::Sensors), std::string_view("sensors"));
+        QCOMPARE(panelKindKey(PanelKind::Host), std::string_view("host"));
         QVERIFY(!panelKindFromKey("CPU"));
         QVERIFY(!panelKindFromKey("bogus"));
         QVERIFY(!panelKindFromKey(""));
@@ -122,7 +123,7 @@ private slots:
         QVERIFY(sameConfig(load.config, c));
         QCOMPARE(load.config.order.front(), PanelKind::Uptime);
         QCOMPARE(load.fileVersion, Config::kVersion);
-        QVERIFY(readText(path).contains("configVersion=1"));
+        QVERIFY(readText(path).contains("configVersion=2"));
         QVERIFY(readText(path).startsWith("[General]\n")); // the section users expect
     }
 
@@ -130,7 +131,7 @@ private slots:
     {
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("q.conf"));
-        QVERIFY(writeText(path, "[General]\nconfigVersion=1\norder=cpu, bogus, cpu, mem\n"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\norder=cpu, bogus, cpu, mem\n"));
         QSettings s(path, QSettings::IniFormat);
         const auto load = loadConfig(s);
         std::vector<PanelKind> expected{PanelKind::Cpu, PanelKind::Mem};
@@ -148,7 +149,7 @@ private slots:
         // Hand-written INI often quotes values; QSettings then returns one string.
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("q.conf"));
-        QVERIFY(writeText(path, "[General]\norder=\"uptime, cpu\"\n"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\norder=\"uptime, cpu\"\n"));
         QSettings s(path, QSettings::IniFormat);
         const auto load = loadConfig(s);
         QCOMPARE(load.config.order.at(0), PanelKind::Uptime);
@@ -188,7 +189,7 @@ private slots:
     {
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("q.conf"));
-        QVERIFY(writeText(path, "[General]\nconfigVersion=1\norder=cpu\n[mem]\nenabled=true\n"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\norder=cpu\n[mem]\nenabled=true\n"));
         QSettings s(path, QSettings::IniFormat);
         const auto load = loadConfig(s);
         QVERIFY(load.warnings.empty());
@@ -339,6 +340,34 @@ private slots:
         const auto load = loadConfig(s);
         QVERIFY(load.warnings.empty());
         QVERIFY(sameConfig(load.config, c));
+    }
+
+    void migrationOneToTwoPutsHostFirst()
+    {
+        // Version 1 had no host panel: a saved order gets it at the top, where it is by
+        // default, instead of after every listed panel.
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=1\norder=cpu, clock, mem\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QCOMPARE(load.fileVersion, 1);
+        QVERIFY(load.warnings.empty());
+        QCOMPARE(load.config.order.at(0), PanelKind::Host);
+        QCOMPARE(load.config.order.at(1), PanelKind::Cpu);
+        QCOMPARE(load.config.order.at(2), PanelKind::Clock);
+        QVERIFY(load.config.panel(PanelKind::Host).enabled);
+        QCOMPARE(readText(path),
+                 QByteArray("[General]\nconfigVersion=1\norder=cpu, clock, mem\n")); // read only
+    }
+
+    void hostLabel()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[host]\nlabel=lap\n"));
+        QSettings s(path, QSettings::IniFormat);
+        QCOMPARE(loadConfig(s).config.panel(PanelKind::Host).label, std::string("lap"));
     }
 
     void devicesKeyNames()

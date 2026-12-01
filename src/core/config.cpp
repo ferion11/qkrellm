@@ -16,8 +16,8 @@ namespace qk::core {
 namespace {
 
 constexpr std::array<std::string_view, kPanelKindCount> kKeys{
-    "clock", "cpu", "load", "mem",     "swap",    "disk",
-    "fs",    "net", "wifi", "sensors", "battery", "uptime",
+    "host", "clock", "cpu",  "load",    "mem",     "swap",   "disk",
+    "fs",   "net",   "wifi", "sensors", "battery", "uptime",
 };
 
 // QSettings maps the INI [General] section to top-level keys.
@@ -63,6 +63,7 @@ unsigned optionsOf(PanelKind kind)
         return kCharts | kLabel;
     case PanelKind::Net:
         return kCharts;
+    case PanelKind::Host:
     case PanelKind::Load:
     case PanelKind::Uptime:
         return kLabel;
@@ -96,8 +97,6 @@ constexpr std::array<BoolOption, 6> kBoolOptions{
 using Values = QVariantMap;
 /// One step: rewrites keys of version N into version N + 1.
 using Migration = void (*)(Values&);
-/// migrations[N - 1] upgrades version N. Empty until configVersion 2 exists.
-constexpr std::array<Migration, Config::kVersion - 1> kMigrations{};
 
 std::optional<bool> parseBool(const QString& text)
 {
@@ -127,6 +126,23 @@ QStringList readList(const QVariant& value)
     }
     return out;
 }
+
+/// 1 -> 2: the host panel is new and belongs at the top; an explicit order from version 1
+/// would otherwise get it after everything listed.
+void migrateAddHost(Values& values)
+{
+    if (!values.contains(kOrderKey)) {
+        return; // default order: host is already first
+    }
+    QStringList order = readList(values.value(kOrderKey));
+    if (!order.contains(QStringLiteral("host"))) {
+        order.prepend(QStringLiteral("host"));
+    }
+    values.insert(kOrderKey, order);
+}
+
+/// migrations[N - 1] upgrades version N to N + 1.
+constexpr std::array<Migration, Config::kVersion - 1> kMigrations{&migrateAddHost};
 
 std::vector<PanelKind> readOrder(const Values& values, std::vector<std::string>& warnings)
 {

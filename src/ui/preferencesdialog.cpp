@@ -12,6 +12,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QSysInfo>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
@@ -36,6 +37,8 @@ constexpr int kLabelColumn = 2;
 QString kindTitle(PanelKind kind)
 {
     switch (kind) {
+    case PanelKind::Host:
+        return PreferencesDialog::tr("Host name");
     case PanelKind::Clock:
         return PreferencesDialog::tr("Clock");
     case PanelKind::Cpu:
@@ -68,6 +71,8 @@ QString kindTitle(PanelKind kind)
 QString defaultLabel(PanelKind kind)
 {
     switch (kind) {
+    case PanelKind::Host:
+        return QSysInfo::machineHostName();
     case PanelKind::Cpu:
         return QStringLiteral("CPU");
     case PanelKind::Load:
@@ -135,6 +140,7 @@ PreferencesDialog::PreferencesDialog(core::Config config, core::DeviceCatalog ca
     pages->addItem(tr("General"));
     stack->addWidget(generalPage());
     for (const PanelKind kind : {
+             PanelKind::Host,
              PanelKind::Cpu,
              PanelKind::Load,
              PanelKind::Mem,

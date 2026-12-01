@@ -14,6 +14,8 @@
 #include "ui/mainwindow.h"
 #include "ui/textformat.h"
 
+#include <QSysInfo>
+
 #include <algorithm>
 #include <array>
 #include <ctime>
@@ -99,6 +101,7 @@ private:
     core::BatteryMonitor& battery();
     core::SystemMonitor& system();
 
+    void addHost();
     void addClock();
     void addCpu();
     void addMem();
@@ -204,6 +207,9 @@ std::size_t Builder::build(PanelKind kind, const core::PanelConfig& options)
     m_options = &options;
     const std::size_t before = m_added;
     switch (kind) {
+    case PanelKind::Host:
+        addHost();
+        break;
     case PanelKind::Clock:
         addClock();
         break;
@@ -270,6 +276,12 @@ void Builder::handOver(core::Sampler& sampler)
     if (m_system) {
         sampler.addMonitor(std::move(m_system));
     }
+}
+
+/// The machine's host name (or the user's label), like GKrellM's top row.
+void Builder::addHost()
+{
+    add({.label = sectionLabel(QSysInfo::machineHostName())});
 }
 
 /// "11-23 14:45": month-day and local time (follows the sampler, so within a second).

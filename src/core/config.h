@@ -16,6 +16,7 @@ namespace qk::core {
 
 /// The built-in panel types, one configuration section each (M3 design, approach A).
 enum class PanelKind : std::uint8_t {
+    Host, ///< the machine's host name (configVersion 2)
     Clock,
     Cpu,
     Load,
@@ -29,7 +30,7 @@ enum class PanelKind : std::uint8_t {
     Battery,
     Uptime,
 };
-inline constexpr std::size_t kPanelKindCount = 12;
+inline constexpr std::size_t kPanelKindCount = 13;
 
 /// Section name in the file ("clock", "cpu", ...): lower case, stable.
 [[nodiscard]] std::string_view panelKindKey(PanelKind kind);
@@ -59,7 +60,7 @@ struct PanelConfig
         return i < labels.size() ? std::string_view(labels[i]) : std::string_view();
     }
     /// cpu (aggregate), load, mem, swap, disk, uptime: the user's label; "" = the default.
-    std::string label;
+    std::string label; ///< also host: replaces the host name
 };
 
 /// File key of `kind`'s device list: "interfaces" (net), "mounts" (fs), "show" (sensors);
@@ -80,7 +81,8 @@ struct WindowConfig
 /// layout qkrellm had before it was configurable.
 struct Config
 {
-    static constexpr int kVersion = 1;
+    /// 2: the "host" panel (version 1 orders get it at the top).
+    static constexpr int kVersion = 2;
 
     std::vector<PanelKind> order; ///< every kind exactly once, top to bottom
     std::array<PanelConfig, kPanelKindCount> panels{};
@@ -90,7 +92,8 @@ struct Config
     [[nodiscard]] const PanelConfig& panel(PanelKind kind) const;
 };
 
-/// Default order clock, cpu, load, mem, swap, disk, fs, net, wifi, sensors, battery, uptime;
+/// Default order host, clock, cpu, load, mem, swap, disk, fs, net, wifi, sensors, battery,
+/// uptime;
 /// everything enabled except wifi.
 [[nodiscard]] Config defaultConfig();
 

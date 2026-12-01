@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QObject>
 #include <QRegularExpression>
+#include <QSysInfo>
 #include <QTest>
 
 #include <algorithm>
@@ -84,8 +85,9 @@ private slots:
         const Config config = defaultConfig();
         const auto result = buildLayout(config, registry, sampler, window);
         QVERIFY(result.built.size() >= 2);
-        QCOMPARE(result.built[0], PanelKind::Clock);
-        QCOMPARE(result.built[1], PanelKind::Cpu);
+        QCOMPARE(result.built[0], PanelKind::Host);
+        QCOMPARE(result.built[1], PanelKind::Clock);
+        QCOMPARE(result.built[2], PanelKind::Cpu);
         QVERIFY(std::ranges::find(result.built, PanelKind::Wifi) == result.built.end());
         // A subsequence of the configured order.
         auto it = config.order.begin();
@@ -245,6 +247,19 @@ private slots:
         QCOMPARE(p[2]->label(), QStringLiteral("/proc")); // no label: the default
         QCOMPARE(p[3]->label(), QStringLiteral("E-core"));
         QCOMPARE(p[4]->label(), QStringLiteral("Up"));
+    }
+
+    void hostPanelShowsHostName()
+    {
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({PanelKind::Host});
+        buildLayout(c, registry, sampler, window);
+        QCOMPARE(window.panels().size(), std::size_t{1});
+        QCOMPARE(window.panels().front()->label(), QSysInfo::machineHostName());
+        QVERIFY(!window.panels().front()->label().isEmpty());
+        QCOMPARE(registry.size(), std::size_t{0}); // no monitor: a fixed label
     }
 
     void eachKindOnce()

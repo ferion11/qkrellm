@@ -167,7 +167,7 @@ private slots:
         QFile f(path);
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray text = f.readAll();
-        QVERIFY(text.contains("configVersion=1"));
+        QVERIFY(text.contains("configVersion=2"));
         const QSettings saved(path, QSettings::IniFormat);
         const Config reloaded = qk::core::loadConfig(saved).config;
         QVERIFY(reloaded.panel(PanelKind::Cpu).enabled);

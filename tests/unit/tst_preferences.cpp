@@ -129,7 +129,7 @@ private slots:
         const Config c = dialog.config();
         QCOMPARE(c.order.at(static_cast<std::size_t>(last - 1)), PanelKind::Uptime);
         QCOMPARE(c.order.at(static_cast<std::size_t>(last)), PanelKind::Battery);
-        order->item(4)->setCheckState(Qt::Unchecked); // swap, 5th in the default order
+        order->item(5)->setCheckState(Qt::Unchecked); // swap, 6th in the default order
         QVERIFY(!dialog.config().panel(PanelKind::Swap).enabled);
     }
 

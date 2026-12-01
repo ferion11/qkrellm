@@ -22,8 +22,8 @@ ADR 0007.
 
 ```ini
 [General]
-configVersion=1
-order=cpu, clock, mem, net, sensors, battery, uptime
+configVersion=2
+order=host, cpu, clock, mem, net, sensors, battery, uptime
 
 [swap]
 enabled=false
@@ -36,8 +36,8 @@ enabled=false
 
 | Key | Default | Values |
 |---|---|---|
-| `configVersion` | `1` | Version of the file format (see below). Missing = 1. |
-| `order` | `clock, cpu, load, mem, swap, disk, fs, net, wifi, sensors, battery, uptime` | Panel types from top to bottom, comma-separated. Types left out keep their default relative order after the listed ones; unknown or repeated names are reported and skipped. |
+| `configVersion` | `2` | Version of the file format (see below). Missing = 1. |
+| `order` | `host, clock, cpu, load, mem, swap, disk, fs, net, wifi, sensors, battery, uptime` | Panel types from top to bottom, comma-separated. Types left out keep their default relative order after the listed ones; unknown or repeated names are reported and skipped. |
 
 ## Panel types
 
@@ -45,6 +45,7 @@ One section per type, named by its key:
 
 | Key | Panel |
 |---|---|
+| `host` | the machine's host name |
 | `clock` | date and time |
 | `cpu` | CPU usage chart |
 | `load` | load average |
@@ -70,7 +71,7 @@ exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 | | `chartHeight` | theme (36) | chart height in px, 4–200 |
 | `mem`, `swap` | `showTotal` | `true` | "7.1G/62G" rather than "7.1G" |
 | `sensors` | `fanUnit` | `true` | "5300rpm" rather than "5300" |
-| `cpu`, `load`, `mem`, `swap`, `disk`, `uptime` | `label` | today's ("CPU", "Mem", ...) | the panel's name; for `cpu` the all-CPU chart |
+| `host`, `cpu`, `load`, `mem`, `swap`, `disk`, `uptime` | `label` | the host name, "CPU", "Mem", ... | the panel's name; for `cpu` the all-CPU chart |
 | `sensors` | `show` | automatic | sensor ids to show, in order (below) |
 | `net` | `interfaces` | automatic | interface names to show, in order |
 | `fs` | `mounts` | automatic | mount points to show, in order (any filesystem, tmpfs too) |
@@ -130,7 +131,7 @@ current screen. Not on Wayland, where the compositor places windows.
 ## Versions and migrations
 
 - `configVersion` grows when the format changes. qkrellm converts older files when reading
-  them; the file itself is only rewritten when the user saves settings from the
+  them (version 1 → 2: a saved `order` gets `host` at the top); the file itself is only rewritten when the user saves settings from the
   Preferences window.
 - A file with a **newer** `configVersion` (written by a newer qkrellm) is read as far as it is
   understood and is **never overwritten**; a warning says so.
