@@ -117,3 +117,16 @@ qk_add_unit_test(tst_panels
     SOURCES tst_panels.cpp
     LIBS qkrellm_ui ${CMAKE_DL_LIBS})
 set_target_properties(tst_panels PROPERTIES ENABLE_EXPORTS ON)
+
+# Plugin host against real plugins: the bundled ones (<build>/plugins) and misbehaving test
+# plugins (tests/unit/plugins).
+if(QKRELLM_BUILD_PLUGINS)
+    add_subdirectory(plugins)
+    qk_add_unit_test(tst_pluginhost
+        SOURCES tst_pluginhost.cpp
+        LIBS qkrellm_pluginhost)
+    set_target_properties(tst_pluginhost PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
+    add_dependencies(tst_pluginhost qkrellm_example_hello ${QK_TEST_PLUGINS})
+    set_tests_properties(unit.tst_pluginhost PROPERTIES ENVIRONMENT
+        "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
+endif()

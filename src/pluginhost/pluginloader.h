@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <qkrellm/plugin.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace qk::pluginhost {
+
+/// Finds plugins by name (<dir>/<name>.so) and dlopens them. Libraries stay loaded until
+/// the loader is destroyed, so it must outlive every PluginMonitor made from it.
+/// Search path, first match wins: $QKRELLM_PLUGIN_PATH (':'-separated),
+/// $XDG_DATA_HOME/qkrellm/plugins, <executable dir>/../<libdir>/qkrellm/plugins.
+/// Constructing one touches no file: nothing happens until load().
+class PluginLoader
+{
+public:
+    struct Loaded
+    {
+        std::string name;                                 ///< "cpufreq"
+        std::string dir;                                  ///< directory of the .so
+        const qk_plugin_descriptor* descriptor = nullptr; ///< validated, static in the plugin
+    };
+
+    PluginLoader();
+    ~PluginLoader();
+    PluginLoader(const PluginLoader&) = delete;
+    PluginLoader& operator=(const PluginLoader&) = delete;
+    PluginLoader(PluginLoader&&) = delete;
+    PluginLoader& operator=(PluginLoader&&) = delete;
+
+    /// The loaded plugin, or nullptr after one warning ("qkrellm: plugin 'x': ...") when it
+    /// is missing or invalid (later calls for the same name return nullptr silently).
+    [[nodiscard]] const Loaded* load(const std::string& name);
+
+    /// The directories searched, in order (existing or not).
+    [[nodiscard]] static std::vector<std::string> searchPath();
+
+private:
+    struct Library;
+    std::vector<std::unique_ptr<Library>> m_libraries;
+    std::vector<std::string> m_failed;
+};
+
+} // namespace qk::pluginhost
