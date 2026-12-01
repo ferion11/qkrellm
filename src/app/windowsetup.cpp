@@ -80,9 +80,14 @@ bool saveWindowPosition(const QString& statePath, QPoint position)
     return true;
 }
 
-QMenu* createAppMenu(QWidget* parent)
+QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences)
 {
     auto* menu = new QMenu(parent);
+    if (onPreferences) {
+        const QAction* prefs =
+            menu->addAction(QCoreApplication::translate("qkrellm", "Preferences\u2026"));
+        QObject::connect(prefs, &QAction::triggered, menu, std::move(onPreferences));
+    }
     const QAction* quit = menu->addAction(QCoreApplication::translate("qkrellm", "Quit"));
     QObject::connect(quit, &QAction::triggered, qApp, &QCoreApplication::quit);
     return menu;

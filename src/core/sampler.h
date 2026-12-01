@@ -36,6 +36,7 @@ public:
     /// constructors, so the first tick already yields values.
     void start();
     void stop();
+    [[nodiscard]] bool isRunning() const { return m_timer.isActive(); }
 
     /// One sampling round (called by the timer; public for tests and benchmarks).
     void tick();

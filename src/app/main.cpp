@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "app/layout.h"
+#include "app/session.h"
 #include "app/startupprobe.h"
 #include "app/windowsetup.h"
 #include "core/config.h"
-#include "core/metricregistry.h"
-#include "core/sampler.h"
 #include "core/version.h"
 #include "ui/mainwindow.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QGuiApplication>
-#include <QMenu>
 #include <QSettings>
-#include <QSystemTrayIcon>
 #include <QTimer>
 
 #include <chrono>
@@ -21,9 +17,6 @@
 #include <string>
 
 namespace {
-// Enough history for a chart a few hundred pixels wide (one sample per pixel column).
-constexpr std::size_t kHistoryLength = 256;
-constexpr std::chrono::milliseconds kSampleInterval{1000};
 
 /// Reads the configuration file (absent = defaults); problems are logged, never fatal.
 qk::core::Config loadConfiguration(const QString& path)
@@ -67,23 +60,8 @@ int main(int argc, char* argv[])
 
     const qk::core::Config config = loadConfiguration(parser.value(configOption));
 
-    qk::core::MetricRegistry registry(kHistoryLength);
-    qk::core::Sampler sampler(kSampleInterval);
-    qk::ui::MainWindow window(registry);
-    qk::app::buildLayout(config, registry, sampler, window);
-    QObject::connect(&sampler, &qk::core::Sampler::sampled, &window, &qk::ui::MainWindow::refresh);
-
-    qk::app::applyWindowOptions(window, config.window);
-    QMenu* menu = qk::app::createAppMenu(&window);
-    window.addActions(menu->actions()); // right click on the window
-    window.setWindowIcon(qk::app::appIcon());
-    if (config.window.trayIcon) {
-        qk::app::createTrayIcon(window, menu);
-        if (!QSystemTrayIcon::isSystemTrayAvailable()) {
-            qWarning("qkrellm: no system tray yet; the icon appears when one starts");
-        }
-    }
-    window.setContextMenuPolicy(Qt::ActionsContextMenu);
+    qk::app::AppSession session(config, parser.value(configOption));
+    qk::ui::MainWindow& window = session.window();
     // The compositor places windows on Wayland: nothing to restore or save there.
     if (QGuiApplication::platformName() != u"wayland") {
         const QString statePath = qk::app::defaultStatePath();
@@ -118,6 +96,6 @@ int main(int argc, char* argv[])
     }
 
     window.show();
-    sampler.start();
+    session.sampler().start();
     return QApplication::exec();
 }

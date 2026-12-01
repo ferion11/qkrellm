@@ -55,6 +55,15 @@ Panel* MainWindow::addPanel(PanelSpec spec)
     return panel;
 }
 
+void MainWindow::clearPanels()
+{
+    for (Panel* panel : m_panels) {
+        m_layout->removeWidget(panel);
+        delete panel;
+    }
+    m_panels.clear();
+}
+
 void MainWindow::refresh()
 {
     for (Panel* panel : m_panels) {

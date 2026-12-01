@@ -32,6 +32,8 @@ public:
 
     /// Appends a panel at the bottom of the stack (setup time).
     Panel* addPanel(PanelSpec spec);
+    /// Removes and deletes every panel (setup time, before building a new layout).
+    void clearPanels();
     /// The panels, top to bottom.
     [[nodiscard]] const std::vector<Panel*>& panels() const { return m_panels; }
 

@@ -76,6 +76,11 @@ qk_add_unit_test(tst_window
     SOURCES tst_window.cpp
     LIBS qkrellm_app)
 
+qk_add_unit_test(tst_session
+    SOURCES tst_session.cpp
+    LIBS qkrellm_app)
+set_target_properties(tst_session PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
+
 qk_add_unit_test(tst_ringbuffer
     SOURCES tst_ringbuffer.cpp
     LIBS qkrellm_core)

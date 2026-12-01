@@ -40,9 +40,9 @@ loadWindowPosition(const QString& statePath, const std::function<bool(QPoint)>& 
 /// Saves [Window] position (creating the directory); false and a warning on failure.
 bool saveWindowPosition(const QString& statePath, QPoint position);
 
-/// The menu shared by the window's right click and the tray icon: Quit (Preferences comes
-/// with the preferences window). Owned by `parent`.
-[[nodiscard]] QMenu* createAppMenu(QWidget* parent);
+/// The menu shared by the window's right click and the tray icon: "Preferences…" (when
+/// `onPreferences` is set) and "Quit". Owned by `parent`.
+[[nodiscard]] QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences = {});
 
 /// The application icon (:/qkrellm/icons/qkrellm-64.png, rendered once from the SVG in
 /// packaging/: no SVG support at run time).
