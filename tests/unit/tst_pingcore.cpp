@@ -23,8 +23,6 @@ std::string key(const char* name)
     return text.size() == length ? text : std::string("<length mismatch>");
 }
 
-} // namespace
-
 class TestPingCore final : public QObject
 {
     Q_OBJECT
@@ -84,6 +82,8 @@ private slots:
         QVERIFY(std::strstr(ping_socket_hint(EAFNOSUPPORT), "socket()") != nullptr);
     }
 };
+
+} // namespace
 
 QTEST_GUILESS_MAIN(TestPingCore)
 #include "tst_pingcore.moc"

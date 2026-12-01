@@ -192,6 +192,9 @@ static int socket_for(ping* self, int family)
 /* Reads every queued reply on `fd` and pushes the round-trip time of the hosts it answers. */
 static void read_replies(ping* self, int fd, int family)
 {
+    if (fd < 0) {
+        return;
+    }
     uint8_t reply[REPLY_SIZE];
     for (;;) {
         const ssize_t got = recv(fd, reply, sizeof reply, MSG_DONTWAIT);
@@ -250,7 +253,7 @@ static int32_t ping_sample(void* instance)
             continue;
         }
         uint8_t packet[PING_ECHO_SIZE];
-        h->seq = (uint16_t)(((self->round & 0x0fffU) << 4) | (uint32_t)i);
+        h->seq = (uint16_t)(((self->round & 0x0fffU) << 4U) | (uint32_t)i);
         const size_t length = ping_build_echo(packet, sizeof packet, h->family, h->seq);
         h->sent = now_monotonic();
         if (sendto(fd, packet, length, 0, (const struct sockaddr*)&h->addr, h->addr_len) ==
@@ -283,7 +286,7 @@ static int32_t ping_sample(void* instance)
             break;
         }
         for (nfds_t k = 0; k < n; ++k) {
-            if ((fds[k].revents & POLLIN) != 0) {
+            if (((unsigned)fds[k].revents & (unsigned)POLLIN) != 0U) {
                 read_replies(self, fds[k].fd, fds[k].fd == self->sock4 ? AF_INET : AF_INET6);
             }
         }

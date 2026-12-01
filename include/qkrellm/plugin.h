@@ -118,7 +118,7 @@ typedef struct qk_option
  * and shows no value), and publishes its values at the next tick. create() and destroy()
  * still run on the main thread. Destroying the plugin (Apply, quit) waits at most 2 s for a
  * running sample(); after that the instance is abandoned: never destroyed, never unloaded. */
-#define QK_PLUGIN_SLOW 0x1u
+#define QK_PLUGIN_SLOW 0x1U
 
 /* Upper bound of qk_plugin_descriptor.option_count. */
 #define QK_MAX_OPTIONS 64u

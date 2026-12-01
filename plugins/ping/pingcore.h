@@ -11,9 +11,12 @@
 extern "C" {
 #endif
 
-#define PING_MAX_HOSTS 16
-/* Bytes of an echo request: the 8-byte ICMP header and an 8-byte payload. */
-#define PING_ECHO_SIZE 16
+/* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class): a C header */
+enum {
+    PING_MAX_HOSTS = 16,
+    /* Bytes of an echo request: the 8-byte ICMP header and an 8-byte payload. */
+    PING_ECHO_SIZE = 16,
+};
 
 /* Row key from a host name: lowercase, every character outside [a-z0-9] becomes '-', at
  * most 31 characters; "" gives "host". Returns the length written (`out` has `size` bytes,

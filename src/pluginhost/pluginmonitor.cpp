@@ -62,7 +62,8 @@ std::int32_t guarded(const Call& call) noexcept
 using Phase = PluginContext::Phase;
 
 /// Reports a misuse once per kind (`flag`); false when the call must be ignored.
-bool allowed(PluginContext& ctx, Phase phase, std::atomic<bool>& flag, const char* what) noexcept
+bool allowed(const PluginContext& ctx, Phase phase, std::atomic<bool>& flag,
+             const char* what) noexcept
 {
     const bool ok = ctx.phase.load() == phase && std::this_thread::get_id() == ctx.caller.load();
     if (!ok && !flag.exchange(true)) {
@@ -72,6 +73,7 @@ bool allowed(PluginContext& ctx, Phase phase, std::atomic<bool>& flag, const cha
     return ok;
 }
 
+// NOLINTNEXTLINE(misc-const-correctness): the ABI fixes the signature
 void hostLog(void* ctx, std::uint32_t level, const char* message) noexcept
 {
     const char* name = static_cast<const PluginContext*>(ctx)->name().c_str();
@@ -164,6 +166,7 @@ void hostPush(void* ctx, std::int32_t row, double value) noexcept
             : kNone;
 }
 
+// NOLINTNEXTLINE(misc-const-correctness): the ABI fixes the signature
 const char* hostPluginDir(void* ctx) noexcept
 {
     return static_cast<const PluginContext*>(ctx)->plugin->dir.c_str();

@@ -44,7 +44,7 @@ size_t ping_build_echo(uint8_t* buf, size_t size, int family, uint16_t seq)
     }
     memset(buf, 0, PING_ECHO_SIZE);
     buf[0] = family == AF_INET ? kIcmpEchoRequest : kIcmp6EchoRequest;
-    buf[6] = (uint8_t)(seq >> 8);
+    buf[6] = (uint8_t)((unsigned)seq >> 8U);
     buf[7] = (uint8_t)(seq & 0xffU);
     memcpy(buf + kIcmpHeader, "qkrellm", 8); /* payload: 7 letters and the NUL */
     return PING_ECHO_SIZE;
@@ -56,7 +56,7 @@ int ping_parse_reply(const uint8_t* buf, size_t len, int family, uint16_t* seq)
     if (len < kIcmpHeader || (family != AF_INET && family != AF_INET6) || buf[0] != reply) {
         return 0;
     }
-    *seq = (uint16_t)((buf[6] << 8) | buf[7]);
+    *seq = (uint16_t)(((unsigned)buf[6] << 8U) | (unsigned)buf[7]);
     return 1;
 }
 

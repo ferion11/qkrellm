@@ -13,9 +13,9 @@ _Static_assert(offsetof(qk_plugin_descriptor, struct_size) == 0, "struct_size mu
 _Static_assert(offsetof(qk_row_desc, struct_size) == 0, "struct_size must be first");
 _Static_assert(offsetof(qk_row_desc, format) == 4, "qk_row_desc v0.3 layout changed");
 /* Values of the v0.4 macros (frozen with v1). */
-_Static_assert(QK_ABI_VERSION_MINOR == 4u, "this test pins ABI v0.4");
-_Static_assert(QK_PLUGIN_SLOW == 0x1u, "QK_PLUGIN_SLOW value changed");
-_Static_assert(QK_ROW_CHART == 0x1u, "QK_ROW_CHART value changed");
+_Static_assert(QK_ABI_VERSION_MINOR == 4U, "this test pins ABI v0.4");
+_Static_assert(QK_PLUGIN_SLOW == 0x1U, "QK_PLUGIN_SLOW value changed");
+_Static_assert(QK_ROW_CHART == 0x1U, "QK_ROW_CHART value changed");
 
 _Static_assert(offsetof(qk_row_desc, flags) == 8, "qk_row_desc v0.3 layout changed");
 _Static_assert(offsetof(qk_row_desc, chart_max) == 16, "qk_row_desc v0.3 layout changed");
