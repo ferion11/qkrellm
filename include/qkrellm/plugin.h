@@ -117,7 +117,9 @@ typedef struct qk_option
  * own, never while the previous call still runs (a round that comes due meanwhile is skipped
  * and shows no value), and publishes its values at the next tick. create() and destroy()
  * still run on the main thread. Destroying the plugin (Apply, quit) waits at most 2 s for a
- * running sample(); after that the instance is abandoned: never destroyed, never unloaded. */
+ * running sample(); after that the instance is abandoned: never destroyed, never unloaded.
+ * Its late sample() may then run while a new instance of the same plugin is created and
+ * sampled: anything instances share (globals, statics) must be thread-safe. */
 #define QK_PLUGIN_SLOW 0x1U
 
 /* Upper bound of qk_plugin_descriptor.option_count. */
@@ -183,7 +185,8 @@ typedef struct qk_plugin_descriptor
     /* Reads the source and pushes the rows' values; returns a qk_status (QK_ERROR = no
      * values this round). */
     int32_t (*sample)(void* instance);
-    /* Called exactly once for every instance create() returned with QK_OK. */
+    /* Called exactly once for every instance create() returned with QK_OK, except a
+     * QK_PLUGIN_SLOW instance abandoned in a sample() that did not return (QK_PLUGIN_SLOW). */
     void (*destroy)(void* instance);
     /* option_count pointers to options (each with its own struct_size, so qk_option can
      * grow), static in the plugin; may be NULL when option_count is 0. At most

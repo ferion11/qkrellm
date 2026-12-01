@@ -442,6 +442,22 @@ private slots:
         std::this_thread::sleep_for(2s); // the late sample() returns into the kept context
     }
 
+    void stopBeforeTheWorkerStartsIsNotAbandoned()
+    {
+        // A round requested but not yet picked up by the worker must not count as a stuck
+        // sample(): destroying the monitor right away is quick and destroys the instance.
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        for (int i = 0; i < 50; ++i) {
+            auto monitor = slowMonitor(loader, registry, {}, {.stopWait = 2s, .longSample = 30s});
+            QVERIFY(monitor);
+            monitor->sample();
+            const auto before = std::chrono::steady_clock::now();
+            monitor.reset(); // failOnWarning: no "abandoned"
+            QVERIFY(std::chrono::steady_clock::now() - before < 500ms);
+        }
+    }
+
     void slowForeignThreadIgnored()
     {
         PluginLoader loader;
@@ -507,6 +523,20 @@ private slots:
         QCOMPARE(rows[2].label, std::string("::1"));
         QCOMPARE(rows[0].format, std::uint32_t{QK_FORMAT_MILLISECONDS});
         QVERIFY(rows[0].chart);
+    }
+
+    void pingTimeoutBelowTheStopWait()
+    {
+        // A round must end before the host's 2 s stop wait, or Apply and quit would abandon
+        // the instance: the timeout option stops at 1500 ms.
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        QTest::ignoreMessage(
+            QtWarningMsg,
+            QRegularExpression(QStringLiteral(
+                "^qkrellm: plugin 'ping': timeout: invalid value '2000'; using the default 1000")));
+        QVERIFY(pingMonitor(loader, registry, {{"hosts", "127.0.0.1"}, {"timeout", "2000"}}));
+        QVERIFY(pingMonitor(loader, registry, {{"hosts", "127.0.0.1"}, {"timeout", "1500"}}));
     }
 
     void pingLoopback()

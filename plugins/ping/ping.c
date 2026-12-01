@@ -3,8 +3,9 @@
  * (SOCK_DGRAM + IPPROTO_ICMP/ICMPV6, allowed by net.ipv4.ping_group_range): no setuid, no
  * raw sockets, no spawning ping(8). A QK_PLUGIN_SLOW plugin: name resolution and the wait
  * for replies happen on the thread the host gives it. Every round pings all hosts at once
- * and waits at most `timeout` ms; a host that does not answer shows "--". Names are
- * resolved on the first round, then every 10 minutes, and again after a failure. */
+ * and waits at most `timeout` ms (below the host's 2 s stop wait); a host that does not
+ * answer in time shows "--". Names are resolved on the first round, then every 10 minutes;
+ * a name that failed is tried again after a minute. */
 #include "pingcore.h"
 
 #include <qkrellm/plugin.h>
@@ -25,6 +26,7 @@
 
 enum {
     RESOLVE_EVERY_S = 600,
+    RETRY_FAILED_S = 60,
     NAME_SIZE = 256,
     KEY_SIZE = 48, /* a 31-character key, "-" and the suffix */
     REPLY_SIZE = 128,
@@ -37,8 +39,9 @@ typedef struct ping_host
     int family; /* AF_INET / AF_INET6 once resolved, 0 before */
     struct sockaddr_storage addr;
     socklen_t addr_len;
-    struct timespec resolved_at;
-    int resolve_failed; /* the last attempt failed: retry next round */
+    struct timespec resolved_at; /* of the last attempt */
+    int attempted;
+    int resolve_failed; /* the last attempt failed: retried after RETRY_FAILED_S */
     int failure_logged;
     int waiting; /* an echo of this round is unanswered */
     uint16_t seq;
@@ -148,6 +151,7 @@ static void resolve(ping* self, ping_host* h, struct timespec now)
     struct addrinfo* found = NULL;
     const int error = getaddrinfo(h->name, NULL, &hints, &found);
     h->resolved_at = now;
+    h->attempted = 1;
     if (error != 0 || found == NULL || found->ai_addrlen > sizeof h->addr) {
         h->resolve_failed = 1; /* an earlier address, if any, stays in use */
         if (!h->failure_logged) {
@@ -229,22 +233,30 @@ static int any_waiting(const ping* self)
 static int32_t ping_sample(void* instance)
 {
     ping* self = instance;
-    const struct timespec start = now_monotonic();
     ++self->round;
-    /* Late replies of earlier rounds: drop them (their sequence numbers are stale). */
+    /* Replies that came after the last round's timeout: nobody waits for them any more, so
+     * draining the sockets drops them (they must not count for this round). */
+    for (int i = 0; i < self->count; ++i) {
+        self->hosts[i].waiting = 0;
+    }
     if (self->sock4 >= 0) {
         read_replies(self, self->sock4, AF_INET);
     }
     if (self->sock6 >= 0) {
         read_replies(self, self->sock6, AF_INET6);
     }
+    /* Resolve first: a slow lookup must not eat the hosts' timeout. */
+    const struct timespec resolve_time = now_monotonic();
     for (int i = 0; i < self->count; ++i) {
         ping_host* h = &self->hosts[i];
-        h->waiting = 0;
-        if (h->family == 0 || h->resolve_failed ||
-            start.tv_sec - h->resolved_at.tv_sec >= RESOLVE_EVERY_S) {
-            resolve(self, h, start);
+        const time_t since = resolve_time.tv_sec - h->resolved_at.tv_sec;
+        if (!h->attempted || since >= (h->resolve_failed ? RETRY_FAILED_S : RESOLVE_EVERY_S)) {
+            resolve(self, h, resolve_time);
         }
+    }
+    const struct timespec start = now_monotonic();
+    for (int i = 0; i < self->count; ++i) {
+        ping_host* h = &self->hosts[i];
         if (h->family == 0) {
             continue;
         }
@@ -321,7 +333,7 @@ static const qk_option ping_options[] = {
         .struct_size = sizeof(qk_option),
         .type = QK_OPTION_INT,
         .min = 100,
-        .max = 10000,
+        .max = 1500, /* a round ends before the host's 2 s stop wait (Apply, quit) */
         .key = "timeout",
         .label = "Timeout (ms)",
         .default_value = "1000",

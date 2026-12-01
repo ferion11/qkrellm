@@ -204,13 +204,13 @@ disabled or not installed, and keys the plugin does not know are kept too.
 |---|---|---|---|
 | `cpufreq` | `maximum` | `false` | the fastest core of each group instead of the average |
 | `ping` | `hosts` | (none) | hosts to ping, names or addresses, each optionally `host=label` (at most 16); without hosts the plugin does not start |
-| `ping` | `timeout` | `1000` | ms to wait for the replies of a round, 100–10000 |
+| `ping` | `timeout` | `1000` | ms to wait for the replies of a round, 100–1500 (below the 2 s qkrellm waits for a round when it stops the plugin) |
 
 `ping` sends one ICMP echo per host every 5 s (`interval`), all at once, on a thread of its
 own; a host without a reply in time shows "--". It needs no privileges, but the system must
 allow unprivileged ICMP for your group (`sysctl net.ipv4.ping_group_range`, the default on
 most distributions; otherwise the rows show "--" and the log says how to allow it). Names
-are resolved again every 10 minutes. Changing the options restarts the plugin (Apply waits
+are resolved again every 10 minutes (a name that failed: after a minute). Changing the options restarts the plugin (Apply waits
 at most 2 s for a round in progress); other changes in the preferences leave it running.
 
 Apply keeps every plugin running, with its history, unless its own section or its enabled

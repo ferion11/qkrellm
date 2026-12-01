@@ -192,6 +192,11 @@ void workerLoop(PluginContext* ctx) noexcept
     for (;;) {
         ctx->wake.wait(lock, [ctx] { return ctx->stop || ctx->startRequested; });
         if (ctx->stop) {
+            // A round requested but never started is not running: let the destructor see
+            // an idle worker (and destroy the instance) instead of a stuck sample().
+            ctx->startRequested = false;
+            ctx->running = false;
+            ctx->wake.notify_all();
             return;
         }
         ctx->startRequested = false;

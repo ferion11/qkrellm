@@ -42,7 +42,9 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    after 30 s is reported once. Destroying the instance (Apply with new options, disabling
    it, quitting) waits at most 2 s for a running `sample`; after that the instance is
    abandoned with one warning: `destroy` is never called and the library stays loaded, so
-   the late `sample` can still return safely. Apply keeps a running instance (and its
+   the late `sample` can still return safely. That late `sample` may run while a new
+   instance of the same plugin is created and sampled, so state shared between instances
+   (globals, statics) must be thread-safe. Apply keeps a running instance (and its
    history) when its own options did not change.
 7. Rows: `qk_row_desc` gives a `key` (`[a-z0-9-]+`, unique in the plugin, kept across
    versions: the row's history is stored under `plugin.<name>.<key>`), a label, a
