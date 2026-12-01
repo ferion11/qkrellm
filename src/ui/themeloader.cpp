@@ -136,7 +136,7 @@ ThemeLoad themeNamed(const std::string& name)
 {
     const QString path = themePath(name);
     if (path.isEmpty()) {
-        return {.theme = Theme{}, .warnings = {"theme '" + name + "' not found; using dark"}};
+        return {.theme = Theme(), .warnings = {"theme '" + name + "' not found; using dark"}};
     }
     return loadTheme(path);
 }

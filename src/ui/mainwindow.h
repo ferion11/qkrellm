@@ -33,7 +33,7 @@ class MainWindow final : public QWidget
 public:
     /// `registry` must outlive the window.
     /// `text` null: the bitmap atlases (makeTextRenderer with the default configuration).
-    explicit MainWindow(const core::MetricRegistry& registry, Theme theme = Theme{},
+    explicit MainWindow(const core::MetricRegistry& registry, Theme theme = Theme(),
                         std::unique_ptr<TextRenderer> text = {}, QWidget* parent = nullptr);
     ~MainWindow() override;
     MainWindow(const MainWindow&) = delete;
