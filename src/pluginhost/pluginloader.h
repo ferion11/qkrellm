@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "core/devicecatalog.h"
+
 #include <qkrellm/plugin.h>
 
 #include <memory>
@@ -42,6 +44,11 @@ public:
 
     /// How many times load() was called (tests: "no plugin enabled = no lookup").
     [[nodiscard]] std::size_t lookups() const { return m_lookups; }
+
+    /// Every valid plugin on the search path (first match per name), with its options, sorted
+    /// by name: each is dlopened, read and dlclosed. For the preferences only (I/O, allocates);
+    /// invalid files are skipped with a debug message.
+    [[nodiscard]] static std::vector<core::DeviceCatalog::Plugin> discover();
 
     /// The directories searched, in order (existing or not).
     [[nodiscard]] static std::vector<std::string> searchPath();

@@ -556,6 +556,23 @@ private slots:
                  static_cast<float>(fixtureMean(12, 19, true)));
     }
 
+    void discoverListsBuiltPlugins()
+    {
+        const auto plugins = PluginLoader::discover();
+        const auto cpufreq = std::ranges::find(plugins, std::string("cpufreq"),
+                                               &qk::core::DeviceCatalog::Plugin::name);
+        QVERIFY(cpufreq != plugins.end());
+        QCOMPARE(cpufreq->title, std::string("CPU frequency"));
+        QCOMPARE(cpufreq->options.size(), std::size_t{1});
+        QCOMPARE(cpufreq->options[0].key, std::string("maximum"));
+        QCOMPARE(cpufreq->options[0].type, qk::core::DeviceCatalog::PluginOption::Type::Bool);
+        for (const char* broken : {"bad-version", "no-entry", "null-sample", "reserved"}) {
+            QVERIFY(std::ranges::find(plugins, std::string(broken),
+                                      &qk::core::DeviceCatalog::Plugin::name) == plugins.end());
+        }
+        QVERIFY(std::ranges::is_sorted(plugins, {}, &qk::core::DeviceCatalog::Plugin::name));
+    }
+
     void nothingLoadedUntilAsked()
     {
         // No warning, no search: the constructor and destructor alone touch nothing.

@@ -34,8 +34,9 @@ public:
     static constexpr int kMaxIntervalSeconds = 3600;
     static constexpr int kMaxChartHeight = 200;
 
+    /// `report` false: no warnings (the preferences' discovery; loading reports them).
     PluginOptions(const std::string& plugin, const qk_plugin_descriptor& descriptor,
-                  const core::PluginSettings& settings);
+                  const core::PluginSettings& settings, bool report = true);
     PluginOptions(const PluginOptions&) = delete;
     PluginOptions& operator=(const PluginOptions&) = delete;
     PluginOptions(PluginOptions&&) = delete;
@@ -66,7 +67,11 @@ public:
     struct Value
     {
         std::string key;
+        std::string label;
         std::uint32_t type = QK_OPTION_STRING;
+        std::int64_t min = 0;
+        std::int64_t max = 0;
+        std::string defaultValue;
         bool boolean = false;
         std::int64_t integer = 0;
         std::string text;
@@ -96,6 +101,7 @@ private:
                                        std::int32_t index) noexcept;
 
     std::string m_plugin;
+    bool m_report = true;
     qk_config m_view{};
     bool m_active = false;
     std::vector<Value> m_values;

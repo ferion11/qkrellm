@@ -51,6 +51,9 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 
 bool sameConfig(const Config& a, const Config& b)
 {
+    if (a.pluginSettings != b.pluginSettings || a.plugins.size() != b.plugins.size()) {
+        return false;
+    }
     if (a.theme != b.theme || a.font != b.font || a.fontFamily != b.fontFamily ||
         a.fontSize != b.fontSize || a.dateFormat != b.dateFormat || a.timeFormat != b.timeFormat) {
         return false;
@@ -83,6 +86,37 @@ int rowOf(const QTableWidget& table, const QString& name)
 {
     for (int r = 0; r < table.rowCount(); ++r) {
         if (table.item(r, 1)->text().startsWith(name)) {
+            return r;
+        }
+    }
+    return -1;
+}
+
+DeviceCatalog withCpufreq()
+{
+    DeviceCatalog catalog;
+    catalog.plugins = {{
+        .name = "cpufreq",
+        .title = "CPU frequency",
+        .description = "CPU frequency (P-cores and E-cores on hybrid CPUs)",
+        .options = {{
+            .key = "maximum",
+            .label = "Show the fastest core instead of the average",
+            .type = DeviceCatalog::PluginOption::Type::Bool,
+            .min = 0,
+            .max = 0,
+            .defaultValue = "false",
+        }},
+    }};
+    return catalog;
+}
+
+/// Row of the order list whose text starts with `title`.
+int orderRow(const PreferencesDialog& dialog, const QString& title)
+{
+    auto* order = child<QListWidget>(dialog, "order");
+    for (int r = 0; r < order->count(); ++r) {
+        if (order->item(r)->text().startsWith(title)) {
             return r;
         }
     }
@@ -203,6 +237,75 @@ private slots:
         QCOMPARE(wifi.devices, std::vector<std::string>{"wlan0"});
         QCOMPARE(wifi.deviceLabel(0), std::string_view("wifi"));
         QCOMPARE(child<QTableWidget>(dialog, "net.devices")->rowCount(), 2);
+    }
+
+    void pluginsInOrderList()
+    {
+        Config start = defaultConfig();
+        PreferencesDialog unplaced(start, withCpufreq());
+        auto* order = child<QListWidget>(unplaced, "order");
+        const int last = order->count() - 1;
+        QCOMPARE(orderRow(unplaced, QStringLiteral("CPU frequency")), last); // at the end
+        QCOMPARE(order->item(last)->checkState(), Qt::Unchecked);
+        QVERIFY(unplaced.config().plugins.empty());
+
+        start.plugins = {{.name = "cpufreq", .after = PanelKind::Cpu}};
+        PreferencesDialog placed(start, withCpufreq());
+        const int cpu = orderRow(placed, QStringLiteral("CPU"));
+        QCOMPARE(orderRow(placed, QStringLiteral("CPU frequency")), cpu + 1);
+        QCOMPARE(child<QListWidget>(placed, "order")->item(cpu + 1)->checkState(), Qt::Checked);
+        QCOMPARE(placed.config().plugins.size(), std::size_t{1});
+        QCOMPARE(placed.config().plugins[0].after, std::optional(PanelKind::Cpu));
+    }
+
+    void enablingPlacesAfterItemAbove()
+    {
+        PreferencesDialog dialog(defaultConfig(), withCpufreq());
+        auto* order = child<QListWidget>(dialog, "order");
+        const int row = orderRow(dialog, QStringLiteral("CPU frequency"));
+        order->item(row)->setCheckState(Qt::Checked);
+        // Move it right under "Memory".
+        const int mem = orderRow(dialog, QStringLiteral("Memory"));
+        order->setCurrentRow(row);
+        for (int i = row; i > mem + 1; --i) {
+            child<QPushButton>(dialog, "orderUp")->click();
+        }
+        const Config c = dialog.config();
+        QCOMPARE(c.plugins.size(), std::size_t{1});
+        QCOMPARE(c.plugins[0].name, std::string("cpufreq"));
+        QCOMPARE(c.plugins[0].after, std::optional(PanelKind::Mem));
+    }
+
+    void pluginPageWritesOnlyChanges()
+    {
+        Config start = defaultConfig();
+        start.pluginSettings["cpufreq"] = {{"kept", "x"}};
+        PreferencesDialog dialog(start, withCpufreq());
+        auto* maximum = child<QCheckBox>(dialog, "plugin.cpufreq.maximum");
+        QVERIFY(!maximum->isChecked());
+        QCOMPARE(dialog.config().pluginSettings.at("cpufreq"),
+                 (qk::core::PluginSettings{{"kept", "x"}})); // nothing changed
+        maximum->setChecked(true);
+        child<QSpinBox>(dialog, "plugin.cpufreq.chartHeight")->setValue(12);
+        child<QLineEdit>(dialog, "plugin.cpufreq.labels")->setText(QStringLiteral("p-cores=P"));
+        const qk::core::PluginSettings expected{
+            {"chartHeight", "12"}, {"kept", "x"}, {"labels", "p-cores=P"}, {"maximum", "true"}};
+        QCOMPARE(dialog.config().pluginSettings.at("cpufreq"), expected);
+        maximum->setChecked(false);
+        QVERIFY(!dialog.config().pluginSettings.at("cpufreq").contains("maximum"));
+    }
+
+    void missingPluginKept()
+    {
+        Config start = defaultConfig();
+        start.plugins = {{.name = "ping", .after = PanelKind::Net}};
+        start.pluginSettings["ping"] = {{"hosts", "1.1.1.1"}};
+        PreferencesDialog dialog(start, DeviceCatalog{});
+        QVERIFY(orderRow(dialog, QStringLiteral("ping (not found)")) >= 0);
+        const Config c = dialog.config();
+        QCOMPARE(c.plugins.size(), std::size_t{1});
+        QCOMPARE(c.plugins[0].after, std::optional(PanelKind::Net));
+        QCOMPARE(c.pluginSettings.at("ping").at("hosts"), std::string("1.1.1.1"));
     }
 
     void labelsCannotBreakLists()

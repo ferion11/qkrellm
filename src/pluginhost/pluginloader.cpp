@@ -2,8 +2,10 @@
 #include "pluginhost/pluginloader.h"
 
 #include "core/config.h"
+#include "pluginhost/pluginoptions.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QStandardPaths>
 #include <QString>
 
@@ -110,6 +112,60 @@ std::vector<std::string> PluginLoader::searchPath()
                            .toStdString());
     }
     return dirs;
+}
+
+std::vector<core::DeviceCatalog::Plugin> PluginLoader::discover()
+{
+    using Option = core::DeviceCatalog::PluginOption;
+    std::vector<core::DeviceCatalog::Plugin> found;
+    for (const std::string& dir : searchPath()) {
+        const QStringList files =
+            QDir(QString::fromStdString(dir)).entryList({QStringLiteral("*.so")}, QDir::Files);
+        for (const QString& file : files) {
+            const std::string name = file.chopped(3).toStdString();
+            if (!core::isValidPluginName(name) ||
+                std::ranges::any_of(found, [&](const auto& p) { return p.name == name; })) {
+                continue; // not a plugin name, or shadowed by an earlier directory
+            }
+            const std::string path = libraryPath(dir, name);
+            const std::unique_ptr<void, int (*)(void*)> handle(
+                ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL), &::dlclose);
+            const void* symbol = handle ? ::dlsym(handle.get(), QK_PLUGIN_ENTRY_NAME) : nullptr;
+            if (symbol == nullptr) {
+                qDebug("qkrellm: plugin discovery: %s skipped (not loadable or no entry)",
+                       path.c_str());
+                continue;
+            }
+            qk_plugin_entry_fn entry = nullptr;
+            std::memcpy(static_cast<void*>(&entry), static_cast<const void*>(&symbol),
+                        sizeof entry);
+            const qk_plugin_descriptor* d = entry();
+            if (const char* problem = descriptorProblem(d); problem != nullptr) {
+                qDebug("qkrellm: plugin discovery: %s skipped (%s)", path.c_str(), problem);
+                continue;
+            }
+            core::DeviceCatalog::Plugin plugin{
+                .name = name,
+                .title = d->name,
+                .description = d->description != nullptr ? d->description : "",
+                .options = {},
+            };
+            const PluginOptions options(name, *d, {}, /*report=*/false);
+            for (const PluginOptions::Value& v : options.values()) {
+                plugin.options.push_back({
+                    .key = v.key,
+                    .label = v.label,
+                    .type = static_cast<Option::Type>(v.type),
+                    .min = v.min,
+                    .max = v.max,
+                    .defaultValue = v.defaultValue,
+                });
+            }
+            found.push_back(std::move(plugin)); // strings copied: safe after dlclose
+        }
+    }
+    std::ranges::sort(found, {}, &core::DeviceCatalog::Plugin::name);
+    return found;
 }
 
 std::shared_ptr<const PluginLoader::Loaded> PluginLoader::load(const std::string& name)

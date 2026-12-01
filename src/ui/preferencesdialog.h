@@ -7,6 +7,10 @@
 #include <QDialog>
 
 #include <array>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
 
 class QCheckBox;
 class QComboBox;
@@ -57,8 +61,28 @@ private:
         QTableWidget* devices = nullptr;
     };
 
+    /// Widgets of one plugin's page; options empty when the plugin is not installed.
+    struct PluginWidgets
+    {
+        std::string name;
+        bool found = false;
+        QSpinBox* interval = nullptr;
+        QCheckBox* chart = nullptr;
+        QSpinBox* chartHeight = nullptr;
+        QLineEdit* labels = nullptr;
+        std::vector<std::pair<core::DeviceCatalog::PluginOption, QWidget*>> options;
+    };
+
     QWidget* generalPage();
     QWidget* kindPage(core::PanelKind kind);
+    QWidget* pluginPage(const std::string& name);
+    [[nodiscard]] const core::DeviceCatalog::Plugin* pluginInfo(const std::string& name) const;
+    /// Plugins of the order list: configured ones in place, other installed ones after.
+    [[nodiscard]] std::vector<std::string> pluginNames() const;
+    /// Writes a plugin page's values into `settings[name]`: only those that differ from the
+    /// plugin's defaults (undeclared keys of the file are kept).
+    void pluginSettingsInto(const PluginWidgets& widgets,
+                            std::map<std::string, core::PluginSettings>& settings) const;
     QTableWidget* deviceTable(core::PanelKind kind, QWidget* page);
 
     core::Config m_original;
@@ -77,6 +101,7 @@ private:
     QLineEdit* m_timeFormat = nullptr;
     QLabel* m_clockPreview = nullptr;
     std::array<KindWidgets, core::kPanelKindCount> m_kinds{};
+    std::vector<PluginWidgets> m_plugins;
 };
 
 } // namespace qk::ui

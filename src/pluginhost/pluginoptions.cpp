@@ -90,8 +90,9 @@ std::vector<PluginOptions::Item> PluginOptions::parseList(const std::string& tex
 }
 
 PluginOptions::PluginOptions(const std::string& plugin, const qk_plugin_descriptor& descriptor,
-                             const core::PluginSettings& settings)
+                             const core::PluginSettings& settings, bool report)
     : m_plugin(plugin)
+    , m_report(report)
     , m_view{.options = this}
 {
     const auto setting = [&](const std::string& key) -> const std::string* {
@@ -108,7 +109,11 @@ PluginOptions::PluginOptions(const std::string& plugin, const qk_plugin_descript
         const char* problem = nullptr;
         Value v;
         v.key = key;
+        v.label = o.label != nullptr && o.label[0] != '\0' ? o.label : key;
         v.type = o.type;
+        v.min = o.min;
+        v.max = o.max;
+        v.defaultValue = def;
         if (o.struct_size < sizeof(qk_option) || o.reserved1 != nullptr) {
             problem = "declaration too small or reserved1 set";
         } else if (!isOptionKey(o.key)) {
@@ -204,6 +209,9 @@ PluginOptions::PluginOptions(const std::string& plugin, const qk_plugin_descript
 
 void PluginOptions::warn(const std::string& message) const
 {
+    if (!m_report) {
+        return;
+    }
     qWarning("qkrellm: plugin '%s': %s", m_plugin.c_str(), message.c_str());
 }
 

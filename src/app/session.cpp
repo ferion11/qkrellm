@@ -88,7 +88,9 @@ void AppSession::openPreferences()
         return;
     }
     // Built when asked: the dialog and the device scan cost nothing until then.
-    m_preferences = new ui::PreferencesDialog(m_config, core::discoverDevices());
+    core::DeviceCatalog catalog = core::discoverDevices();
+    catalog.plugins = pluginhost::PluginLoader::discover(); // dlopen + dlclose each
+    m_preferences = new ui::PreferencesDialog(m_config, std::move(catalog));
     m_preferences->setAttribute(Qt::WA_DeleteOnClose);
     // With the main window hidden from the tray, the dialog is the last visible window:
     // closing it must not quit qkrellm.
