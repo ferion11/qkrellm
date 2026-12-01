@@ -104,6 +104,12 @@ Panel::HeaderText Panel::headerText(TextBuffer& labelBuffer, TextBuffer& buffer)
         case ValueFormat::Dbm:
             value = formatDbm(buffer, latest(m_valueMetric));
             break;
+        case ValueFormat::Hertz:
+            value = formatHertz(buffer, latest(m_valueMetric));
+            break;
+        case ValueFormat::Milliseconds:
+            value = formatMilliseconds(buffer, latest(m_valueMetric));
+            break;
         case ValueFormat::Bytes:
             if (m_totalMetric) {
                 value = formatBytesOf(buffer, latest(m_valueMetric), latest(m_totalMetric));

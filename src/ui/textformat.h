@@ -22,6 +22,14 @@ using TextBuffer = std::array<char16_t, 32>;
 /// Rounded whole dBm, e.g. "-73dBm" (clamped to -999..999); "--dBm" when there is no value.
 [[nodiscard]] QStringView formatDbm(TextBuffer& buffer, std::optional<float> dbm);
 
+/// Frequency: "587MHz" below 999.5 MHz, then "1.0GHz".."9.9GHz", "12GHz" (negative -> 0);
+/// "--Hz" when there is no value.
+[[nodiscard]] QStringView formatHertz(TextBuffer& buffer, std::optional<float> hz);
+
+/// Time in ms: one decimal below 10 ("0.3ms"), then whole ("12ms"), capped at "9999ms";
+/// "--ms" when there is no value (or negative).
+[[nodiscard]] QStringView formatMilliseconds(TextBuffer& buffer, std::optional<float> ms);
+
 /// Rounded integer without unit ("5300"); "--" when missing or NaN.
 [[nodiscard]] QStringView formatNumber(TextBuffer& buffer, std::optional<float> value);
 

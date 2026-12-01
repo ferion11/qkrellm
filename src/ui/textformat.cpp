@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace qk::ui {
 
@@ -121,6 +122,64 @@ QStringView formatRpm(TextBuffer& buffer, std::optional<float> rpm)
     for (const char16_t c : {u'r', u'p', u'm'}) {
         buffer.at(n++) = c;
     }
+    return view(buffer, n);
+}
+
+namespace {
+
+/// `tenths` (>= 0) as "x.y" (below 100 tenths) or a whole number.
+void appendTenths(TextBuffer& buffer, std::size_t& n, long long tenths)
+{
+    appendUnsigned(buffer, n, tenths / 10);
+    buffer.at(n++) = u'.';
+    appendUnsigned(buffer, n, tenths % 10);
+}
+
+void appendUnit(TextBuffer& buffer, std::size_t& n, std::u16string_view unit)
+{
+    for (const char16_t c : unit) {
+        buffer.at(n++) = c;
+    }
+}
+
+} // namespace
+
+QStringView formatHertz(TextBuffer& buffer, std::optional<float> hz)
+{
+    constexpr double kMega = 1e6;
+    std::size_t n = 0;
+    if (!hz || std::isnan(*hz)) {
+        appendUnit(buffer, n, u"--Hz");
+        return view(buffer, n);
+    }
+    const double mhz = std::clamp(static_cast<double>(*hz) / kMega, 0.0, 999999.0);
+    if (std::llround(mhz) < 1000) {
+        appendUnsigned(buffer, n, std::llround(mhz));
+        appendUnit(buffer, n, u"MHz");
+    } else if (const long long tenths = std::llround(mhz / 100.0); tenths < 100) {
+        appendTenths(buffer, n, tenths);
+        appendUnit(buffer, n, u"GHz");
+    } else {
+        appendUnsigned(buffer, n, std::llround(mhz / 1000.0));
+        appendUnit(buffer, n, u"GHz");
+    }
+    return view(buffer, n);
+}
+
+QStringView formatMilliseconds(TextBuffer& buffer, std::optional<float> ms)
+{
+    constexpr long long kMax = 9999;
+    std::size_t n = 0;
+    if (!ms || std::isnan(*ms) || *ms < 0.0F) {
+        appendUnit(buffer, n, u"--ms");
+        return view(buffer, n);
+    }
+    if (const long long tenths = std::llround(static_cast<double>(*ms) * 10.0); tenths < 100) {
+        appendTenths(buffer, n, tenths);
+    } else {
+        appendUnsigned(buffer, n, std::min(std::llround(static_cast<double>(*ms)), kMax));
+    }
+    appendUnit(buffer, n, u"ms");
     return view(buffer, n);
 }
 

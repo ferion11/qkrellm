@@ -19,6 +19,8 @@ enum class MetricUnit : std::uint8_t {
     Celsius,
     Rpm, ///< fan speed
     Dbm, ///< signal level (WiFi)
+    Hertz,
+    Milliseconds,
 };
 
 struct MetricInfo

@@ -35,7 +35,9 @@ using qk::ui::formatBytesOf;
 using qk::ui::formatCelsius;
 using qk::ui::formatDbm;
 using qk::ui::formatDuration;
+using qk::ui::formatHertz;
 using qk::ui::formatLoad;
+using qk::ui::formatMilliseconds;
 using qk::ui::formatNumber;
 using qk::ui::formatPair;
 using qk::ui::formatPercent;
@@ -175,6 +177,25 @@ private slots:
         QCOMPARE(text(formatDbm(b, std::nullopt)), QStringLiteral("--dBm"));
     }
 
+    void formatsHertzAndMilliseconds()
+    {
+        TextBuffer b{};
+        QCOMPARE(text(formatHertz(b, 586575000.0F)), QStringLiteral("587MHz"));
+        QCOMPARE(text(formatHertz(b, 999.6e6F)), QStringLiteral("1.0GHz"));
+        QCOMPARE(text(formatHertz(b, 3.2e9F)), QStringLiteral("3.2GHz"));
+        QCOMPARE(text(formatHertz(b, 12.4e9F)), QStringLiteral("12GHz"));
+        QCOMPARE(text(formatHertz(b, -5.0F)), QStringLiteral("0MHz"));
+        QCOMPARE(text(formatHertz(b, std::numeric_limits<float>::quiet_NaN())),
+                 QStringLiteral("--Hz"));
+        QCOMPARE(text(formatHertz(b, std::nullopt)), QStringLiteral("--Hz"));
+        QCOMPARE(text(formatMilliseconds(b, 0.34F)), QStringLiteral("0.3ms"));
+        QCOMPARE(text(formatMilliseconds(b, 9.96F)), QStringLiteral("10ms"));
+        QCOMPARE(text(formatMilliseconds(b, 12.4F)), QStringLiteral("12ms"));
+        QCOMPARE(text(formatMilliseconds(b, 123456.0F)), QStringLiteral("9999ms"));
+        QCOMPARE(text(formatMilliseconds(b, std::numeric_limits<float>::quiet_NaN())),
+                 QStringLiteral("--ms"));
+    }
+
     void formatsDurationAndBattery()
     {
         TextBuffer b{};
@@ -290,6 +311,8 @@ private slots:
             QVERIFY(fits(u"iwlwifi_1", u"45\u00B0C"));
             QVERIFY(fits(u"wlan0", u"-100dBm"));
             QVERIFY(fits(u"WiFi", u"-100dBm"));
+            QVERIFY(fits(u"P-cores", u"4.7GHz"));
+            QVERIFY(fits(u"E-cores", u"999MHz"));
         }
     }
 
