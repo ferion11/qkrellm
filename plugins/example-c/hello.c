@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Minimal plugin in plain C11: proves the public ABI is usable without C++ or Qt. */
+/* Minimal plugin in plain C11: proves the public ABI is usable without C++ or Qt.
+ * One row, "Hello", showing how many times it has been sampled. */
 #include <qkrellm/plugin.h>
 
 #include <stdlib.h>
@@ -7,11 +8,15 @@
 typedef struct hello_instance
 {
     const qk_host_api* host;
+    int32_t row;
+    double count;
 } hello_instance;
 
-static qk_status hello_create(const qk_host_api* host, void** out_instance)
+static qk_status hello_create(const qk_host_api* host, const qk_config* config, void** out_instance)
 {
-    if (host == NULL || out_instance == NULL || host->abi_major != QK_ABI_VERSION_MAJOR) {
+    (void)config;
+    if (host == NULL || out_instance == NULL || host->abi_major != QK_ABI_VERSION_MAJOR ||
+        !QK_HAS_FIELD(host, qk_host_api, plugin_dir)) {
         return QK_ERROR;
     }
     hello_instance* self = calloc(1, sizeof *self);
@@ -19,10 +24,29 @@ static qk_status hello_create(const qk_host_api* host, void** out_instance)
         return QK_ERROR;
     }
     self->host = host;
-    if (QK_HAS_FIELD(host, qk_host_api, log) && host->log != NULL) {
-        host->log(host->host_ctx, QK_LOG_INFO, "example-hello: created");
+    const qk_row_desc row = {
+        .struct_size = sizeof(qk_row_desc),
+        .format = QK_FORMAT_NUMBER,
+        .flags = 0,
+        .reserved0 = 0,
+        .label = "Hello",
+        .chart_max = 0.0,
+    };
+    self->row = host->add_row(host->host_ctx, &row);
+    if (self->row < 0) {
+        free(self);
+        return QK_ERROR;
     }
+    host->log(host->host_ctx, QK_LOG_INFO, "example-hello: created");
     *out_instance = self;
+    return QK_OK;
+}
+
+static qk_status hello_sample(void* instance)
+{
+    hello_instance* self = instance;
+    self->count += 1.0;
+    self->host->push(self->host->host_ctx, self->row, self->count);
     return QK_OK;
 }
 
@@ -38,8 +62,12 @@ static const qk_plugin_descriptor hello_descriptor = {
     .reserved0 = 0,
     .id = "io.github.ferion11.qkrellm.example-hello",
     .name = "Example: hello",
-    .version = "0.1.0",
+    .version = "0.2.0",
+    .description = "Counts its samples (example plugin)",
+    .period_ms = 1000,
+    .flags = 0,
     .create = hello_create,
+    .sample = hello_sample,
     .destroy = hello_destroy,
 };
 

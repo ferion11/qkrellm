@@ -2,7 +2,8 @@
 /*
  * qkrellm plugin ABI — public C interface.
  *
- * STATUS: v0 DRAFT. Unstable until milestone M4 freezes ABI v1.
+ * STATUS: v0.2 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
+ * allowed until then and noted in CHANGELOG.md).
  *
  * Rules (enforced by tests/abi and include/qkrellm/AGENTS.md):
  *  - Pure C11, no Qt, no C++ types. Plugins never link Qt; the host does all drawing.
@@ -24,7 +25,7 @@
  */
 
 #define QK_ABI_VERSION_MAJOR 0u
-#define QK_ABI_VERSION_MINOR 1u
+#define QK_ABI_VERSION_MINOR 2u
 
 /* Name of the single symbol a plugin shared object must export. */
 #define QK_PLUGIN_ENTRY_NAME "qk_plugin_entry"
@@ -48,7 +49,39 @@ typedef enum qk_log_level {
     QK_LOG_ERROR = 3,
 } qk_log_level;
 
-/* Services the host offers to a plugin. Owned by the host; valid until destroy(). */
+/* How the host formats a row's value (qk_row_desc.format). Readers must accept unknown
+ * values (shown as a plain number). */
+typedef enum qk_format {
+    QK_FORMAT_NUMBER = 0,           /* rounded integer, no unit: "5300" */
+    QK_FORMAT_PERCENT = 1,          /* value 0..1 -> "42%" */
+    QK_FORMAT_CELSIUS = 2,          /* "54°C" */
+    QK_FORMAT_RPM = 3,              /* "2400rpm" */
+    QK_FORMAT_BYTES = 4,            /* "3.2G" */
+    QK_FORMAT_BYTES_PER_SECOND = 5, /* shown like BYTES */
+    QK_FORMAT_HERTZ = 6,            /* "800MHz", "3.2GHz" */
+    QK_FORMAT_MILLISECONDS = 7,     /* "0.3ms", "12ms" */
+    QK_FORMAT_DBM = 8,              /* "-70dBm" */
+} qk_format;
+
+/* qk_row_desc.flags */
+#define QK_ROW_CHART 0x1u /* draw a chart under the header */
+
+/* One row of a plugin's panel: a header "label  value" and an optional chart. */
+typedef struct qk_row_desc
+{
+    uint32_t struct_size;
+    uint32_t format;    /* qk_format */
+    uint32_t flags;     /* QK_ROW_* */
+    uint32_t reserved0; /* explicit padding; must be 0 */
+    const char* label;  /* UTF-8, copied by the host */
+    double chart_max;   /* full chart height in the value's unit; 0 = automatic scale */
+} qk_row_desc;
+
+/* The plugin's options as stored by the host. Opaque; accessors arrive in a later 0.x. */
+typedef struct qk_config qk_config;
+
+/* Services the host offers to a plugin. Owned by the host; valid until destroy().
+ * Every function is called on the thread that called create()/sample(). */
 typedef struct qk_host_api
 {
     uint32_t struct_size;
@@ -57,19 +90,33 @@ typedef struct qk_host_api
     uint32_t reserved0; /* explicit padding; must be 0 */
     void* host_ctx;     /* opaque, pass back to every callback */
     void (*log)(void* host_ctx, qk_log_level level, const char* message);
+    /* Only inside create(): declares the next row, top to bottom. Returns its id (>= 0),
+     * or -1 if the description is invalid. */
+    int32_t (*add_row)(void* host_ctx, const qk_row_desc* row);
+    /* Only inside sample(): the row's value for this round; NaN = no value ("--"). A row
+     * not pushed during a sample() gets no value for that round. */
+    void (*push)(void* host_ctx, int32_t row, double value);
+    /* The directory the plugin was loaded from (for its data files), UTF-8. */
+    const char* (*plugin_dir)(void* host_ctx);
 } qk_host_api;
 
 /* What a plugin exposes. Must have static storage duration inside the plugin. */
 typedef struct qk_plugin_descriptor
 {
     uint32_t struct_size;
-    uint32_t abi_major;  /* QK_ABI_VERSION_MAJOR the plugin was built against */
-    uint32_t abi_minor;  /* QK_ABI_VERSION_MINOR the plugin was built against */
-    uint32_t reserved0;  /* explicit padding; must be 0 */
-    const char* id;      /* stable reverse-DNS id, e.g. "io.github.example.hello" */
-    const char* name;    /* human readable, UTF-8 */
-    const char* version; /* plugin's own version string */
-    qk_status (*create)(const qk_host_api* host, void** out_instance);
+    uint32_t abi_major;      /* QK_ABI_VERSION_MAJOR the plugin was built against */
+    uint32_t abi_minor;      /* QK_ABI_VERSION_MINOR the plugin was built against */
+    uint32_t reserved0;      /* explicit padding; must be 0 */
+    const char* id;          /* stable reverse-DNS id, e.g. "io.github.example.hello" */
+    const char* name;        /* human readable, UTF-8 */
+    const char* version;     /* plugin's own version string */
+    const char* description; /* one line for the preferences, UTF-8 */
+    uint32_t period_ms;      /* wanted sampling period; the host rounds to whole ticks */
+    uint32_t flags;          /* none defined yet; must be 0 */
+    /* Creates an instance and declares its rows (add_row). `config` may be ignored. */
+    qk_status (*create)(const qk_host_api* host, const qk_config* config, void** out_instance);
+    /* Reads the source and pushes the rows' values. QK_ERROR = no values this round. */
+    qk_status (*sample)(void* instance);
     void (*destroy)(void* instance);
 } qk_plugin_descriptor;
 

@@ -11,19 +11,34 @@
 _Static_assert(offsetof(qk_host_api, struct_size) == 0, "struct_size must be first");
 _Static_assert(offsetof(qk_plugin_descriptor, struct_size) == 0, "struct_size must be first");
 #if UINTPTR_MAX == 0xFFFFFFFFFFFFFFFFu
-_Static_assert(sizeof(qk_host_api) == 32, "qk_host_api v0.1 layout changed");
-_Static_assert(offsetof(qk_host_api, host_ctx) == 16, "qk_host_api v0.1 layout changed");
-_Static_assert(offsetof(qk_host_api, log) == 24, "qk_host_api v0.1 layout changed");
-_Static_assert(sizeof(qk_plugin_descriptor) == 56, "qk_plugin_descriptor v0.1 layout changed");
+_Static_assert(sizeof(qk_row_desc) == 32, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, label) == 16, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, chart_max) == 24, "qk_row_desc v0.2 layout changed");
+_Static_assert(sizeof(qk_host_api) == 56, "qk_host_api v0.2 layout changed");
+_Static_assert(offsetof(qk_host_api, host_ctx) == 16, "qk_host_api v0.2 layout changed");
+_Static_assert(offsetof(qk_host_api, log) == 24, "qk_host_api v0.2 layout changed");
+_Static_assert(offsetof(qk_host_api, add_row) == 32, "qk_host_api v0.2 layout changed");
+_Static_assert(offsetof(qk_host_api, push) == 40, "qk_host_api v0.2 layout changed");
+_Static_assert(offsetof(qk_host_api, plugin_dir) == 48, "qk_host_api v0.2 layout changed");
+_Static_assert(sizeof(qk_plugin_descriptor) == 80, "qk_plugin_descriptor v0.2 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, id) == 16,
-               "qk_plugin_descriptor v0.1 layout changed");
-_Static_assert(offsetof(qk_plugin_descriptor, create) == 40,
-               "qk_plugin_descriptor v0.1 layout changed");
-_Static_assert(offsetof(qk_plugin_descriptor, destroy) == 48,
-               "qk_plugin_descriptor v0.1 layout changed");
+               "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, description) == 40,
+               "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, period_ms) == 48,
+               "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, create) == 56,
+               "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, sample) == 64,
+               "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, destroy) == 72,
+               "qk_plugin_descriptor v0.2 layout changed");
 #endif
 
 static int g_log_calls = 0;
+static int g_rows = 0;
+static double g_pushed[4];
+static int g_push_calls = 0;
 
 static void test_log(void* ctx, qk_log_level level, const char* message)
 {
@@ -31,6 +46,30 @@ static void test_log(void* ctx, qk_log_level level, const char* message)
     (void)level;
     (void)message;
     ++g_log_calls;
+}
+
+static int32_t test_add_row(void* ctx, const qk_row_desc* row)
+{
+    (void)ctx;
+    if (row == NULL || row->struct_size < sizeof(qk_row_desc) || row->label == NULL) {
+        return -1;
+    }
+    return g_rows++;
+}
+
+static void test_push(void* ctx, int32_t row, double value)
+{
+    (void)ctx;
+    if (row == 0 && g_push_calls < 4) {
+        g_pushed[g_push_calls] = value;
+    }
+    ++g_push_calls;
+}
+
+static const char* test_plugin_dir(void* ctx)
+{
+    (void)ctx;
+    return "/nonexistent";
 }
 
 static int fail(const char* what)
@@ -68,7 +107,8 @@ int main(int argc, char** argv)
     if (!QK_HAS_FIELD(desc, qk_plugin_descriptor, destroy)) {
         return fail("descriptor too small");
     }
-    if (desc->id == NULL || desc->create == NULL || desc->destroy == NULL) {
+    if (desc->id == NULL || desc->create == NULL || desc->sample == NULL || desc->destroy == NULL ||
+        desc->description == NULL || desc->flags != 0) {
         return fail("descriptor incomplete");
     }
 
@@ -79,14 +119,26 @@ int main(int argc, char** argv)
         .reserved0 = 0,
         .host_ctx = NULL,
         .log = test_log,
+        .add_row = test_add_row,
+        .push = test_push,
+        .plugin_dir = test_plugin_dir,
     };
     void* instance = NULL;
-    if (desc->create(&host, &instance) != QK_OK || instance == NULL) {
+    if (desc->create(&host, NULL, &instance) != QK_OK || instance == NULL) {
         return fail("create");
+    }
+    if (g_rows != 1) {
+        return fail("expected exactly one row");
+    }
+    if (desc->sample(instance) != QK_OK || desc->sample(instance) != QK_OK) {
+        return fail("sample");
     }
     desc->destroy(instance);
     if (g_log_calls != 1) {
         return fail("plugin did not log through the host API");
+    }
+    if (g_push_calls != 2 || g_pushed[0] != 1.0 || g_pushed[1] != 2.0) {
+        return fail("expected pushes 1 then 2 on row 0");
     }
 
     /* Descriptor strings live inside the plugin: use them before dlclose(). */

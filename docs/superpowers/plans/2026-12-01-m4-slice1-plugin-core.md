@@ -93,7 +93,7 @@ firewall catches exceptions in `create` and `sample`, returning `QK_ERROR`).
 
 - [ ] **Step 1:** Update `abi_c11.c`: v0.2 layout asserts on LP64 (`qk_row_desc` 32 bytes,
   `label` at 16, `chart_max` at 24; `qk_host_api` 56 bytes, `add_row` 32, `push` 40,
-  `plugin_dir` 48; `qk_plugin_descriptor` 88 bytes, `description` 40, `period_ms` 48,
+  `plugin_dir` 48; `qk_plugin_descriptor` 80 bytes, `description` 40, `period_ms` 48,
   `create` 56, `sample` 64, `destroy` 72 — verify with `offsetof` and pin what the
   compiler gives if a number differs, noting it), and a fake host whose `add_row`/`push`
   record calls: loading the example must add exactly one row ("Hello", NUMBER) and two

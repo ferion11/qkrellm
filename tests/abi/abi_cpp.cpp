@@ -17,19 +17,36 @@ void testLog(void* /*ctx*/, qk_log_level /*level*/, const char* /*message*/)
 class GoodPlugin
 {
 public:
-    explicit GoodPlugin(const qk_host_api& host) { qk::plugin::Logger(host).info("good: created"); }
+    GoodPlugin(const qk_host_api& host, const qk_config* /*config*/)
+    {
+        qk::plugin::Logger(host).info("good: created");
+    }
+    static qk_status sample() { return QK_OK; }
 };
 
 class ThrowingPlugin
 {
 public:
-    explicit ThrowingPlugin(const qk_host_api& /*host*/) { throw std::runtime_error("boom"); }
+    ThrowingPlugin(const qk_host_api& /*host*/, const qk_config* /*config*/)
+    {
+        throw std::runtime_error("boom");
+    }
+    static qk_status sample() { return QK_OK; }
+};
+
+class ThrowingSample
+{
+public:
+    ThrowingSample(const qk_host_api& /*host*/, const qk_config* /*config*/) {}
+    [[noreturn]] static qk_status sample() { throw std::runtime_error("boom"); }
 };
 
 constinit const qk_plugin_descriptor kGood =
-    qk::plugin::makeDescriptor<GoodPlugin>("test.good", "Good", "1.0");
+    qk::plugin::makeDescriptor<GoodPlugin>("test.good", "Good", "1.0", "good", 2000);
 constinit const qk_plugin_descriptor kThrowing =
-    qk::plugin::makeDescriptor<ThrowingPlugin>("test.throwing", "Throwing", "1.0");
+    qk::plugin::makeDescriptor<ThrowingPlugin>("test.throwing", "Throwing", "1.0", "throws");
+constinit const qk_plugin_descriptor kThrowingSample =
+    qk::plugin::makeDescriptor<ThrowingSample>("test.sample", "Sample", "1.0", "throws later");
 
 int fail(const char* what)
 {
@@ -48,26 +65,38 @@ int main()
         .reserved0 = 0,
         .host_ctx = nullptr,
         .log = &testLog,
+        .add_row = nullptr,
+        .push = nullptr,
+        .plugin_dir = nullptr,
     };
 
     void* instance = nullptr;
-    if (kGood.create(&host, &instance) != QK_OK || instance == nullptr) {
+    if (kGood.create(&host, nullptr, &instance) != QK_OK || instance == nullptr) {
         return fail("good create");
+    }
+    if (kGood.sample(instance) != QK_OK || kGood.period_ms != 2000) {
+        return fail("good sample/period");
     }
     kGood.destroy(instance);
     if (g_logCalls != 1) {
         return fail("logger");
     }
+    // An exception inside sample() must become QK_ERROR too.
+    if (kThrowingSample.create(&host, nullptr, &instance) != QK_OK ||
+        kThrowingSample.sample(instance) != QK_ERROR) {
+        return fail("sample exception leaked or status wrong");
+    }
+    kThrowingSample.destroy(instance);
 
     // An exception inside the plugin constructor must become QK_ERROR, not cross the ABI.
     instance = &g_logCalls; // any non-null sentinel
-    if (kThrowing.create(&host, &instance) != QK_ERROR || instance != nullptr) {
+    if (kThrowing.create(&host, nullptr, &instance) != QK_ERROR || instance != nullptr) {
         return fail("exception leaked or status wrong");
     }
 
     qk_host_api wrongMajor = host;
     wrongMajor.abi_major = QK_ABI_VERSION_MAJOR + 1;
-    if (kGood.create(&wrongMajor, &instance) != QK_ERROR) {
+    if (kGood.create(&wrongMajor, nullptr, &instance) != QK_ERROR) {
         return fail("incompatible host accepted");
     }
 

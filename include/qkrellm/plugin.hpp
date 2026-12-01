@@ -47,16 +47,26 @@ namespace detail {
 
 // Exceptions must never cross the C boundary: catch everything here.
 template<typename Impl>
-qk_status create(const qk_host_api* host, void** outInstance) noexcept
+qk_status create(const qk_host_api* host, const qk_config* config, void** outInstance) noexcept
 {
     if (host == nullptr || outInstance == nullptr || !isCompatible(*host)) {
         return QK_ERROR;
     }
     try {
-        *outInstance = new Impl(*host);
+        *outInstance = new Impl(*host, config);
         return QK_OK;
     } catch (...) {
         *outInstance = nullptr;
+        return QK_ERROR;
+    }
+}
+
+template<typename Impl>
+qk_status sample(void* instance) noexcept
+{
+    try {
+        return static_cast<Impl*>(instance)->sample();
+    } catch (...) {
         return QK_ERROR;
     }
 }
@@ -69,12 +79,15 @@ void destroy(void* instance) noexcept
 
 } // namespace detail
 
-/// Builds a descriptor for a C++ class `Impl` constructible from `const qk_host_api&`.
-/// Store the result in a namespace-scope `constinit` variable and pass its address to
-/// QK_DECLARE_PLUGIN_ENTRY.
+/// Builds a descriptor for a C++ class `Impl` with a constructor
+/// `Impl(const qk_host_api&, const qk_config*)` (declare rows there with host.add_row) and a
+/// method `qk_status sample()` (push values with host.push). Exceptions from either become
+/// QK_ERROR. Store the result in a namespace-scope `constinit` variable and pass its address
+/// to QK_DECLARE_PLUGIN_ENTRY.
 template<typename Impl>
-[[nodiscard]] constexpr qk_plugin_descriptor makeDescriptor(const char* id, const char* name,
-                                                            const char* version) noexcept
+[[nodiscard]] constexpr qk_plugin_descriptor
+makeDescriptor(const char* id, const char* name, const char* version, const char* description,
+               std::uint32_t periodMs = 1000) noexcept
 {
     return qk_plugin_descriptor{
         .struct_size = sizeof(qk_plugin_descriptor),
@@ -84,7 +97,11 @@ template<typename Impl>
         .id = id,
         .name = name,
         .version = version,
+        .description = description,
+        .period_ms = periodMs,
+        .flags = 0,
         .create = &detail::create<Impl>,
+        .sample = &detail::sample<Impl>,
         .destroy = &detail::destroy<Impl>,
     };
 }
