@@ -20,10 +20,10 @@ constexpr auto kPositionKey = "Window/position";
 
 Qt::WindowFlags windowFlagsFor(const core::WindowConfig& config, Qt::WindowFlags base)
 {
+    // skipTaskbar is not a flag: Qt::Tool would make a utility window, transient for a hidden
+    // leader, which Fluxbox keeps in its owner's layer (no "always on top"). It is requested
+    // with _NET_WM_STATE_SKIP_TASKBAR instead (requestX11WindowStates).
     Qt::WindowFlags flags = base;
-    if (config.skipTaskbar) {
-        flags = (flags & ~Qt::WindowType_Mask) | Qt::Tool;
-    }
     flags.setFlag(Qt::FramelessWindowHint, !config.decorations);
     flags.setFlag(Qt::WindowStaysOnTopHint, config.alwaysOnTop);
     return flags;

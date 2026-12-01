@@ -46,7 +46,8 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build cmake g++ libgl-dev libxkbcommon-dev libfontconfig1 libegl1
+          sudo apt-get install -y ninja-build cmake g++ libgl-dev libxkbcommon-dev libfontconfig1 libegl1 \
+            libxcb1-dev
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.5.3' # keep in sync with scripts/check-qt-min.sh

@@ -117,6 +117,9 @@ All notable changes to this project are documented here. Format:
   `Theme`. The startup benchmark now reads the clock after the whole first frame.
 
 ### Fixed
+- `skipTaskbar` and `alwaysOnTop` now work on Fluxbox (and other EWMH window managers): the
+  window stays a normal one and the states are requested with `_NET_WM_STATE` messages, as
+  GKrellM does (ADR 0015).
 - Build with Qt 6.5 (minimum): `tst_textatlas` used `QByteArray(std::string)`, which only
   exists in newer Qt. `scripts/check-qt-min.sh` now reproduces the CI minimum-Qt job locally.
 

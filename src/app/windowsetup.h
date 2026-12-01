@@ -18,8 +18,8 @@ class QWidget;
 namespace qk::app {
 
 /// Qt window flags for `config` on top of `base`: FramelessWindowHint without decorations,
-/// the Tool window type to stay out of the taskbar, WindowStaysOnTopHint. X11 honours them;
-/// on Wayland they are hints (ADR 0008).
+/// WindowStaysOnTopHint. Staying out of the taskbar (and, on X11, on top) is requested from
+/// the window manager by requestX11WindowStates(); on Wayland these are hints (ADR 0008).
 [[nodiscard]] Qt::WindowFlags windowFlagsFor(const core::WindowConfig& config,
                                              Qt::WindowFlags base);
 

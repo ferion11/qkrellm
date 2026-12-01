@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/windowsetup.h"
+#include "app/x11windowstate.h"
 #include "core/config.h"
 
 #include <QAction>
@@ -23,6 +24,7 @@ using qk::app::createTrayIcon;
 using qk::app::loadWindowPosition;
 using qk::app::saveWindowPosition;
 using qk::app::windowFlagsFor;
+using qk::app::X11StateMessage;
 using qk::core::WindowConfig;
 
 namespace {
@@ -45,7 +47,9 @@ private slots:
         QCOMPARE(none & Qt::WindowType_Mask, Qt::Window);
 
         QVERIFY(windowFlagsFor({.decorations = false}, base).testFlag(Qt::FramelessWindowHint));
-        QCOMPARE(windowFlagsFor({.skipTaskbar = true}, base) & Qt::WindowType_Mask, Qt::Tool);
+        // Not Qt::Tool: Fluxbox stacks a utility/transient window with its owner, which
+        // defeats "always on top"; the taskbar is left through _NET_WM_STATE instead.
+        QCOMPARE(windowFlagsFor({.skipTaskbar = true}, base) & Qt::WindowType_Mask, Qt::Window);
         QVERIFY(windowFlagsFor({.alwaysOnTop = true}, base).testFlag(Qt::WindowStaysOnTopHint));
     }
 
@@ -57,9 +61,31 @@ private slots:
             applyWindowOptions(window, {.skipTaskbar = skipTaskbar});
             window.show();
             QVERIFY(window.testAttribute(Qt::WA_QuitOnClose));
-            QCOMPARE(window.windowFlags() & Qt::WindowType_Mask,
-                     skipTaskbar ? Qt::Tool : Qt::Window);
+            QCOMPARE(window.windowFlags() & Qt::WindowType_Mask, Qt::Window);
         }
+    }
+
+    void ewmhStateMessage()
+    {
+        // _NET_WM_STATE client message as EWMH defines it (what GKrellM sends).
+        const X11StateMessage add = qk::app::netWmStateMessage(0x2a00007, 300, true, 301, 302);
+        QCOMPARE(add.responseType, std::uint8_t{33}); // ClientMessage
+        QCOMPARE(add.format, std::uint8_t{32});
+        QCOMPARE(add.window, std::uint32_t{0x2a00007});
+        QCOMPARE(add.type, std::uint32_t{300});
+        QCOMPARE(add.data[0], std::uint32_t{1}); // _NET_WM_STATE_ADD
+        QCOMPARE(add.data[1], std::uint32_t{301});
+        QCOMPARE(add.data[2], std::uint32_t{302});
+        QCOMPARE(add.data[3], std::uint32_t{1}); // source: a normal application
+        QCOMPARE(qk::app::netWmStateMessage(1, 300, false, 301, 0).data[0], std::uint32_t{0});
+        QCOMPARE(sizeof(X11StateMessage), std::size_t{32}); // an X11 event is 32 bytes
+    }
+
+    void statesOffX11AreNoOp()
+    {
+        QWidget window; // offscreen platform: nothing to send, no crash
+        QVERIFY(
+            !qk::app::requestX11WindowStates(window, {.skipTaskbar = true, .alwaysOnTop = true}));
     }
 
     void positionRoundTrip()

@@ -81,6 +81,12 @@ void MainWindow::mousePressEvent(QMouseEvent* event)
     QWidget::mousePressEvent(event);
 }
 
+void MainWindow::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    m_justShown = true;
+}
+
 void MainWindow::moveEvent(QMoveEvent* event)
 {
     QWidget::moveEvent(event);
@@ -96,6 +102,10 @@ void MainWindow::paintEvent(QPaintEvent* event)
     if (!m_painted) {
         m_painted = true;
         emit firstPaintDone();
+    }
+    if (m_justShown) {
+        m_justShown = false;
+        emit exposedAfterShow();
     }
 }
 

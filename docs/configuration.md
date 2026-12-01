@@ -113,12 +113,13 @@ A complete example: `docs/examples/qkrellm-maintainer.conf`.
 | Key | Default | Meaning |
 |---|---|---|
 | `decorations` | `true` | `false`: no title bar or border; move the window by dragging it with the left button |
-| `skipTaskbar` | `false` | keep qkrellm out of the taskbar (a utility window) |
-| `alwaysOnTop` | `false` | stay above other windows |
+| `skipTaskbar` | `false` | keep qkrellm out of the taskbar (`_NET_WM_STATE_SKIP_TASKBAR`) |
+| `alwaysOnTop` | `false` | stay above other windows (`_NET_WM_STATE_ABOVE`) |
 | `trayIcon` | `false` | an icon in the system tray: left click shows/hides the window, right click opens the menu. Outside the resource budget (ADR 0014) |
 
-A right click on the window opens the same menu (Quit), so qkrellm can be closed without
-decorations or tray. X11 honours all of these; on Wayland they are requests the compositor
+A right click on the window opens the same menu (Preferences, Quit), so qkrellm can be
+closed without decorations or tray. On X11, out-of-the-taskbar and on-top are asked of the
+window manager the way GKrellM does (ADR 0015); on Wayland they are requests the compositor
 may ignore (ADR 0008).
 
 The window position is not configuration: it is remembered in

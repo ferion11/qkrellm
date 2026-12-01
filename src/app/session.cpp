@@ -3,6 +3,7 @@
 
 #include "app/layout.h"
 #include "app/windowsetup.h"
+#include "app/x11windowstate.h"
 #include "core/devicecatalog.h"
 #include "ui/mainwindow.h"
 #include "ui/preferencesdialog.h"
@@ -42,6 +43,10 @@ AppSession::AppSession(core::Config config, QString configPath, QObject* parent)
     m_window->setWindowIcon(appIcon());
     setTray(m_config.window.trayIcon);
     connect(this, &AppSession::preferencesRequested, this, &AppSession::openPreferences);
+    // Out of the taskbar / on top: asked of the window manager each time the window is
+    // mapped again (shown at start, re-shown by apply() or the tray); withdrawing drops them.
+    connect(m_window.get(), &ui::MainWindow::exposedAfterShow, this,
+            [this] { requestX11WindowStates(*m_window, m_config.window); });
     m_showError = [this](const QString& message) {
         QMessageBox::warning(m_preferences ? static_cast<QWidget*>(m_preferences.data())
                                            : m_window.get(),
@@ -138,6 +143,10 @@ void AppSession::apply(core::Config config)
     m_window->refresh();
     if (running) {
         m_sampler.start();
+    }
+    if (m_window->isVisible()) {
+        // Flags unchanged: no re-show, so no exposedAfterShow; ask now.
+        requestX11WindowStates(*m_window, m_config.window);
     }
 }
 

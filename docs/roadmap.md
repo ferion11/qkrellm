@@ -114,9 +114,7 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 ## Next steps
 
 M3 slices 1–4 are done. Next: plan and implement slice 5 (themes: colours and sizes, ADR
-replacing the SVG part of 0007; font option; clock formats) from the M3 design. Check on
-Fluxbox whether `skipTaskbar` (Qt::Tool: utility type + transient, no
-_NET_WM_STATE_SKIP_TASKBAR) really hides qkrellm from the iconbar.
+replacing the SVG part of 0007; font option; clock formats) from the M3 design.
 
 Left from the reviews (minor):
 - `state.ini` is written ~2 s after every start (the initial move/placement emits `moved()`);

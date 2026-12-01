@@ -46,6 +46,9 @@ public slots:
 signals:
     /// The window moved (by the user or the window manager).
     void moved();
+    /// Painted for the first time since it was shown: mapped and managed by the window
+    /// manager (the moment to send it _NET_WM_STATE requests).
+    void exposedAfterShow();
 
     /// Emitted once, from the first paintEvent of the window (used by the startup benchmark,
     /// which waits for the event loop to finish the whole frame before reading the clock).
@@ -57,6 +60,7 @@ protected:
     /// which is how a window without decorations is moved.
     void mousePressEvent(QMouseEvent* event) override;
     void moveEvent(QMoveEvent* event) override;
+    void showEvent(QShowEvent* event) override;
 
 private:
     const core::MetricRegistry* m_registry;
@@ -65,6 +69,7 @@ private:
     QVBoxLayout* m_layout;        // owned by this widget
     std::vector<Panel*> m_panels; // children, owned by Qt
     bool m_painted = false;
+    bool m_justShown = false; ///< shown, not painted since (exposedAfterShow pending)
 };
 
 } // namespace qk::ui

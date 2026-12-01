@@ -19,3 +19,4 @@ Create new ones with the `adr` skill (or copy `0000-template.md`) and add a row 
 | [0012](0012-chart-autoscale-power-of-two.md) | Rate charts autoscale to a power-of-two ceiling | Accepted |
 | [0013](0013-idle-cpu-budget-2-permille.md) | Idle CPU budget 2 ‰ with the default monitor set (amends 0006) | Accepted |
 | [0014](0014-tray-icon-outside-budget.md) | Tray icon optional, off by default, outside the budget | Accepted |
+| [0015](0015-ewmh-states-through-loaded-libxcb.md) | Request EWMH window states through the libxcb Qt already loaded | Accepted |
