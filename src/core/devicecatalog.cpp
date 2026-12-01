@@ -76,7 +76,9 @@ DeviceCatalog discoverDevices(const std::string& hwmonRoot, const std::string& m
             continue;
         }
         struct stat st{};
-        if (::stat((sysClassNet + '/' + name + "/wireless").c_str(), &st) == 0) {
+        std::string wireless = sysClassNet;
+        wireless.append(1, '/').append(name).append("/wireless");
+        if (::stat(wireless.c_str(), &st) == 0) {
             catalog.wireless.push_back(name);
         }
         catalog.interfaces.push_back(std::move(name));
