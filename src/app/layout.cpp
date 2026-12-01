@@ -663,7 +663,10 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
         if (plugin == nullptr) {
             continue;
         }
-        auto monitor = pluginhost::PluginMonitor::create(plugin, registry, sampler.interval());
+        const auto settings = config.pluginSettings.find(placement.name);
+        auto monitor = pluginhost::PluginMonitor::create(
+            plugin, registry, sampler.interval(),
+            settings != config.pluginSettings.end() ? settings->second : core::PluginSettings{});
         if (!monitor) {
             continue;
         }
@@ -672,6 +675,7 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
                 .label = QString::fromStdString(row.label),
                 .valueMetric = row.metric,
                 .valueFormat = valueFormatOf(row.format),
+                .chartHeight = row.chartHeight,
             };
             if (row.chart) {
                 spec.series = {

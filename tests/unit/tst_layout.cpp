@@ -243,6 +243,23 @@ private slots:
         QCOMPARE(window2.panels()[0]->label(), QStringLiteral("Hello"));
     }
 
+    void pluginChartHeight()
+    {
+        if (!QK_HAVE_PLUGINS) {
+            QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
+        }
+        qk::pluginhost::PluginLoader loader;
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = defaultConfig();
+        c.plugins = {{.name = "cpufreq", .after = std::nullopt}};
+        c.pluginSettings["cpufreq"] = {{"chartHeight", "12"}};
+        buildLayout(c, registry, sampler, window, &loader);
+        QVERIFY(window.panels().front()->chart() != nullptr);
+        QCOMPARE(window.panels().front()->chart()->sizeHint().height(), 12);
+    }
+
     void defaultConfigLoadsNoPlugin()
     {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("plugin")));

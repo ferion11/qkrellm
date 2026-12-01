@@ -5,7 +5,8 @@
  * "CPU", over /sys/devices/system/cpu/present. Per CPU the plugin reads
  * cpufreq/cpuinfo_avg_freq (kernel >= 6.13: average over the last interval) or, without
  * it, cpufreq/scaling_cur_freq; both in kHz. The charts use a fixed scale: the highest
- * cpufreq/cpuinfo_max_freq of the group (automatic when unknown). Files are opened once and re-read
+ * cpufreq/cpuinfo_max_freq of the group (automatic when unknown). Option "maximum": show
+ * the fastest core of each group instead of the average. Files are opened once and re-read
  * with pread; sample() does not allocate. The root ("/sys") can be moved with QKRELLM_CPUFREQ_SYSFS
  * (tests). */
 #include <qkrellm/plugin.h>
@@ -31,7 +32,21 @@ typedef struct cpufreq
     const qk_host_api* host;
     group groups[MAX_GROUPS];
     int group_count;
+    int maximum; /* option: the fastest core rather than the average */
 } cpufreq;
+
+static const qk_option cpufreq_options[] = {
+    {
+        .struct_size = sizeof(qk_option),
+        .type = QK_OPTION_BOOL,
+        .min = 0,
+        .max = 0,
+        .key = "maximum",
+        .label = "Show the fastest core instead of the average",
+        .default_value = "false",
+        .reserved1 = NULL,
+    },
+};
 
 static const char* sysfs_root(void)
 {
@@ -174,9 +189,8 @@ static int add_group(cpufreq* self, const char* key, const char* label, const in
 
 static int32_t cpufreq_create(const qk_host_api* host, const qk_config* config, void** out_instance)
 {
-    (void)config;
     if (host == NULL || out_instance == NULL || host->abi_major != QK_ABI_VERSION_MAJOR ||
-        !QK_HAS_FIELD(host, qk_host_api, plugin_dir)) {
+        !QK_HAS_FIELD(host, qk_host_api, config_list_label)) {
         return QK_ERROR;
     }
     cpufreq* self = calloc(1, sizeof *self);
@@ -187,6 +201,8 @@ static int32_t cpufreq_create(const qk_host_api* host, const qk_config* config, 
         return QK_ERROR;
     }
     self->host = host;
+    int32_t maximum = 0;
+    self->maximum = host->config_bool(config, "maximum", &maximum) == QK_OK && maximum != 0;
     int ok = 0;
     const int performance = read_cpu_list("devices/cpu_core/cpus", cpus, MAX_CPUS);
     if (performance > 0) {
@@ -234,16 +250,21 @@ static int32_t cpufreq_sample(void* instance)
     for (int g = 0; g < self->group_count; ++g) {
         const group* grp = &self->groups[g];
         double sum = 0.0;
+        double fastest = 0.0;
         int count = 0;
         for (int i = 0; i < grp->count; ++i) {
             const long long khz = grp->fds[i] >= 0 ? read_khz(grp->fds[i]) : -1;
             if (khz >= 0) { /* offline or unreadable CPUs are left out */
                 sum += (double)khz;
+                fastest = (double)khz > fastest ? (double)khz : fastest;
                 ++count;
             }
         }
-        self->host->push(self->host->host_ctx, grp->row,
-                         count > 0 ? sum / count * 1000.0 : (double)NAN);
+        double khz = count > 0 ? sum / count : 0.0;
+        if (self->maximum) {
+            khz = fastest;
+        }
+        self->host->push(self->host->host_ctx, grp->row, count > 0 ? khz * 1000.0 : (double)NAN);
     }
     return QK_OK;
 }
@@ -269,8 +290,8 @@ static const qk_plugin_descriptor cpufreq_descriptor = {
     .create = cpufreq_create,
     .sample = cpufreq_sample,
     .destroy = cpufreq_destroy,
-    .options = NULL,
-    .option_count = 0,
+    .options = cpufreq_options,
+    .option_count = sizeof cpufreq_options / sizeof cpufreq_options[0],
     .reserved1 = 0,
 };
 

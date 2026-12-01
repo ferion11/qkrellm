@@ -46,28 +46,6 @@ bool knownFormat(std::uint32_t format)
     return format <= QK_FORMAT_DBM;
 }
 
-// Options arrive in the next commit: until then a plugin sees no option at all.
-std::int32_t noBool(const qk_config* /*config*/, const char* /*key*/, std::int32_t* /*out*/)
-{
-    return QK_ERROR;
-}
-std::int32_t noInt(const qk_config* /*config*/, const char* /*key*/, std::int64_t* /*out*/)
-{
-    return QK_ERROR;
-}
-const char* noString(const qk_config* /*config*/, const char* /*key*/)
-{
-    return nullptr;
-}
-std::int32_t noCount(const qk_config* /*config*/, const char* /*key*/)
-{
-    return -1;
-}
-const char* noItem(const qk_config* /*config*/, const char* /*key*/, std::int32_t /*index*/)
-{
-    return nullptr;
-}
-
 /// Calls into the plugin with a C++ exception boundary (a C++ plugin not using plugin.hpp
 /// may throw); an exception counts as QK_ERROR.
 template<typename Call>
@@ -84,15 +62,20 @@ std::int32_t guarded(const Call& call) noexcept
 
 std::unique_ptr<PluginMonitor>
 PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
-                      core::MetricRegistry& registry, std::chrono::milliseconds tick)
+                      core::MetricRegistry& registry, std::chrono::milliseconds tick,
+                      const core::PluginSettings& settings)
 {
     const PluginLoader::Loaded& p = *plugin;
     std::unique_ptr<PluginMonitor> monitor(new PluginMonitor(std::move(plugin), registry, tick));
     PluginMonitor& m = *monitor;
+    m.m_options = std::make_unique<PluginOptions>(p.name, *p.descriptor, settings);
+    m.m_options->setActive(true);
     m.m_phase = Phase::Create;
+    const qk_config* config = m.m_options->config();
     const std::int32_t status =
-        guarded([&] { return p.descriptor->create(&m.m_host, nullptr, &m.m_instance); });
+        guarded([&] { return p.descriptor->create(&m.m_host, config, &m.m_instance); });
     m.m_phase = Phase::Idle;
+    m.m_options->setActive(false); // the plugin may not keep reading its config
     if (status != QK_OK || m.m_instance == nullptr) {
         m.m_instance = nullptr; // failed: the plugin freed what it made, nothing to destroy
         qWarning("qkrellm: plugin '%s': create() failed", p.name.c_str());
@@ -101,6 +84,21 @@ PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
     if (m.m_rows.empty()) {
         qWarning("qkrellm: plugin '%s': declares no rows", p.name.c_str());
         return nullptr; // destroys the instance
+    }
+    // The host's own options: labels, charts, interval.
+    const PluginOptions& options = *m.m_options;
+    std::vector<std::string> keys;
+    for (Row& row : m.m_rows) {
+        keys.push_back(row.key);
+        row.label = options.labelFor(row.key, row.label);
+        row.chart = row.chart && options.chart();
+        row.chartHeight = options.chartHeight();
+    }
+    options.checkLabels(keys);
+    if (const auto seconds = options.intervalSeconds()) {
+        const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
+        m.m_periodTicks = static_cast<int>(
+            std::max<std::int64_t>((std::int64_t{*seconds} * 1000 + (tickMs / 2)) / tickMs, 1));
     }
     // Only now: a failed create() leaves nothing behind in the (persistent) registry.
     for (Row& row : m.m_rows) {
@@ -129,13 +127,14 @@ PluginMonitor::PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
         .add_row = &hostAddRow,
         .push = &hostPush,
         .plugin_dir = &hostPluginDir,
-        .config_bool = &noBool,
-        .config_int = &noInt,
-        .config_string = &noString,
-        .config_list_count = &noCount,
-        .config_list_name = &noItem,
-        .config_list_label = &noItem,
+        .config_bool = nullptr,
+        .config_int = nullptr,
+        .config_string = nullptr,
+        .config_list_count = nullptr,
+        .config_list_name = nullptr,
+        .config_list_label = nullptr,
     };
+    PluginOptions::install(m_host);
     const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
     const auto period = static_cast<std::int64_t>(m_plugin->descriptor->period_ms);
     m_periodTicks = static_cast<int>(

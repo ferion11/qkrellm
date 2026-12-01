@@ -4,6 +4,7 @@
 #include "core/metricregistry.h"
 #include "core/monitor.h"
 #include "pluginhost/pluginloader.h"
+#include "pluginhost/pluginoptions.h"
 
 #include <chrono>
 #include <cstdint>
@@ -33,14 +34,16 @@ public:
         std::uint32_t format = QK_FORMAT_NUMBER; ///< qk_format (unknown ones -> NUMBER)
         bool chart = false;
         double chartMax = 0.0; ///< 0 = automatic scale
+        int chartHeight = 0;   ///< px; 0 = the theme's (option chartHeight)
         core::MetricHandle metric = 0;
         bool pushed = false; ///< during the current sample()
     };
 
     /// nullptr after one warning when create() fails or declares no row.
+    /// `settings`: the plugin's [plugin.<name>] section (validated by PluginOptions).
     [[nodiscard]] static std::unique_ptr<PluginMonitor>
     create(std::shared_ptr<const PluginLoader::Loaded> plugin, core::MetricRegistry& registry,
-           std::chrono::milliseconds tick);
+           std::chrono::milliseconds tick, const core::PluginSettings& settings = {});
     ~PluginMonitor() override;
     PluginMonitor(const PluginMonitor&) = delete;
     PluginMonitor& operator=(const PluginMonitor&) = delete;
@@ -68,6 +71,7 @@ private:
     static const char* hostPluginDir(void* ctx) noexcept;
 
     std::shared_ptr<const PluginLoader::Loaded> m_plugin; ///< keeps the library loaded
+    std::unique_ptr<PluginOptions> m_options;
     core::MetricRegistry* m_registry;
     qk_host_api m_host{};
     void* m_instance = nullptr;

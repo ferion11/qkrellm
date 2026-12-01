@@ -35,10 +35,12 @@ float latest(const MetricRegistry& registry, qk::core::MetricHandle h)
 
 constexpr const char* kSysFixture = QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu";
 
-/// Mean frequency in Hz of `cpus` as the fixture files say (avg file first, as the plugin).
-double fixtureMean(int first, int last)
+/// Frequency in Hz of `cpus` as the fixture files say (avg file first, as the plugin): the
+/// mean, or with `fastest` the highest.
+double fixtureMean(int first, int last, bool fastest = false)
 {
     double sum = 0.0;
+    double max = 0.0;
     for (int cpu = first; cpu <= last; ++cpu) {
         const QString dir = QStringLiteral("%1/devices/system/cpu/cpu%2/cpufreq/")
                                 .arg(QLatin1StringView(kSysFixture))
@@ -50,9 +52,11 @@ double fixtureMean(int first, int last)
                 return -1.0;
             }
         }
-        sum += f.readAll().trimmed().toDouble();
+        const double khz = f.readAll().trimmed().toDouble();
+        sum += khz;
+        max = std::max(max, khz);
     }
-    return sum / (last - first + 1) * 1000.0;
+    return (fastest ? max : sum / (last - first + 1)) * 1000.0;
 }
 
 bool writeFile(const QString& path, const QByteArray& text)
@@ -64,11 +68,12 @@ bool writeFile(const QString& path, const QByteArray& text)
 
 /// cpufreq created with its sysfs root at `root`.
 std::unique_ptr<PluginMonitor> cpufreqAt(PluginLoader& loader, MetricRegistry& registry,
-                                         const QByteArray& root)
+                                         const QByteArray& root,
+                                         const qk::core::PluginSettings& settings = {})
 {
     qputenv("QKRELLM_CPUFREQ_SYSFS", root);
     const auto plugin = loader.load("cpufreq");
-    auto monitor = plugin ? PluginMonitor::create(plugin, registry, kTick) : nullptr;
+    auto monitor = plugin ? PluginMonitor::create(plugin, registry, kTick, settings) : nullptr;
     qunsetenv("QKRELLM_CPUFREQ_SYSFS");
     return monitor;
 }
@@ -496,6 +501,59 @@ private slots:
         QCOMPARE(items[1].name, std::string("192.168.0.1"));
         QCOMPARE(items[1].label, std::string("router"));
         QCOMPARE(items[2].name, std::string("a"));
+    }
+
+    void exampleStepOption()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("example-hello");
+        QVERIFY(plugin != nullptr);
+        MetricRegistry registry(8);
+        QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick, {{"step", "5"}});
+        QVERIFY(monitor);
+        monitor->sample();
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 10.0F); // 5, then 10
+    }
+
+    void intervalOverridesPeriod()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("example-hello");
+        QVERIFY(plugin != nullptr);
+        MetricRegistry registry(8);
+        QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick, {{"interval", "10"}});
+        QVERIFY(monitor);
+        QCOMPARE(monitor->periodTicks(), 10);
+    }
+
+    void chartAndLabels()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor =
+            cpufreqAt(loader, registry, kSysFixture,
+                      {{"chart", "false"}, {"chartHeight", "12"}, {"labels", "p-cores=P"}});
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows()[0].label, std::string("P"));
+        QCOMPARE(monitor->rows()[1].label, std::string("E-cores"));
+        QVERIFY(!monitor->rows()[0].chart && !monitor->rows()[1].chart);
+        QCOMPARE(monitor->rows()[0].chartHeight, 12);
+    }
+
+    void cpufreqMaximum()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = cpufreqAt(loader, registry, kSysFixture, {{"maximum", "true"}});
+        QVERIFY(monitor);
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric),
+                 static_cast<float>(fixtureMean(0, 11, true)));
+        QCOMPARE(latest(registry, monitor->rows()[1].metric),
+                 static_cast<float>(fixtureMean(12, 19, true)));
     }
 
     void nothingLoadedUntilAsked()
