@@ -90,8 +90,8 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 - [x] 2. Per-CPU charts, sensor/interface/mount selection, value options (fan unit, mem
       total, chart on/off and height), absent devices, ISO 9660 default
       (`docs/examples/qkrellm-maintainer.conf`); editable labels (`name=label`, `label=`)
-- [ ] 3. Window options (no decorations + drag, skip taskbar, always on top, position),
-      window menu, tray icon (off by default, outside the budget)
+- [x] 3. Window options (no decorations + drag, skip taskbar, always on top, position in
+      `state.ini`), window menu, tray icon (off by default, outside the budget: ADR 0014)
 - [ ] 4. Preferences window with Apply (rebuilds panels)
 - [ ] 5. Themes: colours and sizes only (`theme.ini`, ADR replacing the SVG/image part of
       0007), 1–2 built-ins, font option (`SystemFontTextRenderer`), clock formats
@@ -113,8 +113,10 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M3 slices 1–2 are done. Next: plan and implement slice 3 (window options, window menu, tray
-icon) from the M3 design. Left from the reviews:
+M3 slices 1–3 are done. Next: plan and implement slice 4 (preferences window with Apply;
+"Preferences…" joins the window/tray menu) from the M3 design. Check on Fluxbox whether
+`skipTaskbar` (Qt::Tool: utility type + transient, no _NET_WM_STATE_SKIP_TASKBAR) really
+hides qkrellm from the iconbar. Left from the reviews:
 - per-CPU user/system histories are registered even with `perCpu` off (~56 KiB): register
   them only when needed;
 - a configured sensor that appears after startup keeps its chip-name label and never becomes

@@ -75,7 +75,7 @@ bool saveWindowPosition(const QString& statePath, QPoint position)
 QMenu* createAppMenu(QWidget* parent)
 {
     auto* menu = new QMenu(parent);
-    QAction* quit = menu->addAction(QCoreApplication::translate("qkrellm", "Quit"));
+    const QAction* quit = menu->addAction(QCoreApplication::translate("qkrellm", "Quit"));
     QObject::connect(quit, &QAction::triggered, qApp, &QCoreApplication::quit);
     return menu;
 }

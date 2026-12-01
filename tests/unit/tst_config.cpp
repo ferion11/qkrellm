@@ -276,7 +276,11 @@ private slots:
         const QString path = dir.filePath(QStringLiteral("q.conf"));
         Config c = defaultConfig();
         c.window = {
-            .decorations = false, .skipTaskbar = true, .alwaysOnTop = true, .trayIcon = true};
+            .decorations = false,
+            .skipTaskbar = true,
+            .alwaysOnTop = true,
+            .trayIcon = true,
+        };
         {
             QSettings s(path, QSettings::IniFormat);
             QVERIFY(saveConfig(c, s));

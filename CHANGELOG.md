@@ -41,6 +41,9 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- `[Window]` options: no decorations (move by dragging), out of the taskbar, always on top,
+  tray icon (off by default, outside the budget: ADR 0014); a right-click menu with Quit; the
+  window position is remembered in `$XDG_STATE_HOME/qkrellm/state.ini`.
 - Editable labels: `name=label` items in the `show`, `interfaces` and `mounts` lists and
   `label=` for cpu, load, mem, swap, disk and uptime (default: today's names).
 - Configuration options (`docs/configuration.md`, example

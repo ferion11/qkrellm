@@ -140,6 +140,13 @@ threshold is what to tune if the cost matters. Startup 42 ms, private 2.8 MiB.
 Private memory of the default grew ~56 KiB since slice 1: per-CPU user/system histories (40
 metrics × 256 samples) are registered even when `perCpu` is off.
 
+### M3 slice 3: window options and tray icon (2026-11-30, Fluxbox/Xorg, release, xcb)
+
+- Default configuration, A/B against `main` (3 rounds × 2 runs × 40 s): 1.21 ‰ vs 1.205 ‰;
+  private +~50 KiB (application icon and menu created at startup).
+- `trayIcon=true` (XEmbed tray), outside the budget (ADR 0014): startup 99–103 ms vs 52–56 ms,
+  private +~70 KiB, CPU within the session's noise (table in ADR 0014).
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

@@ -120,7 +120,8 @@ decorations=true
 skipTaskbar=false
 alwaysOnTop=false
 trayIcon=false              ; off by default and outside the budget (6.5)
-position=@Point(100 100)    ; saved on move/exit; absent = let the WM place it
+; the window position is runtime state, not configuration: $XDG_STATE_HOME/qkrellm/state.ini
+; (slice 3), so qkrellm.conf is still only written by Apply
 
 [cpu]
 enabled=true
@@ -199,7 +200,7 @@ chartHeight=36
 | No decorations | `Qt::FramelessWindowHint`; move by dragging with the left button via `QWindow::startSystemMove()` | yes | yes (compositor moves it) |
 | Not in taskbar | `Qt::Tool` window type (sets the utility type, which taskbars skip); verify on the maintainer's WM | yes | no guarantee |
 | Always on top | `Qt::WindowStaysOnTopHint` | yes | no guarantee |
-| Remember position | save `pos()` on move/exit, restore at start | yes | not possible |
+| Remember position | save `pos()` to `state.ini` after a move and at exit, restore at start | yes | not possible |
 
 Changing a flag at runtime needs the window re-shown; Apply does that. If `Qt::Tool` turns
 out wrong on the maintainer's window manager (e.g. hidden when the app is inactive), the

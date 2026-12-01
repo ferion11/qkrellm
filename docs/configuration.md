@@ -76,7 +76,9 @@ Lists are comma-separated (`mounts=/tmp, /var/tmp/portage`); empty items are ski
 repeats reported. Each item can carry its own label after `=`, replacing the default name:
 `show=acpitz.thermal_zone0.temp1=zone0`, `mounts=/var/tmp/portage=portage`,
 `interfaces=wlan0=wifi` (the first `=` separates name and label; no label = the default).
-`clock` and `battery` labels are dynamic and the per-CPU charts are always `CPU0`, `CPU1`... An empty or absent list means the automatic choice:
+`clock` and `battery` labels are dynamic and the per-CPU charts are always `CPU0`, `CPU1`...
+
+An empty or absent list means the automatic choice:
 
 - `sensors`: the CPU temperature (as a chart), the first temperature of every other chip,
   and every fan;
@@ -88,8 +90,8 @@ A configured device that does not exist shows "--": an interface that has not ap
 qkrellm started (one that disappears later reads 0 until it is back), a sensor whose driver
 is not loaded (reported once on stderr with the ids that are present, and looked for again
 every 30 s), a mount point that is not mounted (never the usage of the filesystem
-underneath). A type whose data does not exist on the
-machine (no battery, no swap) shows nothing even if enabled.
+underneath). A type whose data does not exist on the machine (no battery, no swap) shows
+nothing even if enabled.
 
 ### Sensor ids
 
@@ -102,6 +104,24 @@ sensor's own label ("Core 0") instead of the chip name.
 
 A complete example: `docs/examples/qkrellm-maintainer.conf`.
 
+## `[Window]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `decorations` | `true` | `false`: no title bar or border; move the window by dragging it with the left button |
+| `skipTaskbar` | `false` | keep qkrellm out of the taskbar (a utility window) |
+| `alwaysOnTop` | `false` | stay above other windows |
+| `trayIcon` | `false` | an icon in the system tray: left click shows/hides the window, right click opens the menu. Outside the resource budget (ADR 0014) |
+
+A right click on the window opens the same menu (Quit), so qkrellm can be closed without
+decorations or tray. X11 honours all of these; on Wayland they are requests the compositor
+may ignore (ADR 0008).
+
+The window position is not configuration: it is remembered in
+`$XDG_STATE_HOME/qkrellm/state.ini` (default `~/.local/state/qkrellm/state.ini`), saved a
+couple of seconds after the window moves and at exit, and ignored when it is outside every
+current screen. Not on Wayland, where the compositor places windows.
+
 ## Versions and migrations
 
 - `configVersion` grows when the format changes. qkrellm converts older files when reading
@@ -112,6 +132,7 @@ A complete example: `docs/examples/qkrellm-maintainer.conf`.
 
 ## Tests and benchmarks
 
-CTest and `benchmarks/measure.sh` run qkrellm with an empty `XDG_CONFIG_HOME`, so a
-developer's own configuration never changes their results (on xcb this also leaves out the
+CTest and `benchmarks/measure.sh` run qkrellm with an empty `XDG_CONFIG_HOME` and
+`XDG_STATE_HOME`, so a developer's own configuration never changes their results, nor do they
+move the developer's saved window position (on xcb this also leaves out the
 user's Qt and fontconfig settings). `measure.sh --config FILE` measures a given file.
