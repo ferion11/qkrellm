@@ -2,7 +2,7 @@
 /*
  * qkrellm plugin ABI — public C interface.
  *
- * STATUS: v0.3 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
+ * STATUS: v0.4 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
  * allowed until then and noted in CHANGELOG.md).
  *
  * Rules (enforced by tests/abi and include/qkrellm/AGENTS.md):
@@ -28,7 +28,7 @@
  */
 
 #define QK_ABI_VERSION_MAJOR 0u
-#define QK_ABI_VERSION_MINOR 3u
+#define QK_ABI_VERSION_MINOR 4u
 
 /* Name of the single symbol a plugin shared object must export. */
 #define QK_PLUGIN_ENTRY_NAME "qk_plugin_entry"
@@ -112,6 +112,14 @@ typedef struct qk_option
     const char* reserved1;     /* NULL; keeps the 32-bit size a multiple of 8 */
 } qk_option;
 
+/* qk_plugin_descriptor.flags. Unknown bits are refused. */
+/* sample() may block (network, slow devices): the host calls it on a thread of the plugin's
+ * own, never while the previous call still runs (a round that comes due meanwhile is skipped
+ * and shows no value), and publishes its values at the next tick. create() and destroy()
+ * still run on the main thread. Destroying the plugin (Apply, quit) waits at most 2 s for a
+ * running sample(); after that the instance is abandoned: never destroyed, never unloaded. */
+#define QK_PLUGIN_SLOW 0x1u
+
 /* Upper bound of qk_plugin_descriptor.option_count. */
 #define QK_MAX_OPTIONS 64u
 
@@ -121,8 +129,9 @@ typedef struct qk_option
 typedef struct qk_config qk_config;
 
 /* Services the host offers to a plugin. Owned by the host; valid until destroy().
- * Call these functions only from the thread that is inside create() or sample(), never
- * from threads of your own (the host ignores such calls). */
+ * Call these functions only from the thread that is inside create() or sample() (for a
+ * QK_PLUGIN_SLOW plugin, sample() runs on a host thread other than create()'s), never from
+ * threads of your own (the host ignores such calls). */
 typedef struct qk_host_api
 {
     uint32_t struct_size;
@@ -166,7 +175,7 @@ typedef struct qk_plugin_descriptor
     const char* version;     /* plugin's own version string */
     const char* description; /* one line for the preferences, UTF-8; may be NULL */
     uint32_t period_ms;      /* wanted sampling period; the host rounds to whole ticks */
-    uint32_t flags;          /* none defined yet; must be 0 */
+    uint32_t flags;          /* QK_PLUGIN_*; unknown bits are refused */
     /* Creates an instance (a non-NULL *out_instance) and declares its rows (add_row);
      * returns a qk_status. `config` (may be ignored) is valid only during the call. On
      * failure the plugin frees what it made: destroy() is not called. */

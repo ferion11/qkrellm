@@ -13,7 +13,7 @@
  *  10 null-instance   create returns QK_OK with a NULL instance
  *  11 rows-then-fail  adds a row, then fails
  *  12 null-id         descriptor id == NULL
- *  13 flags           descriptor flags = 1
+ *  13 flags           descriptor flags = 0x2 (unknown)
  *  14 thread          sample pushes from another thread, then pushes 1e300 / inf rows
  *  15 options         a broken option schema around one valid INT option "good"
  */
@@ -253,7 +253,7 @@ static const qk_plugin_descriptor test_descriptor = {
     .version = "0",
     .description = "test",
     .period_ms = 2500,
-    .flags = VARIANT == 13 ? 1 : 0,
+    .flags = VARIANT == 13 ? 0x2U : 0,
     .create = test_create,
     .sample = VARIANT == 3 ? NULL : test_sample,
     .destroy = test_destroy,

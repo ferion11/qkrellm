@@ -1,6 +1,6 @@
 # Plugin API
 
-> **Status: v0.3 draft — unstable until M4 freezes ABI v1.** Breaking changes are still
+> **Status: v0.4 draft — unstable until M4 freezes ABI v1.** Breaking changes are still
 > allowed (noted in `CHANGELOG.md`); do not ship third-party plugins against v0.
 
 Design: ADR 0004 and `docs/superpowers/specs/2026-12-01-m4-plugin-abi-v1-design.md`.
@@ -12,9 +12,9 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
 1. A plugin is a shared object `<name>.so` (`name`: `[a-z0-9-]+`, how `qkrellm.conf`
    refers to it) exporting exactly one public symbol, `qk_plugin_entry`
    (`QK_PLUGIN_ENTRY_NAME`), returning a pointer to a static `qk_plugin_descriptor`.
-2. Until the freeze the host accepts exactly the ABI version it was built with (0.3); any
+2. Until the freeze the host accepts exactly the ABI version it was built with (0.4); any
    other version, a descriptor smaller than `qk_plugin_descriptor`, missing
-   `id`/`name`/`version` or `create`/`sample`/`destroy`, or non-zero `flags` is refused with
+   `id`/`name`/`version` or `create`/`sample`/`destroy`, or unknown `flags` bits is refused with
    one warning, and startup continues without the plugin.
 3. `create(host, config, &instance)` returns a `qk_status` as `int32_t`: set a non-NULL
    instance and declare the rows with `host->add_row()` (only here), top to bottom.
@@ -28,31 +28,42 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    clamped; the first push of a row in a round wins). A row not pushed, or every row when
    `sample` returns `QK_ERROR` (or a C++ exception escapes it), shows "--" for that round;
    10 failed rounds in a row are reported once.
-5. `destroy(instance)` is called exactly once for every successful `create`. In 0.3 every
-   call happens on the host's main thread: `sample` must not block (slow plugins come in a
-   later 0.x). Host functions must be called only from the thread inside `create`/`sample`:
-   calls from a plugin's own threads, `add_row` outside `create` and `push` outside
-   `sample` are ignored (one warning each).
-6. Rows: `qk_row_desc` gives a `key` (`[a-z0-9-]+`, unique in the plugin, kept across
+5. `destroy(instance)` is called exactly once for every successful `create` (except for an
+   abandoned slow plugin, below). `create` and `destroy` run on the host's main thread, and
+   so does `sample` unless the descriptor sets `QK_PLUGIN_SLOW`. Host functions must be
+   called only from the thread inside `create`/`sample`: calls from a plugin's own threads,
+   `add_row` outside `create` and `push` outside `sample` are ignored (one warning each).
+6. Threads. A plain `sample` runs on the main thread between paints: it must not block.
+   A plugin whose `sample` may block (network, name resolution, slow devices) sets
+   `QK_PLUGIN_SLOW`: the host then gives the instance a thread of its own and calls `sample`
+   there, never concurrently with itself. Its values are published at the first sampling
+   tick after `sample` returns. When a round comes due while the previous `sample` still
+   runs, that round is skipped and its rows show "--" (no queue); a `sample` still running
+   after 30 s is reported once. Destroying the instance (Apply with new options, disabling
+   it, quitting) waits at most 2 s for a running `sample`; after that the instance is
+   abandoned with one warning: `destroy` is never called and the library stays loaded, so
+   the late `sample` can still return safely. Apply keeps a running instance (and its
+   history) when its own options did not change.
+7. Rows: `qk_row_desc` gives a `key` (`[a-z0-9-]+`, unique in the plugin, kept across
    versions: the row's history is stored under `plugin.<name>.<key>`), a label, a
    `qk_format` (number, percent of 0..1, °C, rpm, bytes, bytes/s, Hz, ms, dBm) and
    `QK_ROW_CHART` for a chart under the header, scaled to `chart_max`; 0 = automatic (0..1
    for percent, the byte scale for bytes, otherwise a 1-2-5 scale labelled in the row's
    format). `reserved0` must be 0 and unknown flags are refused. The host draws everything
    with the built-in panels, fonts and themes.
-7. `host->plugin_dir()` is the absolute directory the `.so` was loaded from (for data
+8. `host->plugin_dir()` is the absolute directory the `.so` was loaded from (for data
    files), valid until `destroy`.
-8. Every struct starts with `uint32_t struct_size`. Before reading a field added in a later
+9. Every struct starts with `uint32_t struct_size`. Before reading a field added in a later
    minor version, check `QK_HAS_FIELD(ptr, type, field)`.
-9. Strings are UTF-8; the host copies what it keeps (labels, keys). Descriptor strings must
+10. Strings are UTF-8; the host copies what it keeps (labels, keys). Descriptor strings must
    stay valid while the library is loaded; `description` may be NULL.
    Enums only name values: fields and signatures use fixed-width integers (an enum's size
    depends on flags such as `-fshort-enums`), and 8-byte fields precede pointers so the
    layout is the same on 32- and 64-bit (pinned for both in `tests/abi/abi_c11.c`).
-10. Never let C++ exceptions, `longjmp`, or Qt objects cross the boundary.
+11. Never let C++ exceptions, `longjmp`, or Qt objects cross the boundary.
     `qk::plugin::makeDescriptor<T>()` installs an exception firewall around `create` and
     `sample` for C++ plugins.
-11. Plugins do not link Qt (enforced for the bundled C plugins by the
+12. Plugins do not link Qt (enforced for the bundled C plugins by the
     `abi.*_has_no_cxx_or_qt` tests). They run in qkrellm's process: a crash in a plugin
     crashes qkrellm.
 
@@ -152,4 +163,4 @@ QK_DECLARE_PLUGIN_ENTRY(&kHello)
 
 ## Still to come in M4
 
-Slow plugins on their own thread, images, then the v1 freeze with the plugin licence exception (design, section 7).
+Images, then the v1 freeze with the plugin licence exception (design, section 7).

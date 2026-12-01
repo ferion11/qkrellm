@@ -57,7 +57,8 @@ const char* descriptorProblem(const qk_plugin_descriptor* d)
     if (d->create == nullptr || d->sample == nullptr || d->destroy == nullptr) {
         return "descriptor without create, sample or destroy";
     }
-    if (d->flags != 0 || d->reserved0 != 0 || d->reserved1 != 0) {
+    if ((d->flags & ~std::uint32_t{QK_PLUGIN_SLOW}) != 0 || d->reserved0 != 0 ||
+        d->reserved1 != 0) {
         return "unknown descriptor flags or reserved fields set";
     }
     if ((d->option_count > 0 && d->options == nullptr) || d->option_count > QK_MAX_OPTIONS) {

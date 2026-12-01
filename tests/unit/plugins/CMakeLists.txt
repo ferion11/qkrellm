@@ -21,3 +21,18 @@ foreach(variant IN LISTS variants)
     math(EXPR index "${index} + 1")
 endforeach()
 set(QK_TEST_PLUGINS ${QK_TEST_PLUGINS} PARENT_SCOPE)
+
+# A QK_PLUGIN_SLOW plugin (slow.so): sample() on the host's worker thread.
+add_library(qkrellm_testplugin_slow MODULE slowplugin.c)
+target_include_directories(qkrellm_testplugin_slow PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_compile_definitions(qkrellm_testplugin_slow PRIVATE _POSIX_C_SOURCE=200809L)
+target_link_libraries(qkrellm_testplugin_slow PRIVATE Threads::Threads)
+qk_set_warnings(qkrellm_testplugin_slow)
+set_target_properties(qkrellm_testplugin_slow PROPERTIES
+    AUTOMOC OFF
+    PREFIX ""
+    OUTPUT_NAME "slow"
+    C_VISIBILITY_PRESET hidden
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/unit/plugins")
+list(APPEND QK_TEST_PLUGINS qkrellm_testplugin_slow)
+set(QK_TEST_PLUGINS ${QK_TEST_PLUGINS} PARENT_SCOPE)

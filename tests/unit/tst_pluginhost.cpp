@@ -127,6 +127,14 @@ private slots:
         QTest::newRow("id") << "null-id" << "without id, name or version";
     }
 
+    void loadsSlowFlag()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("slow");
+        QVERIFY(plugin != nullptr);
+        QCOMPARE(plugin->descriptor->flags, std::uint32_t{QK_PLUGIN_SLOW});
+    }
+
     void rejectsNonElf()
     {
         QTemporaryDir dir;

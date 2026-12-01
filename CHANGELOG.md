@@ -153,6 +153,9 @@ All notable changes to this project are documented here. Format:
   default; system fonts become opt-in. Investigation numbers in `docs/resource-budget.md`.
 
 ### Plugin ABI
+- v0.4: descriptor flag `QK_PLUGIN_SLOW` — `sample()` may block and runs on a host thread of
+  the plugin's own (values published at the next tick, overdue rounds skipped, destroy waits
+  at most 2 s, then the instance is abandoned). Other flag bits are still refused.
 - v0.3 (breaking, allowed before the M4 freeze): `qk_option` and
   `qk_plugin_descriptor.options` (an array of pointers, at most `QK_MAX_OPTIONS`) /
   `option_count`; option keys may not start with `qk` (future host keys); `qk_host_api` gains `config_bool`,
