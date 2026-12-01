@@ -14,7 +14,7 @@ Sampler::Sampler(std::chrono::milliseconds interval, QObject* parent)
 
 Sampler::~Sampler() = default;
 
-void Sampler::addMonitor(std::unique_ptr<Monitor> monitor)
+void Sampler::addMonitor(std::shared_ptr<Monitor> monitor)
 {
     m_monitors.push_back(std::move(monitor));
 }

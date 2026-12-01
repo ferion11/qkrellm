@@ -13,7 +13,7 @@
 #include "core/monitors/systemmonitor.h"
 #include "core/monitors/wifimonitor.h"
 #include "core/sampler.h"
-#include "pluginhost/pluginloader.h"
+#include "pluginhost/plugininstances.h"
 #include "pluginhost/pluginmonitor.h"
 #include "ui/mainwindow.h"
 #include "ui/textformat.h"
@@ -650,7 +650,7 @@ void setPluginChart(ui::PanelSpec& spec, std::uint32_t format, double chartMax)
 /// Loads, creates and shows the plugins placed after `after`; their monitors go to
 /// `sampler`. Returns the number of panels added.
 std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> after,
-                         pluginhost::PluginLoader& loader, MetricRegistry& registry,
+                         pluginhost::PluginInstances& plugins, MetricRegistry& registry,
                          core::Sampler& sampler, ui::MainWindow& window, LayoutResult& result)
 {
     std::size_t added = 0;
@@ -659,14 +659,11 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
             std::ranges::find(result.plugins, placement.name) != result.plugins.end()) {
             continue; // elsewhere, or listed twice in a hand-made Config: built once
         }
-        const auto plugin = loader.load(placement.name);
-        if (plugin == nullptr) {
-            continue;
-        }
         const auto settings = config.pluginSettings.find(placement.name);
-        auto monitor = pluginhost::PluginMonitor::create(
-            plugin, registry, sampler.interval(),
-            settings != config.pluginSettings.end() ? settings->second : core::PluginSettings{});
+        auto monitor = plugins.acquire(
+            placement.name,
+            settings != config.pluginSettings.end() ? settings->second : core::PluginSettings{},
+            registry, sampler.interval());
         if (!monitor) {
             continue;
         }
@@ -699,10 +696,13 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
 
 LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& registry,
                          core::Sampler& sampler, ui::MainWindow& window,
-                         pluginhost::PluginLoader* plugins)
+                         pluginhost::PluginInstances* plugins)
 {
     Builder builder(config, registry, window);
     LayoutResult result;
+    if (plugins != nullptr) {
+        plugins->beginBuild();
+    }
     const bool withPlugins = plugins != nullptr && !config.plugins.empty();
     if (withPlugins) {
         result.panelCount +=
@@ -728,6 +728,9 @@ LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& regis
         }
     }
     builder.handOver(sampler);
+    if (plugins != nullptr) {
+        plugins->endBuild(); // the ones no longer enabled (or that failed) go now
+    }
     return result;
 }
 

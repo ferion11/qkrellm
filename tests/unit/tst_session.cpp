@@ -106,6 +106,53 @@ private slots:
         QCOMPARE(session.registry().history(*hello).size(), std::size_t{3}); // history kept
     }
 
+    void applyKeepsUnchangedPluginInstance()
+    {
+        if (!QK_HAVE_PLUGINS) {
+            QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
+        }
+        Config c = onlyKinds({PanelKind::Cpu});
+        c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
+        AppSession session(c, QString());
+        QCOMPARE(session.plugins().creations(), std::size_t{1});
+        const auto hello = session.registry().find("plugin.example-hello.count");
+        QVERIFY(hello);
+        session.sampler().tick();
+        session.sampler().tick(); // counted 1, 2
+
+        c.theme = "light"; // not the plugin's business: same instance, it keeps counting
+        session.apply(c);
+        QCOMPARE(session.plugins().creations(), std::size_t{1});
+        session.sampler().tick();
+        QCOMPARE(session.registry().history(*hello).latest(), 3.0F);
+
+        c.pluginSettings["example-hello"] = {{"step", "2"}}; // its options: a new instance
+        session.apply(c);
+        QCOMPARE(session.plugins().creations(), std::size_t{2});
+        session.sampler().tick();
+        QCOMPARE(session.registry().history(*hello).latest(), 2.0F);
+        QCOMPARE(session.registry().history(*hello).size(), std::size_t{4}); // history kept
+
+        c.plugins.clear(); // disabled: destroyed
+        session.apply(c);
+        QCOMPARE(session.plugins().size(), std::size_t{0});
+    }
+
+    void applyReorderKeepsInstance()
+    {
+        if (!QK_HAVE_PLUGINS) {
+            QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
+        }
+        Config c = onlyKinds({PanelKind::Cpu, PanelKind::Uptime});
+        c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
+        AppSession session(c, QString());
+        QVERIFY(session.window().panels().back()->label() != QStringLiteral("Hello"));
+        c.plugins = {{.name = "example-hello", .after = PanelKind::Uptime}};
+        session.apply(c);
+        QCOMPARE(session.plugins().creations(), std::size_t{1});
+        QCOMPARE(session.window().panels().back()->label(), QStringLiteral("Hello"));
+    }
+
     void applyManyTimesDoesNotGrow()
     {
         if constexpr (!qk::test::AllocProbe::kAvailable) {

@@ -3,6 +3,8 @@
 # (include/qkrellm, ADR 0004). QtCore only; drawing stays in ui/app.
 add_library(qkrellm_pluginhost STATIC
     plugincontext.h
+    plugininstances.cpp
+    plugininstances.h
     pluginloader.cpp
     pluginloader.h
     pluginmonitor.cpp

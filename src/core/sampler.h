@@ -27,9 +27,10 @@ public:
     Sampler(Sampler&&) = delete;
     Sampler& operator=(Sampler&&) = delete;
 
-    /// Takes ownership. Call during setup, before start().
-    void addMonitor(std::unique_ptr<Monitor> monitor);
-    /// Destroys every monitor (setup time, e.g. before rebuilding the layout).
+    /// Shares ownership (a unique_ptr converts). Call during setup, before start().
+    void addMonitor(std::shared_ptr<Monitor> monitor);
+    /// Releases every monitor (setup time, e.g. before rebuilding the layout); those not
+    /// owned elsewhere (plugin instances are) are destroyed.
     void clearMonitors();
 
     /// Starts the timer. Does not sample immediately: monitors take their baseline in their
@@ -52,7 +53,7 @@ signals:
 
 private:
     QTimer m_timer;
-    std::vector<std::unique_ptr<Monitor>> m_monitors;
+    std::vector<std::shared_ptr<Monitor>> m_monitors;
     std::uint64_t m_ticks = 0;
 };
 

@@ -17,7 +17,7 @@ class MainWindow;
 } // namespace qk::ui
 
 namespace qk::pluginhost {
-class PluginLoader;
+class PluginInstances;
 } // namespace qk::pluginhost
 
 namespace qk::app {
@@ -31,12 +31,13 @@ struct LayoutResult
 
 /// Creates the monitors the enabled kinds need (added to `sampler`) and their panels (added
 /// to `window`) in config.order. Kinds whose source is missing (no battery, no swap, no
-/// disks, no load file) are skipped silently. Plugins in config.plugins are loaded through
-/// `plugins` (which must outlive the sampler's monitors) and placed after the kind they
-/// follow; without a loader, or with none enabled, no plugin is looked for. A plugin that
-/// cannot be loaded or created is reported and skipped. Setup time only (allocates).
+/// disks, no load file) are skipped silently. Plugins in config.plugins come from
+/// `plugins` (kept instances are reused, those no longer enabled are destroyed) and are
+/// placed after the kind they follow; without `plugins`, or with none enabled, no plugin
+/// is looked for. A plugin that cannot be loaded or created is reported and skipped.
+/// Setup time only (allocates).
 LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& registry,
                          core::Sampler& sampler, ui::MainWindow& window,
-                         pluginhost::PluginLoader* plugins = nullptr);
+                         pluginhost::PluginInstances* plugins = nullptr);
 
 } // namespace qk::app

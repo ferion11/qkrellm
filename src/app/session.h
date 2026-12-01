@@ -4,7 +4,7 @@
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
-#include "pluginhost/pluginloader.h"
+#include "pluginhost/plugininstances.h"
 
 #include <QObject>
 #include <QPointer>
@@ -45,6 +45,8 @@ public:
     [[nodiscard]] core::Sampler& sampler() { return m_sampler; }
     [[nodiscard]] core::MetricRegistry& registry() { return m_registry; }
     [[nodiscard]] const QString& configPath() const { return m_configPath; }
+    /// The plugin instances kept across apply() (tests).
+    [[nodiscard]] const pluginhost::PluginInstances& plugins() const { return m_plugins; }
     /// The tray icon, or nullptr when it is off.
     [[nodiscard]] QSystemTrayIcon* tray() const { return m_tray; }
 
@@ -73,8 +75,10 @@ private:
 
     core::Config m_config;
     QString m_configPath;
-    pluginhost::PluginLoader m_plugins; ///< before m_sampler: libraries outlive the monitors
     core::MetricRegistry m_registry;
+    /// After the registry, before the sampler: the sampler releases its share of the plugin
+    /// monitors first, then the instances are destroyed.
+    pluginhost::PluginInstances m_plugins;
     core::Sampler m_sampler;
     std::unique_ptr<ui::MainWindow> m_window;
     QMenu* m_menu = nullptr;           // child of the window

@@ -4,7 +4,7 @@
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
-#include "pluginhost/pluginloader.h"
+#include "pluginhost/plugininstances.h"
 #include "ui/chartwidget.h"
 #include "ui/mainwindow.h"
 #include "ui/panel.h"
@@ -220,7 +220,7 @@ private slots:
         if (!QK_HAVE_PLUGINS) {
             QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
         }
-        qk::pluginhost::PluginLoader loader;
+        qk::pluginhost::PluginInstances loader;
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
         MainWindow window(registry);
@@ -238,8 +238,9 @@ private slots:
         MetricRegistry registry2(256);
         Sampler sampler2(std::chrono::milliseconds(1000));
         MainWindow window2(registry2);
+        qk::pluginhost::PluginInstances loader2; // instances belong to one registry
         c.plugins = {{.name = "example-hello", .after = std::nullopt}};
-        buildLayout(c, registry2, sampler2, window2, &loader);
+        buildLayout(c, registry2, sampler2, window2, &loader2);
         QCOMPARE(window2.panels()[0]->label(), QStringLiteral("Hello"));
     }
 
@@ -248,7 +249,7 @@ private slots:
         if (!QK_HAVE_PLUGINS) {
             QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
         }
-        qk::pluginhost::PluginLoader loader;
+        qk::pluginhost::PluginInstances loader;
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
         MainWindow window(registry);
@@ -263,13 +264,13 @@ private slots:
     void defaultConfigLoadsNoPlugin()
     {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("plugin")));
-        qk::pluginhost::PluginLoader loader;
+        qk::pluginhost::PluginInstances loader;
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
         MainWindow window(registry);
         const auto result = buildLayout(defaultConfig(), registry, sampler, window, &loader);
         QVERIFY(result.plugins.empty());
-        QCOMPARE(loader.lookups(), std::size_t{0}); // nothing looked for, nothing loaded
+        QCOMPARE(loader.loader().lookups(), std::size_t{0}); // nothing looked for, nothing loaded
         QVERIFY(!registry.find("plugin.example-hello.count"));
     }
 
@@ -281,7 +282,7 @@ private slots:
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
         MainWindow window(registry); // hidden: measures our refresh code, not Qt's painting
-        qk::pluginhost::PluginLoader loader;
+        qk::pluginhost::PluginInstances loader;
         Config c = defaultConfig();
         if (QK_HAVE_PLUGINS) {
             c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
