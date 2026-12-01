@@ -42,8 +42,13 @@ enabled=false
 | `fontFamily` | *(application font)* | `font=system`: the family, e.g. `DejaVu Sans` |
 | `fontSize` | `9` | `font=system`: pixel size, 6–32 |
 | `dateFormat` | `MM-dd` | clock row label: `d dd ddd dddd M MM MMM MMMM yy yyyy`, `'text'` literal |
-| `timeFormat` | `HH:mm` | clock row value: `H HH h hh m mm s ss AP ap`, `'text'` literal |
+| `timeFormat` | `HH:mm` | clock row value: `H HH h hh m mm s ss AP ap`, `'text'` literal (`h`/`hh` are 12-hour only with `AP`/`ap`, as in Qt) |
 | `order` | `host, clock, cpu, load, mem, swap, disk, fs, net, wifi, sensors, battery, uptime` | Panel types from top to bottom, comma-separated. Types left out keep their default relative order after the listed ones; unknown or repeated names are reported and skipped. |
+
+Day and month names (`ddd`, `MMM`, ...) come from the system language. The default bitmap
+font covers Latin-1 only: names in other scripts (Cyrillic, Greek, CJK, ...) need
+`font=system`, or they show as `?` in the panel (the Preferences preview uses a system font
+and shows them correctly). Quote a format that contains a comma (`dateFormat="d, MMM"`).
 
 ## Panel types
 

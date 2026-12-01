@@ -15,7 +15,8 @@ namespace qk::core {
 
 /// A QDateTime-like pattern parsed once, then formatted every tick without allocating.
 /// Fields: d dd ddd dddd (day; short/long weekday name), M MM MMM MMMM (month; short/long
-/// name), yy yyyy, h hh (12-hour), H HH, m mm, s ss, AP / ap. 'quoted' text is literal and ''
+/// name), yy yyyy, h hh (12-hour with AP/ap in the pattern, else 24-hour, as QDateTime),
+/// H HH, m mm, s ss, AP / ap. 'quoted' text is literal and ''
 /// is a quote; any other character is literal. Names come from QLocale::system() when the
 /// pattern is parsed (setup time).
 class ClockFormat

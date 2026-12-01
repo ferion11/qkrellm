@@ -165,6 +165,19 @@ ClockFormat::ClockFormat(const QString& pattern)
         }
         i += run;
     }
+    // As QDateTime: h/hh are a 12-hour clock only when the pattern shows AM/PM.
+    const bool amPm = std::ranges::any_of(m_tokens, [](const Token& t) {
+        return t.field == Field::AmPmUpper || t.field == Field::AmPmLower;
+    });
+    if (!amPm) {
+        for (Token& t : m_tokens) {
+            if (t.field == Field::Hour12) {
+                t.field = Field::Hour24;
+            } else if (t.field == Field::Hour12Two) {
+                t.field = Field::Hour24Two;
+            }
+        }
+    }
 }
 
 void ClockFormat::addLiteral(QStringView text)

@@ -51,6 +51,9 @@ private slots:
 
     void twelveHour()
     {
+        // As QDateTime: h/hh are 12-hour only when the pattern shows AM/PM.
+        QCOMPARE(render(QStringLiteral("h:mm"), at(19, 5)), QStringLiteral("19:05"));
+        QCOMPARE(render(QStringLiteral("hh:mm"), at(7, 5)), QStringLiteral("07:05"));
         const QLocale locale = QLocale::system();
         QCOMPARE(render(QStringLiteral("h:mm AP"), at(19, 5)),
                  QStringLiteral("7:05 ") + locale.pmText().toUpper());

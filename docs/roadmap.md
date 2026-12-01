@@ -130,6 +130,11 @@ Left from the reviews (minor):
   the CPU-temperature chart; `[cpu] aggregate=false, perCpu=false` builds nothing silently;
 - opening the right-click menu populates Qt's font database (~10 MiB private that stays);
 - CTest's empty XDG directory is not created (works anyway).
+- slice 5 review: unknown sections/keys or a syntax error in a theme.ini are silent; alpha
+  in background colours is accepted although the window is opaque; single `A`/`a` and `yyyyy`
+  are literals; theme names `.`/`..` are not rejected; `tst_session::applyThemeResizes` leaves
+  `XDG_DATA_HOME` set if it fails; `theme.h` comment still points to ADR 0007; the Preferences
+  clock preview does not warn when bitmap text cannot show non-Latin-1 names.
 - slice 4 review: a large /proc/self/mounts (>16 KiB, containers) may truncate the
   Preferences' filesystem list; the order list shows WiFi/Clock/Battery without option
   pages (WiFi does nothing until slice 6); no session-level test that Cancel leaves the file
