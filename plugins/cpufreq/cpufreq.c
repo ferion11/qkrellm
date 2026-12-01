@@ -8,7 +8,6 @@
  * cpufreq/cpuinfo_max_freq of the group (automatic when unknown). Files are opened once and re-read
  * with pread; sample() does not allocate. The root ("/sys") can be moved with QKRELLM_CPUFREQ_SYSFS
  * (tests). */
-#define _POSIX_C_SOURCE 200809L
 #include <qkrellm/plugin.h>
 
 #include <fcntl.h>

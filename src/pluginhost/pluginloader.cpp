@@ -23,6 +23,14 @@ namespace {
 constexpr std::uint32_t kMajor = QK_ABI_VERSION_MAJOR;
 constexpr std::uint32_t kMinor = QK_ABI_VERSION_MINOR;
 
+/// <dir>/<name>.so
+std::string libraryPath(const std::string& dir, const std::string& name)
+{
+    std::string path = dir;
+    path.append(1, '/').append(name).append(".so");
+    return path;
+}
+
 bool isFile(const std::string& path)
 {
     struct stat st{};
@@ -79,6 +87,7 @@ PluginLoader::~PluginLoader() = default;
 std::vector<std::string> PluginLoader::searchPath()
 {
     std::vector<std::string> dirs;
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): read on the main thread at setup
     if (const char* env = std::getenv("QKRELLM_PLUGIN_PATH"); env != nullptr) {
         std::string_view rest(env);
         while (!rest.empty()) {
@@ -121,7 +130,7 @@ std::shared_ptr<const PluginLoader::Loaded> PluginLoader::load(const std::string
     }
     std::string dir;
     for (const std::string& d : searchPath()) {
-        if (isFile(d + '/' + name + ".so")) {
+        if (isFile(libraryPath(d, name))) {
             dir = d;
             break;
         }
@@ -129,18 +138,18 @@ std::shared_ptr<const PluginLoader::Loaded> PluginLoader::load(const std::string
     if (dir.empty()) {
         std::string searched;
         for (const std::string& d : searchPath()) {
-            searched += (searched.empty() ? "" : ", ") + d;
+            searched.append(searched.empty() ? "" : ", ").append(d);
         }
         return failure("not found (searched " + searched + ")");
     }
-    auto lib = std::make_shared<Library>();
-    const std::string path = dir + '/' + name + ".so";
+    const auto lib = std::make_shared<Library>();
+    const std::string path = libraryPath(dir, name);
     lib->handle = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (lib->handle == nullptr) {
-        const char* error = ::dlerror();
+        const char* error = ::dlerror(); // NOLINT(concurrency-mt-unsafe): main thread
         return failure(std::string("cannot load: ") + (error != nullptr ? error : path));
     }
-    void* symbol = ::dlsym(lib->handle, QK_PLUGIN_ENTRY_NAME);
+    const void* symbol = ::dlsym(lib->handle, QK_PLUGIN_ENTRY_NAME);
     if (symbol == nullptr) {
         return failure(path + " does not export " QK_PLUGIN_ENTRY_NAME);
     }

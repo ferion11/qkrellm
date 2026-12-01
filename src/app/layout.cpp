@@ -634,7 +634,11 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
             };
             if (row.chart) {
                 spec.series = {
-                    ui::ChartSeries{.metric = row.metric, .color = window.theme().seriesPrimary}};
+                    ui::ChartSeries{
+                        .metric = row.metric,
+                        .color = window.theme().seriesPrimary,
+                    },
+                };
                 spec.chartScale = row.chartMax > 0.0 ? ui::ChartScale::Fixed : ui::ChartScale::Auto;
                 spec.chartMaximum = row.chartMax > 0.0 ? row.chartMax : 1.0;
             }

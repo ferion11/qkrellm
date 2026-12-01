@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string_view>
 
 namespace qk::pluginhost {
 
@@ -81,8 +82,8 @@ PluginMonitor::PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
     };
     const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
     const auto period = static_cast<std::int64_t>(m_plugin->descriptor->period_ms);
-    m_periodTicks =
-        static_cast<int>(std::clamp<std::int64_t>((period + (tickMs / 2)) / tickMs, 1, 24 * 3600));
+    m_periodTicks = static_cast<int>(
+        std::clamp<std::int64_t>((period + (tickMs / 2)) / tickMs, 1, std::int64_t{24} * 3600));
 }
 
 PluginMonitor::~PluginMonitor()
@@ -140,7 +141,7 @@ std::int32_t PluginMonitor::hostAddRow(void* ctx, const qk_row_desc* row) noexce
     auto* self = static_cast<PluginMonitor*>(ctx);
     const bool valid = self->m_phase == Phase::Create && row != nullptr &&
                        row->struct_size >= sizeof(qk_row_desc) && row->label != nullptr &&
-                       row->label[0] != '\0' && std::isfinite(row->chart_max) &&
+                       !std::string_view(row->label).empty() && std::isfinite(row->chart_max) &&
                        row->chart_max >= 0.0 && self->m_rows.size() < kMaxRows;
     if (!valid) {
         qWarning("qkrellm: plugin '%s': add_row() rejected (outside create() or invalid)",

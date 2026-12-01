@@ -130,8 +130,10 @@ int main(int argc, char** argv)
     if (g_rows != 1) {
         return fail("expected exactly one row");
     }
-    if (desc->sample(instance) != QK_OK || desc->sample(instance) != QK_OK) {
-        return fail("sample");
+    for (int round = 0; round < 2; ++round) {
+        if (desc->sample(instance) != QK_OK) {
+            return fail("sample");
+        }
     }
     desc->destroy(instance);
     if (g_log_calls != 1) {

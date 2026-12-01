@@ -5,6 +5,9 @@
 
 #include <stdlib.h>
 
+/* C plugin naming (snake_case) and exported entry points by design. */
+/* NOLINTBEGIN(readability-identifier-naming,misc-use-internal-linkage) */
+
 typedef struct test_instance
 {
     const qk_host_api* host;
@@ -80,3 +83,4 @@ QK_PLUGIN_EXPORT const qk_plugin_descriptor* not_the_entry(void)
     return &test_descriptor;
 }
 #endif
+/* NOLINTEND(readability-identifier-naming,misc-use-internal-linkage) */

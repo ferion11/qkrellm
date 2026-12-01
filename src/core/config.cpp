@@ -161,7 +161,8 @@ std::vector<std::string> readEnabledPlugins(const Values& values,
                                             std::vector<std::string>& warnings)
 {
     std::vector<std::string> enabled;
-    for (const QString& item : readList(values.value(kPluginsKey))) {
+    const QStringList items = readList(values.value(kPluginsKey));
+    for (const QString& item : items) {
         std::string name = item.toStdString();
         if (!isValidPluginName(name)) {
             warnings.push_back("plugins/enabled: invalid plugin name '" + name + "'");
