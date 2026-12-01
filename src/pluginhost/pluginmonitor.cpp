@@ -98,7 +98,7 @@ PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
     if (const auto seconds = options.intervalSeconds()) {
         const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
         m.m_periodTicks = static_cast<int>(
-            std::max<std::int64_t>((std::int64_t{*seconds} * 1000 + (tickMs / 2)) / tickMs, 1));
+            std::max<std::int64_t>(((std::int64_t{*seconds} * 1000) + (tickMs / 2)) / tickMs, 1));
     }
     // Only now: a failed create() leaves nothing behind in the (persistent) registry.
     for (Row& row : m.m_rows) {

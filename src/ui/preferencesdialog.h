@@ -81,8 +81,8 @@ private:
     [[nodiscard]] std::vector<std::string> pluginNames() const;
     /// Writes a plugin page's values into `settings[name]`: only those that differ from the
     /// plugin's defaults (undeclared keys of the file are kept).
-    void pluginSettingsInto(const PluginWidgets& widgets,
-                            std::map<std::string, core::PluginSettings>& settings) const;
+    void pluginSettingsInto(const PluginWidgets& w,
+                            std::map<std::string, core::PluginSettings>& all) const;
     QTableWidget* deviceTable(core::PanelKind kind, QWidget* page);
 
     core::Config m_original;

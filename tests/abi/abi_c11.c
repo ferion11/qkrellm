@@ -105,7 +105,9 @@ static void test_push(void* ctx, int32_t row, double value)
 }
 
 /* A fake config: every int option is 5 ("step"), nothing else exists. */
-static int32_t test_config_bool(const qk_config* config, const char* key, int32_t* out)
+/* The signature is the ABI's: `out` stays non-const. */
+static int32_t test_config_bool(const qk_config* config, const char* key,
+                                int32_t* out) /* NOLINT(readability-non-const-parameter) */
 {
     (void)config;
     (void)key;

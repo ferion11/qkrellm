@@ -253,7 +253,10 @@ private slots:
             c = load.config;
         }
         const qk::core::PluginSettings ping{
-            {"hosts", "1.1.1.1, 192.168.0.1=router"}, {"interval", "5"}, {"junk", "x"}};
+            {"hosts", "1.1.1.1, 192.168.0.1=router"},
+            {"interval", "5"},
+            {"junk", "x"},
+        };
         QCOMPARE(c.pluginSettings.at("ping"), ping); // not enabled: kept anyway
         QCOMPARE(c.pluginSettings.at("cpufreq").at("maximum"), std::string("true"));
         QVERIFY(!c.pluginSettings.contains("Bad")); // not a plugin name

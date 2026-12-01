@@ -35,7 +35,7 @@ public:
     static constexpr int kMaxChartHeight = 200;
 
     /// `report` false: no warnings (the preferences' discovery; loading reports them).
-    PluginOptions(const std::string& plugin, const qk_plugin_descriptor& descriptor,
+    PluginOptions(std::string plugin, const qk_plugin_descriptor& descriptor,
                   const core::PluginSettings& settings, bool report = true);
     PluginOptions(const PluginOptions&) = delete;
     PluginOptions& operator=(const PluginOptions&) = delete;

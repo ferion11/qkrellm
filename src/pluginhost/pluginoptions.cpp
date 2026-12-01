@@ -8,6 +8,7 @@
 #include <cctype>
 #include <charconv>
 #include <string_view>
+#include <utility>
 
 namespace qk::pluginhost {
 
@@ -89,9 +90,9 @@ std::vector<PluginOptions::Item> PluginOptions::parseList(const std::string& tex
     return items;
 }
 
-PluginOptions::PluginOptions(const std::string& plugin, const qk_plugin_descriptor& descriptor,
+PluginOptions::PluginOptions(std::string plugin, const qk_plugin_descriptor& descriptor,
                              const core::PluginSettings& settings, bool report)
-    : m_plugin(plugin)
+    : m_plugin(std::move(plugin))
     , m_report(report)
     , m_view{.options = this}
 {
@@ -109,7 +110,7 @@ PluginOptions::PluginOptions(const std::string& plugin, const qk_plugin_descript
         const char* problem = nullptr;
         Value v;
         v.key = key;
-        v.label = o.label != nullptr && o.label[0] != '\0' ? o.label : key;
+        v.label = o.label != nullptr && !std::string_view(o.label).empty() ? o.label : key;
         v.type = o.type;
         v.min = o.min;
         v.max = o.max;
@@ -169,7 +170,10 @@ PluginOptions::PluginOptions(const std::string& plugin, const qk_plugin_descript
                 break;
             }
             if (!ok) {
-                warn(key + ": invalid value '" + *text + "'; using the default " + def);
+                std::string message = key;
+                message.append(": invalid value '").append(*text);
+                message.append("'; using the default ").append(def);
+                warn(message);
             }
         }
         m_values.push_back(std::move(v));

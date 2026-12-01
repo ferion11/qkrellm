@@ -595,6 +595,7 @@ const core::DeviceCatalog::Plugin* PreferencesDialog::pluginInfo(const std::stri
 std::vector<std::string> PreferencesDialog::pluginNames() const
 {
     std::vector<std::string> names;
+    names.reserve(m_original.plugins.size() + m_catalog.plugins.size());
     for (const core::PluginPlacement& p : m_original.plugins) {
         names.push_back(p.name);
     }
@@ -726,12 +727,12 @@ void PreferencesDialog::pluginSettingsInto(const PluginWidgets& w,
     for (const auto& [option, widget] : w.options) {
         switch (option.type) {
         case Type::Bool: {
-            const bool on = static_cast<const QCheckBox*>(widget)->isChecked();
+            const bool on = qobject_cast<const QCheckBox*>(widget)->isChecked();
             set(option.key, on == isTrue(option.defaultValue), on ? "true" : "false");
             break;
         }
         case Type::Int: {
-            const int n = static_cast<const QSpinBox*>(widget)->value();
+            const int n = qobject_cast<const QSpinBox*>(widget)->value();
             set(option.key,
                 QString::number(n) == QString::fromStdString(option.defaultValue).trimmed(),
                 std::to_string(n));
@@ -739,7 +740,7 @@ void PreferencesDialog::pluginSettingsInto(const PluginWidgets& w,
         }
         default: {
             const std::string text =
-                static_cast<const QLineEdit*>(widget)->text().trimmed().toStdString();
+                qobject_cast<const QLineEdit*>(widget)->text().trimmed().toStdString();
             set(option.key, text == option.defaultValue, text);
             break;
         }

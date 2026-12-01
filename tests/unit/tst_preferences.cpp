@@ -95,19 +95,24 @@ int rowOf(const QTableWidget& table, const QString& name)
 DeviceCatalog withCpufreq()
 {
     DeviceCatalog catalog;
-    catalog.plugins = {{
-        .name = "cpufreq",
-        .title = "CPU frequency",
-        .description = "CPU frequency (P-cores and E-cores on hybrid CPUs)",
-        .options = {{
-            .key = "maximum",
-            .label = "Show the fastest core instead of the average",
-            .type = DeviceCatalog::PluginOption::Type::Bool,
-            .min = 0,
-            .max = 0,
-            .defaultValue = "false",
-        }},
-    }};
+    catalog.plugins = {
+        {
+            .name = "cpufreq",
+            .title = "CPU frequency",
+            .description = "CPU frequency (P-cores and E-cores on hybrid CPUs)",
+            .options =
+                {
+                    {
+                        .key = "maximum",
+                        .label = "Show the fastest core instead of the average",
+                        .type = DeviceCatalog::PluginOption::Type::Bool,
+                        .min = 0,
+                        .max = 0,
+                        .defaultValue = "false",
+                    },
+                },
+        },
+    };
     return catalog;
 }
 
@@ -289,7 +294,11 @@ private slots:
         child<QSpinBox>(dialog, "plugin.cpufreq.chartHeight")->setValue(12);
         child<QLineEdit>(dialog, "plugin.cpufreq.labels")->setText(QStringLiteral("p-cores=P"));
         const qk::core::PluginSettings expected{
-            {"chartHeight", "12"}, {"kept", "x"}, {"labels", "p-cores=P"}, {"maximum", "true"}};
+            {"chartHeight", "12"},
+            {"kept", "x"},
+            {"labels", "p-cores=P"},
+            {"maximum", "true"},
+        };
         QCOMPARE(dialog.config().pluginSettings.at("cpufreq"), expected);
         maximum->setChecked(false);
         QVERIFY(!dialog.config().pluginSettings.at("cpufreq").contains("maximum"));

@@ -456,11 +456,13 @@ private slots:
         PluginLoader loader;
         const auto plugin = loader.load("options");
         QVERIFY(plugin != nullptr);
-        for (const char* why :
-             {"option 0 ignored: key missing", "option 2 'good' ignored: key repeated",
-              "option 3 'range' ignored: min > max, or default not",
-              "option 4 'kind' ignored: unknown type",
-              "option 5 'interval' ignored: the key is the host's own"}) {
+        for (const char* why : {
+                 "option 0 ignored: key missing",
+                 "option 2 'good' ignored: key repeated",
+                 "option 3 'range' ignored: min > max, or default not",
+                 "option 4 'kind' ignored: unknown type",
+                 "option 5 'interval' ignored: the key is the host's own",
+             }) {
             QTest::ignoreMessage(
                 QtWarningMsg,
                 QRegularExpression(QStringLiteral("^qkrellm: plugin 'options': ") +

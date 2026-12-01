@@ -466,8 +466,8 @@ ConfigLoad loadConfig(const QSettings& settings)
         if (!key.startsWith(latin1(kPluginPrefix)) || slash < 0) {
             continue;
         }
-        constexpr auto prefix = static_cast<qsizetype>(kPluginPrefix.size());
-        const std::string name = key.mid(prefix, slash - prefix).toStdString();
+        constexpr auto kPrefix = static_cast<qsizetype>(kPluginPrefix.size());
+        const std::string name = key.mid(kPrefix, slash - kPrefix).toStdString();
         if (!isValidPluginName(name)) {
             continue;
         }
