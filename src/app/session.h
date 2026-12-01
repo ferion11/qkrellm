@@ -4,6 +4,7 @@
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
+#include "pluginhost/pluginloader.h"
 
 #include <QObject>
 #include <QPointer>
@@ -72,6 +73,7 @@ private:
 
     core::Config m_config;
     QString m_configPath;
+    pluginhost::PluginLoader m_plugins; ///< before m_sampler: libraries outlive the monitors
     core::MetricRegistry m_registry;
     core::Sampler m_sampler;
     std::unique_ptr<ui::MainWindow> m_window;

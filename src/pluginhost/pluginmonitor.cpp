@@ -42,30 +42,30 @@ bool knownFormat(std::uint32_t format)
 
 } // namespace
 
-std::unique_ptr<PluginMonitor> PluginMonitor::create(const PluginLoader::Loaded& plugin,
-                                                     core::MetricRegistry& registry,
-                                                     std::chrono::milliseconds tick)
+std::unique_ptr<PluginMonitor>
+PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
+                      core::MetricRegistry& registry, std::chrono::milliseconds tick)
 {
-    std::unique_ptr<PluginMonitor> monitor(new PluginMonitor(plugin, registry, tick));
+    const PluginLoader::Loaded& p = *plugin;
+    std::unique_ptr<PluginMonitor> monitor(new PluginMonitor(std::move(plugin), registry, tick));
     monitor->m_phase = Phase::Create;
-    const qk_status status =
-        plugin.descriptor->create(&monitor->m_host, nullptr, &monitor->m_instance);
+    const qk_status status = p.descriptor->create(&monitor->m_host, nullptr, &monitor->m_instance);
     monitor->m_phase = Phase::Idle;
     if (status != QK_OK || monitor->m_instance == nullptr) {
         monitor->m_instance = nullptr; // nothing to destroy
-        qWarning("qkrellm: plugin '%s': create() failed", plugin.name.c_str());
+        qWarning("qkrellm: plugin '%s': create() failed", p.name.c_str());
         return nullptr;
     }
     if (monitor->m_rows.empty()) {
-        qWarning("qkrellm: plugin '%s': declares no rows", plugin.name.c_str());
+        qWarning("qkrellm: plugin '%s': declares no rows", p.name.c_str());
         return nullptr;
     }
     return monitor;
 }
 
-PluginMonitor::PluginMonitor(const PluginLoader::Loaded& plugin, core::MetricRegistry& registry,
-                             std::chrono::milliseconds tick)
-    : m_plugin(&plugin)
+PluginMonitor::PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
+                             core::MetricRegistry& registry, std::chrono::milliseconds tick)
+    : m_plugin(std::move(plugin))
     , m_registry(&registry)
 {
     m_host = {
@@ -80,7 +80,7 @@ PluginMonitor::PluginMonitor(const PluginLoader::Loaded& plugin, core::MetricReg
         .plugin_dir = &hostPluginDir,
     };
     const auto tickMs = std::max<std::int64_t>(tick.count(), 1);
-    const auto period = static_cast<std::int64_t>(plugin.descriptor->period_ms);
+    const auto period = static_cast<std::int64_t>(m_plugin->descriptor->period_ms);
     m_periodTicks =
         static_cast<int>(std::clamp<std::int64_t>((period + (tickMs / 2)) / tickMs, 1, 24 * 3600));
 }

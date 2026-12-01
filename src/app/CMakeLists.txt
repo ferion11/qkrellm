@@ -11,7 +11,7 @@ add_library(qkrellm_app STATIC
     windowsetup.h
     x11windowstate.cpp
     x11windowstate.h)
-target_link_libraries(qkrellm_app PUBLIC qkrellm_ui)
+target_link_libraries(qkrellm_app PUBLIC qkrellm_ui qkrellm_pluginhost)
 # App icon for the window and the tray, pre-rendered from packaging/*.svg (no QtSvg).
 qt_add_resources(qkrellm_app "qkrellm_icons"
     PREFIX "/qkrellm/icons"

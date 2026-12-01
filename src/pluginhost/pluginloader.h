@@ -9,8 +9,8 @@
 
 namespace qk::pluginhost {
 
-/// Finds plugins by name (<dir>/<name>.so) and dlopens them. Libraries stay loaded until
-/// the loader is destroyed, so it must outlive every PluginMonitor made from it.
+/// Finds plugins by name (<dir>/<name>.so) and dlopens them. A library stays loaded while
+/// the loader or anything holding its Loaded pointer (a PluginMonitor) is alive.
 /// Search path, first match wins: $QKRELLM_PLUGIN_PATH (':'-separated),
 /// $XDG_DATA_HOME/qkrellm/plugins, <executable dir>/../<libdir>/qkrellm/plugins.
 /// Constructing one touches no file: nothing happens until load().
@@ -33,14 +33,14 @@ public:
 
     /// The loaded plugin, or nullptr after one warning ("qkrellm: plugin 'x': ...") when it
     /// is missing or invalid (later calls for the same name return nullptr silently).
-    [[nodiscard]] const Loaded* load(const std::string& name);
+    [[nodiscard]] std::shared_ptr<const Loaded> load(const std::string& name);
 
     /// The directories searched, in order (existing or not).
     [[nodiscard]] static std::vector<std::string> searchPath();
 
 private:
     struct Library;
-    std::vector<std::unique_ptr<Library>> m_libraries;
+    std::vector<std::shared_ptr<Library>> m_libraries;
     std::vector<std::string> m_failed;
 };
 

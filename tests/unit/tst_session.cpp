@@ -85,6 +85,24 @@ private slots:
         QCOMPARE(session.registry().history(*busy).size(), before);
     }
 
+    void applyKeepsPluginRows()
+    {
+        Config c = onlyKinds({PanelKind::Cpu});
+        c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
+        AppSession session(c, QString());
+        QCOMPARE(session.window().panels().back()->label(), QStringLiteral("Hello"));
+        session.sampler().tick();
+        session.sampler().tick();
+        const auto hello = session.registry().find("plugin.example-hello.0");
+        QVERIFY(hello);
+        QCOMPARE(session.registry().history(*hello).size(), std::size_t{2});
+        session.apply(c);
+        QCOMPARE(session.window().panels().back()->label(), QStringLiteral("Hello"));
+        QCOMPARE(session.registry().find("plugin.example-hello.0"), hello);
+        session.sampler().tick();
+        QCOMPARE(session.registry().history(*hello).size(), std::size_t{3}); // history kept
+    }
+
     void applyManyTimesDoesNotGrow()
     {
         if constexpr (!qk::test::AllocProbe::kAvailable) {

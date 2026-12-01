@@ -100,17 +100,17 @@ std::vector<std::string> PluginLoader::searchPath()
     return dirs;
 }
 
-const PluginLoader::Loaded* PluginLoader::load(const std::string& name)
+std::shared_ptr<const PluginLoader::Loaded> PluginLoader::load(const std::string& name)
 {
     for (const auto& lib : m_libraries) {
         if (lib->loaded.name == name) {
-            return &lib->loaded;
+            return {lib, &lib->loaded};
         }
     }
     if (std::ranges::find(m_failed, name) != m_failed.end()) {
         return nullptr;
     }
-    const auto failure = [&](const std::string& why) -> const Loaded* {
+    const auto failure = [&](const std::string& why) -> std::shared_ptr<const Loaded> {
         qWarning("qkrellm: plugin '%s': %s", name.c_str(), why.c_str());
         m_failed.push_back(name);
         return nullptr;
@@ -133,7 +133,7 @@ const PluginLoader::Loaded* PluginLoader::load(const std::string& name)
         }
         return failure("not found (searched " + searched + ")");
     }
-    auto lib = std::make_unique<Library>();
+    auto lib = std::make_shared<Library>();
     const std::string path = dir + '/' + name + ".so";
     lib->handle = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (lib->handle == nullptr) {
@@ -151,8 +151,8 @@ const PluginLoader::Loaded* PluginLoader::load(const std::string& name)
         return failure(problem);
     }
     lib->loaded = {.name = name, .dir = dir, .descriptor = descriptor};
-    m_libraries.push_back(std::move(lib));
-    return &m_libraries.back()->loaded;
+    m_libraries.push_back(lib);
+    return {lib, &lib->loaded};
 }
 
 } // namespace qk::pluginhost

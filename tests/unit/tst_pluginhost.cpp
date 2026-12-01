@@ -36,14 +36,14 @@ private slots:
     void loadsExample()
     {
         PluginLoader loader;
-        const auto* plugin = loader.load("example-hello");
+        const auto plugin = loader.load("example-hello");
         QVERIFY(plugin != nullptr);
         QCOMPARE(plugin->name, std::string("example-hello"));
         QVERIFY(!plugin->dir.empty());
-        QCOMPARE(loader.load("example-hello"), plugin); // cached
+        QCOMPARE(loader.load("example-hello").get(), plugin.get()); // cached
         MetricRegistry registry(8);
         QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
-        const auto monitor = PluginMonitor::create(*plugin, registry, kTick);
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick);
         QVERIFY(monitor);
         QCOMPARE(monitor->rows().size(), std::size_t{1});
         QCOMPARE(monitor->rows()[0].label, std::string("Hello"));
@@ -87,24 +87,24 @@ private slots:
         PluginLoader loader;
         MetricRegistry registry(8);
         for (const char* name : {"create-fails", "no-rows"}) {
-            const auto* plugin = loader.load(name);
+            const auto plugin = loader.load(name);
             QVERIFY(plugin != nullptr);
             QTest::ignoreMessage(
                 QtWarningMsg,
                 QRegularExpression(QStringLiteral("^qkrellm: plugin '%1': (create\\(\\) failed|"
                                                   "declares no rows)")
                                        .arg(QLatin1StringView(name))));
-            QVERIFY(PluginMonitor::create(*plugin, registry, kTick) == nullptr);
+            QVERIFY(PluginMonitor::create(plugin, registry, kTick) == nullptr);
         }
     }
 
     void errorsGiveNaNAndOneWarning()
     {
         PluginLoader loader;
-        const auto* plugin = loader.load("errors");
+        const auto plugin = loader.load("errors");
         QVERIFY(plugin != nullptr);
         MetricRegistry registry(64);
-        const auto monitor = PluginMonitor::create(*plugin, registry, kTick);
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick);
         QVERIFY(monitor);
         QCOMPARE(monitor->periodTicks(), 3); // 2500 ms at 1 s, rounded
         QTest::ignoreMessage(QtWarningMsg,
@@ -123,11 +123,11 @@ private slots:
     void periodOfOneTickAtLeast()
     {
         PluginLoader loader;
-        const auto* plugin = loader.load("example-hello");
+        const auto plugin = loader.load("example-hello");
         QVERIFY(plugin != nullptr);
         MetricRegistry registry(8);
         QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
-        const auto fast = PluginMonitor::create(*plugin, registry, std::chrono::seconds(5));
+        const auto fast = PluginMonitor::create(plugin, registry, std::chrono::seconds(5));
         QVERIFY(fast);
         QCOMPARE(fast->periodTicks(), 1); // 1000 ms at a 5 s tick
     }
@@ -138,11 +138,11 @@ private slots:
             QSKIP("allocation probe needs glibc and no AddressSanitizer");
         }
         PluginLoader loader;
-        const auto* plugin = loader.load("example-hello");
+        const auto plugin = loader.load("example-hello");
         QVERIFY(plugin != nullptr);
         MetricRegistry registry(64);
         QTest::ignoreMessage(QtInfoMsg, "qkrellm: plugin 'example-hello': example-hello: created");
-        const auto monitor = PluginMonitor::create(*plugin, registry, kTick);
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick);
         QVERIFY(monitor);
         monitor->sample(); // warm-up
         qk::test::AllocProbe::start();
@@ -150,6 +150,25 @@ private slots:
             monitor->sample();
         }
         QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
+    }
+
+    void monitorKeepsLibraryLoaded()
+    {
+        // A monitor may outlive its loader (declaration order in a caller): the library
+        // must stay mapped until the monitor is gone.
+        std::unique_ptr<PluginMonitor> monitor;
+        MetricRegistry registry(8);
+        {
+            PluginLoader loader;
+            const auto plugin = loader.load("example-hello");
+            QVERIFY(plugin != nullptr);
+            QTest::ignoreMessage(QtInfoMsg,
+                                 "qkrellm: plugin 'example-hello': example-hello: created");
+            monitor = PluginMonitor::create(plugin, registry, kTick);
+        }
+        QVERIFY(monitor);
+        monitor->sample();
+        monitor.reset(); // destroy() still callable
     }
 
     void nothingLoadedUntilAsked()

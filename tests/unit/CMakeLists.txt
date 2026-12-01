@@ -129,4 +129,9 @@ if(QKRELLM_BUILD_PLUGINS)
     add_dependencies(tst_pluginhost qkrellm_example_hello ${QK_TEST_PLUGINS})
     set_tests_properties(unit.tst_pluginhost PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
+    foreach(test tst_layout tst_session)
+        add_dependencies(${test} qkrellm_example_hello)
+        set_tests_properties(unit.${test} PROPERTIES ENVIRONMENT
+            "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins")
+    endforeach()
 endif()

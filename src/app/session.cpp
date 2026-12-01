@@ -49,7 +49,7 @@ AppSession::AppSession(core::Config config, QString configPath, QObject* parent)
           m_registry, themeFor(m_config),
           ui::makeTextRenderer(m_config, qGuiApp->devicePixelRatio())))
 {
-    buildLayout(m_config, m_registry, m_sampler, *m_window);
+    buildLayout(m_config, m_registry, m_sampler, *m_window, &m_plugins);
     connect(&m_sampler, &core::Sampler::sampled, m_window.get(), &ui::MainWindow::refresh);
     applyWindowOptions(*m_window, m_config.window);
     m_menu = createAppMenu(m_window.get(), [this] { emit preferencesRequested(); });
@@ -141,7 +141,7 @@ void AppSession::apply(core::Config config)
     m_window->clearPanels();
     m_window->setTheme(themeFor(config));
     m_window->setTextRenderer(ui::makeTextRenderer(config, m_window->devicePixelRatioF()));
-    buildLayout(config, m_registry, m_sampler, *m_window);
+    buildLayout(config, m_registry, m_sampler, *m_window, &m_plugins);
     m_window->adjustSize(); // the theme's panel width or the font may change the size
 
     const bool visible = m_window->isVisible();

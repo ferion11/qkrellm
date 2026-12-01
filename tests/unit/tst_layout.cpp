@@ -4,6 +4,7 @@
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
+#include "pluginhost/pluginloader.h"
 #include "ui/chartwidget.h"
 #include "ui/mainwindow.h"
 #include "ui/panel.h"
@@ -214,6 +215,43 @@ private slots:
         QVERIFY(registry2.find("wifi.level"));
     }
 
+    void pluginRows()
+    {
+        qk::pluginhost::PluginLoader loader;
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = defaultConfig();
+        c.plugins = {{.name = "example-hello", .after = PanelKind::Host}};
+        const auto result = buildLayout(c, registry, sampler, window, &loader);
+        QCOMPARE(result.plugins, std::vector<std::string>{"example-hello"});
+        QVERIFY(window.panels().size() >= 3);
+        QCOMPARE(window.panels()[1]->label(), QStringLiteral("Hello")); // right after host
+        QCOMPARE(window.panels()[1]->valueFormat(), qk::ui::ValueFormat::Number);
+        sampler.tick();
+        QCOMPARE(registry.history(*registry.find("plugin.example-hello.0")).latest(), 1.0F);
+
+        // At the top (after = nullopt) and after a disabled kind (still placed).
+        MetricRegistry registry2(256);
+        Sampler sampler2(std::chrono::milliseconds(1000));
+        MainWindow window2(registry2);
+        c.plugins = {{.name = "example-hello", .after = std::nullopt}};
+        buildLayout(c, registry2, sampler2, window2, &loader);
+        QCOMPARE(window2.panels()[0]->label(), QStringLiteral("Hello"));
+    }
+
+    void defaultConfigLoadsNoPlugin()
+    {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("plugin")));
+        qk::pluginhost::PluginLoader loader;
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        const auto result = buildLayout(defaultConfig(), registry, sampler, window, &loader);
+        QVERIFY(result.plugins.empty());
+        QVERIFY(!registry.find("plugin.example-hello.0"));
+    }
+
     void configBuiltLayoutDoesNotAllocate()
     {
         if constexpr (!qk::test::AllocProbe::kAvailable) {
@@ -222,7 +260,9 @@ private slots:
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
         MainWindow window(registry); // hidden: measures our refresh code, not Qt's painting
+        qk::pluginhost::PluginLoader loader;
         Config c = defaultConfig();
+        c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
         auto& cpu = c.panel(PanelKind::Cpu);
         cpu.perCpu = true;
         cpu.chartHeight = 10;
@@ -238,7 +278,7 @@ private slots:
         c.panel(PanelKind::Mem).showTotal = false;
         c.dateFormat = "ddd d MMM";
         c.timeFormat = "h:mm:ss AP";
-        buildLayout(c, registry, sampler, window);
+        buildLayout(c, registry, sampler, window, &loader);
         // Warm-up: the first ticks open files lazily and run the missing-sensor rediscovery
         // (hwmon tick 0); the next one is at tick kRetryTicks (30), outside the window.
         for (int i = 0; i < 2; ++i) {

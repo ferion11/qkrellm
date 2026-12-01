@@ -34,9 +34,9 @@ public:
     };
 
     /// nullptr after one warning when create() fails or declares no row.
-    [[nodiscard]] static std::unique_ptr<PluginMonitor> create(const PluginLoader::Loaded& plugin,
-                                                               core::MetricRegistry& registry,
-                                                               std::chrono::milliseconds tick);
+    [[nodiscard]] static std::unique_ptr<PluginMonitor>
+    create(std::shared_ptr<const PluginLoader::Loaded> plugin, core::MetricRegistry& registry,
+           std::chrono::milliseconds tick);
     ~PluginMonitor() override;
     PluginMonitor(const PluginMonitor&) = delete;
     PluginMonitor& operator=(const PluginMonitor&) = delete;
@@ -52,15 +52,15 @@ public:
 private:
     enum class Phase : std::uint8_t { Idle, Create, Sample };
 
-    PluginMonitor(const PluginLoader::Loaded& plugin, core::MetricRegistry& registry,
-                  std::chrono::milliseconds tick);
+    PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
+                  core::MetricRegistry& registry, std::chrono::milliseconds tick);
 
     static void hostLog(void* ctx, qk_log_level level, const char* message) noexcept;
     static std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept;
     static void hostPush(void* ctx, std::int32_t row, double value) noexcept;
     static const char* hostPluginDir(void* ctx) noexcept;
 
-    const PluginLoader::Loaded* m_plugin;
+    std::shared_ptr<const PluginLoader::Loaded> m_plugin; ///< keeps the library loaded
     core::MetricRegistry* m_registry;
     qk_host_api m_host{};
     void* m_instance = nullptr;

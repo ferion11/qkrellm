@@ -13,6 +13,8 @@
 #include "core/monitors/systemmonitor.h"
 #include "core/monitors/wifimonitor.h"
 #include "core/sampler.h"
+#include "pluginhost/pluginloader.h"
+#include "pluginhost/pluginmonitor.h"
 #include "ui/mainwindow.h"
 #include "ui/textformat.h"
 
@@ -582,24 +584,99 @@ void Builder::addUptime()
     });
 }
 
+ui::ValueFormat valueFormatOf(std::uint32_t format)
+{
+    switch (format) {
+    case QK_FORMAT_PERCENT:
+        return ui::ValueFormat::Percent;
+    case QK_FORMAT_CELSIUS:
+        return ui::ValueFormat::Celsius;
+    case QK_FORMAT_RPM:
+        return ui::ValueFormat::Rpm;
+    case QK_FORMAT_BYTES:
+    case QK_FORMAT_BYTES_PER_SECOND:
+        return ui::ValueFormat::Bytes;
+    case QK_FORMAT_HERTZ:
+        return ui::ValueFormat::Hertz;
+    case QK_FORMAT_MILLISECONDS:
+        return ui::ValueFormat::Milliseconds;
+    case QK_FORMAT_DBM:
+        return ui::ValueFormat::Dbm;
+    default:
+        return ui::ValueFormat::Number;
+    }
+}
+
+/// Loads, creates and shows the plugins placed after `after`; their monitors go to
+/// `sampler`. Returns the number of panels added.
+std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> after,
+                         pluginhost::PluginLoader& loader, MetricRegistry& registry,
+                         core::Sampler& sampler, ui::MainWindow& window, LayoutResult& result)
+{
+    std::size_t added = 0;
+    for (const core::PluginPlacement& placement : config.plugins) {
+        if (placement.after != after) {
+            continue;
+        }
+        const auto plugin = loader.load(placement.name);
+        if (plugin == nullptr) {
+            continue;
+        }
+        auto monitor = pluginhost::PluginMonitor::create(plugin, registry, sampler.interval());
+        if (!monitor) {
+            continue;
+        }
+        for (const auto& row : monitor->rows()) {
+            ui::PanelSpec spec{
+                .label = QString::fromStdString(row.label),
+                .valueMetric = row.metric,
+                .valueFormat = valueFormatOf(row.format),
+            };
+            if (row.chart) {
+                spec.series = {
+                    ui::ChartSeries{.metric = row.metric, .color = window.theme().seriesPrimary}};
+                spec.chartScale = row.chartMax > 0.0 ? ui::ChartScale::Fixed : ui::ChartScale::Auto;
+                spec.chartMaximum = row.chartMax > 0.0 ? row.chartMax : 1.0;
+            }
+            window.addPanel(std::move(spec));
+            ++added;
+        }
+        result.plugins.push_back(placement.name);
+        sampler.addMonitor(std::move(monitor));
+    }
+    return added;
+}
+
 } // namespace
 
 LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& registry,
-                         core::Sampler& sampler, ui::MainWindow& window)
+                         core::Sampler& sampler, ui::MainWindow& window,
+                         pluginhost::PluginLoader* plugins)
 {
     Builder builder(config, registry, window);
     LayoutResult result;
+    const bool withPlugins = plugins != nullptr && !config.plugins.empty();
+    if (withPlugins) {
+        result.panelCount +=
+            buildPlugins(config, std::nullopt, *plugins, registry, sampler, window, result);
+    }
     std::array<bool, core::kPanelKindCount> done{};
     for (const PanelKind kind : config.order) {
         // A Config built by hand (the preferences) may repeat a kind: build it once.
         bool& seen = done.at(static_cast<std::size_t>(kind));
-        if (seen || !config.panel(kind).enabled) {
+        if (seen) {
             continue;
         }
         seen = true;
-        if (const std::size_t added = builder.build(kind, config.panel(kind)); added > 0) {
-            result.built.push_back(kind);
-            result.panelCount += added;
+        if (config.panel(kind).enabled) {
+            if (const std::size_t added = builder.build(kind, config.panel(kind)); added > 0) {
+                result.built.push_back(kind);
+                result.panelCount += added;
+            }
+        }
+        if (withPlugins) { // placed after this kind, shown or not
+            result.panelCount +=
+                buildPlugins(config, kind, *plugins, registry, sampler, window, result);
         }
     }
     builder.handOver(sampler);
