@@ -9,6 +9,9 @@
 #include <array>
 
 class QCheckBox;
+class QComboBox;
+class QFontComboBox;
+class QLabel;
 class QLineEdit;
 class QListWidget;
 class QSpinBox;
@@ -65,6 +68,14 @@ private:
     QCheckBox* m_skipTaskbar = nullptr;
     QCheckBox* m_alwaysOnTop = nullptr;
     QCheckBox* m_trayIcon = nullptr;
+    QComboBox* m_theme = nullptr;
+    QComboBox* m_font = nullptr;
+    QFontComboBox* m_fontFamily = nullptr;
+    bool m_fontFamilyChosen = false; ///< the user picked a family (else keep the configured one)
+    QSpinBox* m_fontSize = nullptr;
+    QLineEdit* m_dateFormat = nullptr;
+    QLineEdit* m_timeFormat = nullptr;
+    QLabel* m_clockPreview = nullptr;
     std::array<KindWidgets, core::kPanelKindCount> m_kinds{};
 };
 

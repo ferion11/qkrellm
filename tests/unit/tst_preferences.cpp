@@ -4,7 +4,10 @@
 #include "ui/preferencesdialog.h"
 
 #include <QCheckBox>
+#include <QComboBox>
+#include <QDate>
 #include <QDialogButtonBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QObject>
@@ -48,6 +51,10 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 
 bool sameConfig(const Config& a, const Config& b)
 {
+    if (a.theme != b.theme || a.font != b.font || a.fontFamily != b.fontFamily ||
+        a.fontSize != b.fontSize || a.dateFormat != b.dateFormat || a.timeFormat != b.timeFormat) {
+        return false;
+    }
     if (a.order != b.order || a.window.decorations != b.window.decorations ||
         a.window.skipTaskbar != b.window.skipTaskbar ||
         a.window.alwaysOnTop != b.window.alwaysOnTop || a.window.trayIcon != b.window.trayIcon) {
@@ -204,6 +211,35 @@ private slots:
         QVERIFY(spy.at(0).at(0).value<Config>().window.alwaysOnTop);
         buttons->button(QDialogButtonBox::Cancel)->click();
         QCOMPARE(spy.count(), 1);
+    }
+
+    void themeFontClock()
+    {
+        PreferencesDialog dialog(defaultConfig(), fixtureCatalog());
+        auto* theme = child<QComboBox>(dialog, "theme");
+        theme->setCurrentIndex(theme->findData(QStringLiteral("light")));
+        auto* font = child<QComboBox>(dialog, "font");
+        font->setCurrentIndex(font->findData(QStringLiteral("system")));
+        child<QSpinBox>(dialog, "fontSize")->setValue(12);
+        child<QLineEdit>(dialog, "dateFormat")->setText(QStringLiteral("yyyy-MM-dd"));
+        const Config c = dialog.config();
+        QCOMPARE(c.theme, std::string("light"));
+        QCOMPARE(c.font, qk::core::FontKind::System);
+        QCOMPARE(c.fontSize, 12);
+        QCOMPARE(c.dateFormat, std::string("yyyy-MM-dd"));
+        const QString preview = child<QLabel>(dialog, "clockPreview")->text();
+        QVERIFY2(preview.contains(QDate::currentDate().toString(QStringLiteral("yyyy-MM-dd"))),
+                 qPrintable(preview));
+    }
+
+    void missingThemeKept()
+    {
+        Config start = defaultConfig();
+        start.theme = "gone";
+        const PreferencesDialog dialog(start, fixtureCatalog());
+        QVERIFY(
+            child<QComboBox>(dialog, "theme")->currentText().contains(QStringLiteral("missing")));
+        QCOMPARE(dialog.config().theme, std::string("gone"));
     }
 };
 

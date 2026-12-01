@@ -4,11 +4,16 @@
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
+#include "ui/bitmaptextrenderer.h"
+#include "ui/chartwidget.h"
 #include "ui/mainwindow.h"
+#include "ui/panel.h"
 #include "ui/preferencesdialog.h"
+#include "ui/systemfonttextrenderer.h"
 
 #include <QAction>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFile>
 #include <QGuiApplication>
 #include <QObject>
@@ -263,6 +268,42 @@ private slots:
         buttons->button(QDialogButtonBox::Ok)->click();
         QCoreApplication::processEvents();
         QVERIFY(session.preferences() == nullptr || !session.preferences()->isVisible());
+    }
+
+    void applyThemeResizes()
+    {
+        QTemporaryDir data;
+        QVERIFY(QDir(data.path()).mkpath(QStringLiteral("qkrellm/themes/wide")));
+        {
+            QFile f(data.filePath(QStringLiteral("qkrellm/themes/wide/theme.ini")));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[Sizes]\npanelWidth=120\nchartHeight=20\n");
+        }
+        qputenv("XDG_DATA_HOME", data.path().toLocal8Bit());
+        AppSession session(onlyKinds({PanelKind::Cpu}), QString());
+        QVERIFY(session.window().sizeHint().width() < 120);
+        Config c = onlyKinds({PanelKind::Cpu});
+        c.theme = "wide";
+        session.apply(c);
+        QVERIFY(session.window().sizeHint().width() >= 120);
+        QCOMPARE(session.window().theme().panelWidth, 120);
+        QCOMPARE(session.window().panels().front()->chart()->sizeHint().height(), 20);
+        qunsetenv("XDG_DATA_HOME");
+    }
+
+    void applyFontRoundTrip()
+    {
+        AppSession session(onlyKinds({PanelKind::Cpu}), QString());
+        QVERIFY(dynamic_cast<const qk::ui::BitmapTextRenderer*>(&session.window().textRenderer()));
+        Config c = onlyKinds({PanelKind::Cpu});
+        c.font = qk::core::FontKind::System;
+        c.fontSize = 12;
+        session.apply(c);
+        QVERIFY(
+            dynamic_cast<const qk::ui::SystemFontTextRenderer*>(&session.window().textRenderer()));
+        session.apply(onlyKinds({PanelKind::Cpu}));
+        QVERIFY(dynamic_cast<const qk::ui::BitmapTextRenderer*>(&session.window().textRenderer()));
+        QCOMPARE(session.window().panels().size(), std::size_t{1});
     }
 };
 

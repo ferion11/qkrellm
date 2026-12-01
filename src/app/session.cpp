@@ -7,9 +7,11 @@
 #include "core/devicecatalog.h"
 #include "ui/mainwindow.h"
 #include "ui/preferencesdialog.h"
+#include "ui/themeloader.h"
 
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QMenu>
 #include <QMessageBox>
 #include <QSettings>
@@ -21,6 +23,17 @@
 namespace qk::app {
 
 namespace {
+
+/// The configured theme; problems (unknown name, bad keys) are logged, never fatal.
+ui::Theme themeFor(const core::Config& config)
+{
+    ui::ThemeLoad load = ui::themeNamed(config.theme);
+    for (const std::string& warning : load.warnings) {
+        qWarning("qkrellm: theme: %s", warning.c_str());
+    }
+    return load.theme;
+}
+
 // Enough history for a chart a few hundred pixels wide (one sample per pixel column).
 constexpr std::size_t kHistoryLength = 256;
 constexpr std::chrono::milliseconds kSampleInterval{1000};
@@ -32,7 +45,9 @@ AppSession::AppSession(core::Config config, QString configPath, QObject* parent)
     , m_configPath(std::move(configPath))
     , m_registry(kHistoryLength)
     , m_sampler(kSampleInterval)
-    , m_window(std::make_unique<ui::MainWindow>(m_registry))
+    , m_window(std::make_unique<ui::MainWindow>(
+          m_registry, themeFor(m_config),
+          ui::makeTextRenderer(m_config, qGuiApp->devicePixelRatio())))
 {
     buildLayout(m_config, m_registry, m_sampler, *m_window);
     connect(&m_sampler, &core::Sampler::sampled, m_window.get(), &ui::MainWindow::refresh);
@@ -124,7 +139,10 @@ void AppSession::apply(core::Config config)
     m_sampler.stop();
     m_sampler.clearMonitors();
     m_window->clearPanels();
+    m_window->setTheme(themeFor(config));
+    m_window->setTextRenderer(ui::makeTextRenderer(config, m_window->devicePixelRatioF()));
     buildLayout(config, m_registry, m_sampler, *m_window);
+    m_window->adjustSize(); // the theme's panel width or the font may change the size
 
     const bool visible = m_window->isVisible();
     const QPoint position = m_window->pos();

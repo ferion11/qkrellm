@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/preferencesdialog.h"
 
+#include "core/clockformat.h"
+#include "ui/themeloader.h"
+
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFontComboBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -17,6 +22,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <ctime>
 #include <utility>
 
 namespace qk::ui {
@@ -226,6 +232,76 @@ QWidget* PreferencesDialog::generalPage()
     m_skipTaskbar = check("skipTaskbar", tr("Keep out of the taskbar"), w.skipTaskbar);
     m_alwaysOnTop = check("alwaysOnTop", tr("Always on top"), w.alwaysOnTop);
     m_trayIcon = check("trayIcon", tr("Tray icon"), w.trayIcon);
+
+    auto* look = new QFormLayout;
+    m_theme = new QComboBox;
+    m_theme->setObjectName(QStringLiteral("theme"));
+    for (const std::string& name : themeNames()) {
+        m_theme->addItem(QString::fromStdString(name), QString::fromStdString(name));
+    }
+    const QString current = QString::fromStdString(m_original.theme);
+    if (m_theme->findData(current) < 0) { // deleted user theme: keep it, marked
+        m_theme->addItem(current + tr(" (missing)"), current);
+    }
+    m_theme->setCurrentIndex(m_theme->findData(current));
+    look->addRow(tr("Theme:"), m_theme);
+
+    m_font = new QComboBox;
+    m_font->setObjectName(QStringLiteral("font"));
+    m_font->addItem(tr("Bitmap (light, fixed size)"), QStringLiteral("bitmap"));
+    m_font->addItem(tr("System font"), QStringLiteral("system"));
+    m_font->setCurrentIndex(m_original.font == core::FontKind::System ? 1 : 0);
+    look->addRow(tr("Panel font:"), m_font);
+    m_fontFamily = new QFontComboBox;
+    m_fontFamily->setObjectName(QStringLiteral("fontFamily"));
+    if (!m_original.fontFamily.empty()) {
+        m_fontFamily->setCurrentFont(QFont(QString::fromStdString(m_original.fontFamily)));
+    }
+    connect(m_fontFamily, &QFontComboBox::currentFontChanged, this,
+            [this] { m_fontFamilyChosen = true; });
+    look->addRow(tr("Family:"), m_fontFamily);
+    m_fontSize = new QSpinBox;
+    m_fontSize->setObjectName(QStringLiteral("fontSize"));
+    m_fontSize->setRange(core::kMinFontSize, core::kMaxFontSize);
+    m_fontSize->setSuffix(tr(" px"));
+    m_fontSize->setValue(m_original.fontSize);
+    look->addRow(tr("Size:"), m_fontSize);
+    const auto systemFont = [this] {
+        const bool on = m_font->currentData().toString() == u"system";
+        m_fontFamily->setEnabled(on);
+        m_fontSize->setEnabled(on);
+    };
+    connect(m_font, &QComboBox::currentIndexChanged, this, systemFont);
+    systemFont();
+
+    m_dateFormat = new QLineEdit(QString::fromStdString(m_original.dateFormat));
+    m_dateFormat->setObjectName(QStringLiteral("dateFormat"));
+    m_timeFormat = new QLineEdit(QString::fromStdString(m_original.timeFormat));
+    m_timeFormat->setObjectName(QStringLiteral("timeFormat"));
+    m_clockPreview = new QLabel;
+    m_clockPreview->setObjectName(QStringLiteral("clockPreview"));
+    look->addRow(tr("Date format:"), m_dateFormat);
+    look->addRow(tr("Time format:"), m_timeFormat);
+    look->addRow(tr("Clock preview:"), m_clockPreview);
+    const auto preview = [this] {
+        const std::time_t now = std::time(nullptr);
+        std::tm local{};
+        ::localtime_r(&now, &local);
+        std::array<char16_t, 64> buffer{};
+        const auto show = [&](const QString& pattern) {
+            const std::size_t n = core::ClockFormat(pattern).format(local, buffer);
+            return QString(
+                reinterpret_cast<const QChar*>(
+                    buffer.data()), // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                static_cast<qsizetype>(n));
+        };
+        m_clockPreview->setText(show(m_dateFormat->text()) + QStringLiteral("   ") +
+                                show(m_timeFormat->text()));
+    };
+    connect(m_dateFormat, &QLineEdit::textChanged, this, preview);
+    connect(m_timeFormat, &QLineEdit::textChanged, this, preview);
+    preview();
+    layout->addLayout(look);
     return page;
 }
 
@@ -395,6 +471,19 @@ core::Config PreferencesDialog::config() const
     c.window.skipTaskbar = m_skipTaskbar->isChecked();
     c.window.alwaysOnTop = m_alwaysOnTop->isChecked();
     c.window.trayIcon = m_trayIcon->isChecked();
+    c.theme = m_theme->currentData().toString().toStdString();
+    c.font = m_font->currentData().toString() == u"system" ? core::FontKind::System
+                                                           : core::FontKind::Bitmap;
+    if (m_fontFamilyChosen) {
+        c.fontFamily = m_fontFamily->currentFont().family().toStdString();
+    }
+    c.fontSize = m_fontSize->value();
+    const auto format = [](const QLineEdit* edit, const std::string& fallback) {
+        const QString text = edit->text();
+        return text.trimmed().isEmpty() ? fallback : text.toStdString();
+    };
+    c.dateFormat = format(m_dateFormat, core::Config{}.dateFormat);
+    c.timeFormat = format(m_timeFormat, core::Config{}.timeFormat);
 
     for (std::size_t i = 0; i < core::kPanelKindCount; ++i) {
         const KindWidgets& k = m_kinds.at(i);

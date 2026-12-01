@@ -53,6 +53,7 @@ public:
     [[nodiscard]] const std::vector<Panel*>& panels() const { return m_panels; }
 
     [[nodiscard]] const Theme& theme() const { return m_theme; }
+    [[nodiscard]] const TextRenderer& textRenderer() const { return *m_text; }
 
 public slots:
     /// Repaints every panel; connect to Sampler::sampled.
