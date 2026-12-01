@@ -55,8 +55,8 @@ const char* descriptorProblem(const qk_plugin_descriptor* d)
     if (d->create == nullptr || d->sample == nullptr || d->destroy == nullptr) {
         return "descriptor without create, sample or destroy";
     }
-    if (d->flags != 0) {
-        return "unknown descriptor flags";
+    if (d->flags != 0 || d->reserved0 != 0) {
+        return "unknown descriptor flags or reserved0 set";
     }
     return nullptr;
 }
@@ -103,7 +103,7 @@ std::vector<std::string> PluginLoader::searchPath()
                        .toStdString());
     if (QCoreApplication::instance() != nullptr) {
         dirs.push_back((QCoreApplication::applicationDirPath() +
-                        QStringLiteral("/../" QK_PLUGIN_LIBDIR "/qkrellm/plugins"))
+                        QStringLiteral("/" QK_PLUGIN_LIBDIR "/qkrellm/plugins"))
                            .toStdString());
     }
     return dirs;
@@ -111,6 +111,7 @@ std::vector<std::string> PluginLoader::searchPath()
 
 std::shared_ptr<const PluginLoader::Loaded> PluginLoader::load(const std::string& name)
 {
+    ++m_lookups;
     for (const auto& lib : m_libraries) {
         if (lib->loaded.name == name) {
             return {lib, &lib->loaded};
@@ -159,7 +160,12 @@ std::shared_ptr<const PluginLoader::Loaded> PluginLoader::load(const std::string
     if (const char* problem = descriptorProblem(descriptor); problem != nullptr) {
         return failure(problem);
     }
-    lib->loaded = {.name = name, .dir = dir, .descriptor = descriptor};
+    std::string absolute = dir;
+    if (char* real = ::realpath(dir.c_str(), nullptr); real != nullptr) {
+        absolute = real;
+        std::free(real); // NOLINT(cppcoreguidelines-no-malloc): realpath allocates with malloc
+    }
+    lib->loaded = {.name = name, .dir = std::move(absolute), .descriptor = descriptor};
     m_libraries.push_back(lib);
     return {lib, &lib->loaded};
 }

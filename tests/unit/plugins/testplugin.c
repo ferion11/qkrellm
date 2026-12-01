@@ -1,8 +1,25 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Misbehaving plugins for tst_pluginhost, one per VARIANT (compile definition):
- *   1 bad-version   2 no-entry   3 null-sample   4 create-fails   5 no-rows   6 errors */
+/* Misbehaving plugins for tst_pluginhost, one per VARIANT (compile definition, see
+ * CMakeLists.txt for the names):
+ *   1 bad-version     major + 1
+ *   2 no-entry        no qk_plugin_entry
+ *   3 null-sample     sample == NULL
+ *   4 create-fails    create returns QK_ERROR
+ *   5 no-rows         create declares no row
+ *   6 errors          sample: add_row (outside create), push to row 99, returns QK_ERROR
+ *   7 wrong-minor     minor + 1
+ *   8 reserved        descriptor reserved0 = 1
+ *   9 bad-rows        invalid rows (key, flags, reserved0, repeat) + push in create; 1 good
+ *  10 null-instance   create returns QK_OK with a NULL instance
+ *  11 rows-then-fail  adds a row, then fails
+ *  12 null-id         descriptor id == NULL
+ *  13 flags           descriptor flags = 1
+ *  14 thread          sample pushes from another thread, then pushes 1e300 / inf rows
+ */
 #include <qkrellm/plugin.h>
 
+#include <math.h>
+#include <pthread.h>
 #include <stdlib.h>
 
 /* C plugin naming (snake_case) and exported entry points by design. */
@@ -12,13 +29,33 @@ typedef struct test_instance
 {
     const qk_host_api* host;
     int32_t row;
+    int32_t big;
+    int32_t inf;
 } test_instance;
 
-static qk_status test_create(const qk_host_api* host, const qk_config* config, void** out)
+static int32_t add(const qk_host_api* host, const char* key, uint32_t flags, uint32_t reserved)
+{
+    const qk_row_desc row = {
+        .struct_size = sizeof(qk_row_desc),
+        .format = QK_FORMAT_HERTZ,
+        .flags = flags,
+        .reserved0 = reserved,
+        .chart_max = 0.0,
+        .label = "Test",
+        .key = key,
+    };
+    return host->add_row(host->host_ctx, &row);
+}
+
+static int32_t test_create(const qk_host_api* host, const qk_config* config, void** out)
 {
     (void)config;
     if (VARIANT == 4) {
         return QK_ERROR;
+    }
+    if (VARIANT == 10) {
+        *out = NULL;
+        return QK_OK;
     }
     test_instance* self = calloc(1, sizeof *self);
     if (self == NULL) {
@@ -26,27 +63,52 @@ static qk_status test_create(const qk_host_api* host, const qk_config* config, v
     }
     self->host = host;
     self->row = -1;
-    if (VARIANT != 5) {
-        const qk_row_desc row = {
-            .struct_size = sizeof(qk_row_desc),
-            .format = QK_FORMAT_HERTZ,
-            .flags = QK_ROW_CHART,
-            .reserved0 = 0,
-            .label = "Test",
-            .chart_max = 0.0,
-        };
-        self->row = host->add_row(host->host_ctx, &row);
+    if (VARIANT == 9) {
+        (void)add(host, "Bad Key", QK_ROW_CHART, 0);
+        (void)add(host, NULL, 0, 0);
+        (void)add(host, "flags", 0x80U, 0);
+        (void)add(host, "reserved", 0, 7);
+        self->row = add(host, "good", QK_ROW_CHART, 0);
+        (void)add(host, "good", 0, 0);              /* repeated key */
+        host->push(host->host_ctx, self->row, 1.0); /* not inside sample(): ignored */
+    } else if (VARIANT == 14) {
+        self->row = add(host, "test", 0, 0);
+        self->big = add(host, "big", 0, 0);
+        self->inf = add(host, "inf", 0, 0);
+    } else if (VARIANT != 5) {
+        self->row = add(host, "test", QK_ROW_CHART, 0);
+    }
+    if (VARIANT == 11) {
+        free(self);
+        return QK_ERROR;
     }
     *out = self;
     return QK_OK;
 }
 
-static qk_status test_sample(void* instance)
+static void* push_from_thread(void* arg)
+{
+    test_instance* self = arg;
+    self->host->push(self->host->host_ctx, self->row, 5.0);
+    return NULL;
+}
+
+static int32_t test_sample(void* instance)
 {
     test_instance* self = instance;
     if (VARIANT == 6) {
-        self->host->push(self->host->host_ctx, 99, 1.0); /* unknown row: ignored */
+        (void)add(self->host, "late", 0, 0);
+        self->host->push(self->host->host_ctx, 99, 1.0);
         return QK_ERROR;
+    }
+    if (VARIANT == 14) {
+        pthread_t thread = 0;
+        if (pthread_create(&thread, NULL, push_from_thread, self) == 0) {
+            pthread_join(thread, NULL);
+        }
+        self->host->push(self->host->host_ctx, self->big, 1e300);
+        self->host->push(self->host->host_ctx, self->inf, (double)INFINITY);
+        return QK_OK;
     }
     self->host->push(self->host->host_ctx, self->row, 1.0);
     return QK_OK;
@@ -60,14 +122,14 @@ static void test_destroy(void* instance)
 static const qk_plugin_descriptor test_descriptor = {
     .struct_size = sizeof(qk_plugin_descriptor),
     .abi_major = VARIANT == 1 ? QK_ABI_VERSION_MAJOR + 1 : QK_ABI_VERSION_MAJOR,
-    .abi_minor = QK_ABI_VERSION_MINOR,
-    .reserved0 = 0,
-    .id = "test.plugin",
+    .abi_minor = VARIANT == 7 ? QK_ABI_VERSION_MINOR + 1 : QK_ABI_VERSION_MINOR,
+    .reserved0 = VARIANT == 8 ? 1 : 0,
+    .id = VARIANT == 12 ? NULL : "test.plugin",
     .name = "Test",
     .version = "0",
     .description = "test",
     .period_ms = 2500,
-    .flags = 0,
+    .flags = VARIANT == 13 ? 1 : 0,
     .create = test_create,
     .sample = VARIANT == 3 ? NULL : test_sample,
     .destroy = test_destroy,
@@ -83,4 +145,5 @@ QK_PLUGIN_EXPORT const qk_plugin_descriptor* not_the_entry(void)
     return &test_descriptor;
 }
 #endif
+
 /* NOLINTEND(readability-identifier-naming,misc-use-internal-linkage) */

@@ -87,18 +87,21 @@ private slots:
 
     void applyKeepsPluginRows()
     {
+        if (!QK_HAVE_PLUGINS) {
+            QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
+        }
         Config c = onlyKinds({PanelKind::Cpu});
         c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
         AppSession session(c, QString());
         QCOMPARE(session.window().panels().back()->label(), QStringLiteral("Hello"));
         session.sampler().tick();
         session.sampler().tick();
-        const auto hello = session.registry().find("plugin.example-hello.0");
+        const auto hello = session.registry().find("plugin.example-hello.count");
         QVERIFY(hello);
         QCOMPARE(session.registry().history(*hello).size(), std::size_t{2});
         session.apply(c);
         QCOMPARE(session.window().panels().back()->label(), QStringLiteral("Hello"));
-        QCOMPARE(session.registry().find("plugin.example-hello.0"), hello);
+        QCOMPARE(session.registry().find("plugin.example-hello.count"), hello);
         session.sampler().tick();
         QCOMPARE(session.registry().history(*hello).size(), std::size_t{3}); // history kept
     }

@@ -531,7 +531,7 @@ bool saveConfig(const Config& config, QSettings& settings)
     }
     settings.setValue(kOrderKey, order);
     if (enabled.isEmpty()) {
-        settings.remove(QStringLiteral("plugins"));
+        settings.remove(kPluginsKey); // other keys of [plugins] are kept, like elsewhere
     } else {
         settings.setValue(kPluginsKey, enabled);
     }

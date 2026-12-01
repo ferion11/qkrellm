@@ -217,6 +217,9 @@ private slots:
 
     void pluginRows()
     {
+        if (!QK_HAVE_PLUGINS) {
+            QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
+        }
         qk::pluginhost::PluginLoader loader;
         MetricRegistry registry(256);
         Sampler sampler(std::chrono::milliseconds(1000));
@@ -229,7 +232,7 @@ private slots:
         QCOMPARE(window.panels()[1]->label(), QStringLiteral("Hello")); // right after host
         QCOMPARE(window.panels()[1]->valueFormat(), qk::ui::ValueFormat::Number);
         sampler.tick();
-        QCOMPARE(registry.history(*registry.find("plugin.example-hello.0")).latest(), 1.0F);
+        QCOMPARE(registry.history(*registry.find("plugin.example-hello.count")).latest(), 1.0F);
 
         // At the top (after = nullopt) and after a disabled kind (still placed).
         MetricRegistry registry2(256);
@@ -249,7 +252,8 @@ private slots:
         MainWindow window(registry);
         const auto result = buildLayout(defaultConfig(), registry, sampler, window, &loader);
         QVERIFY(result.plugins.empty());
-        QVERIFY(!registry.find("plugin.example-hello.0"));
+        QCOMPARE(loader.lookups(), std::size_t{0}); // nothing looked for, nothing loaded
+        QVERIFY(!registry.find("plugin.example-hello.count"));
     }
 
     void configBuiltLayoutDoesNotAllocate()
@@ -262,7 +266,9 @@ private slots:
         MainWindow window(registry); // hidden: measures our refresh code, not Qt's painting
         qk::pluginhost::PluginLoader loader;
         Config c = defaultConfig();
-        c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
+        if (QK_HAVE_PLUGINS) {
+            c.plugins = {{.name = "example-hello", .after = PanelKind::Cpu}};
+        }
         auto& cpu = c.panel(PanelKind::Cpu);
         cpu.perCpu = true;
         cpu.chartHeight = 10;

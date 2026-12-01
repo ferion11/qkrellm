@@ -2,6 +2,7 @@
 // Exercises the header-only C++ wrapper without dlopen.
 #include <qkrellm/plugin.hpp>
 
+#include <cstdint>
 #include <cstdio>
 #include <stdexcept>
 
@@ -9,7 +10,7 @@ namespace {
 
 int g_logCalls = 0; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables): test probe
 
-void testLog(void* /*ctx*/, qk_log_level /*level*/, const char* /*message*/)
+void testLog(void* /*ctx*/, std::uint32_t /*level*/, const char* /*message*/)
 {
     ++g_logCalls;
 }

@@ -10,4 +10,4 @@ qk_set_warnings(qkrellm_example_hello)
 
 install(TARGETS qkrellm_example_hello
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/qkrellm/plugins
-    COMPONENT examples) # not shipped in the AppImage (no plugin loader before M4)
+    COMPONENT examples) # an example: not shipped in the AppImage

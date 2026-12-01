@@ -16,6 +16,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <limits>
 
 using qk::core::MetricRegistry;
 using qk::pluginhost::PluginLoader;
@@ -94,7 +95,7 @@ private slots:
         QCOMPARE(monitor->rows()[0].format, std::uint32_t{QK_FORMAT_NUMBER});
         QVERIFY(!monitor->rows()[0].chart);
         QCOMPARE(registry.info(monitor->rows()[0].metric).id,
-                 std::string("plugin.example-hello.0"));
+                 std::string("plugin.example-hello.count"));
         monitor->sample();
         monitor->sample();
         QCOMPARE(registry.history(monitor->rows()[0].metric).size(), std::size_t{2});
@@ -111,6 +112,39 @@ private slots:
         QTest::newRow("sample") << "null-sample" << "without create, sample or destroy";
         QTest::newRow("missing") << "nonexistent" << "not found";
         QTest::newRow("name") << "../plugins/example-hello" << "invalid plugin name";
+        QTest::newRow("minor") << "wrong-minor" << "another plugin ABI version";
+        QTest::newRow("reserved") << "reserved" << "unknown descriptor flags or reserved0 set";
+        QTest::newRow("flags") << "flags" << "unknown descriptor flags or reserved0 set";
+        QTest::newRow("id") << "null-id" << "without id, name or version";
+    }
+
+    void rejectsNonElf()
+    {
+        QTemporaryDir dir;
+        QVERIFY(writeFile(dir.filePath(QStringLiteral("garbage.so")), "not an ELF file\n"));
+        const QByteArray saved = qgetenv("QKRELLM_PLUGIN_PATH");
+        qputenv("QKRELLM_PLUGIN_PATH", dir.path().toLocal8Bit());
+        PluginLoader loader;
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral("^qkrellm: plugin 'garbage': "
+                                                               "cannot load: ")));
+        const auto plugin = loader.load("garbage");
+        qputenv("QKRELLM_PLUGIN_PATH", saved);
+        QVERIFY(plugin == nullptr);
+    }
+
+    void retriesAfterForgetFailures()
+    {
+        PluginLoader loader;
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral(
+                                               "^qkrellm: plugin 'nonexistent': not found")));
+        QVERIFY(loader.load("nonexistent") == nullptr);
+        QVERIFY(loader.load("nonexistent") == nullptr); // silent
+        loader.forgetFailures();
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral(
+                                               "^qkrellm: plugin 'nonexistent': not found")));
+        QVERIFY(loader.load("nonexistent") == nullptr); // looked for (and reported) again
+        QCOMPARE(loader.lookups(), std::size_t{3});
     }
 
     void rejectsInvalidPlugins()
@@ -130,7 +164,7 @@ private slots:
     {
         PluginLoader loader;
         MetricRegistry registry(8);
-        for (const char* name : {"create-fails", "no-rows"}) {
+        for (const char* name : {"create-fails", "no-rows", "null-instance", "rows-then-fail"}) {
             const auto plugin = loader.load(name);
             QVERIFY(plugin != nullptr);
             QTest::ignoreMessage(
@@ -140,6 +174,61 @@ private slots:
                                        .arg(QLatin1StringView(name))));
             QVERIFY(PluginMonitor::create(plugin, registry, kTick) == nullptr);
         }
+        QCOMPARE(registry.size(), std::size_t{0}); // rows of a failed create() not registered
+    }
+
+    void invalidRowsAreRejected()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("bad-rows");
+        QVERIFY(plugin != nullptr);
+        MetricRegistry registry(8);
+        const auto rejected = [](const char* why) {
+            QTest::ignoreMessage(
+                QtWarningMsg, QStringLiteral("qkrellm: plugin 'bad-rows': add_row() rejected: %1")
+                                  .arg(QLatin1StringView(why))
+                                  .toLatin1()
+                                  .constData());
+        };
+        rejected("key missing or not [a-z0-9-]+"); // "Bad Key"
+        rejected("key missing or not [a-z0-9-]+"); // NULL
+        rejected("reserved0 or unknown flags set");
+        rejected("reserved0 or unknown flags set");
+        rejected("key repeated");
+        QTest::ignoreMessage(QtWarningMsg,
+                             "qkrellm: plugin 'bad-rows': push() ignored (only from the thread "
+                             "inside sample())");
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick);
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{1});
+        QCOMPARE(registry.info(monitor->rows()[0].metric).id, std::string("plugin.bad-rows.good"));
+    }
+
+    void otherThreadsAndOutOfRangeValues()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("thread");
+        QVERIFY(plugin != nullptr);
+        MetricRegistry registry(8);
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick);
+        QVERIFY(monitor);
+        QTest::ignoreMessage(QtWarningMsg,
+                             "qkrellm: plugin 'thread': push() ignored (only from the thread "
+                             "inside sample())");
+        monitor->sample();
+        QVERIFY(std::isnan(latest(registry, monitor->rows()[0].metric))); // thread push ignored
+        QCOMPARE(latest(registry, monitor->rows()[1].metric), std::numeric_limits<float>::max());
+        QVERIFY(std::isnan(latest(registry, monitor->rows()[2].metric))); // inf = no value
+    }
+
+    void pluginDirIsAbsolute()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("example-hello");
+        QVERIFY(plugin != nullptr);
+        QVERIFY(QDir::isAbsolutePath(QString::fromStdString(plugin->dir)));
+        QCOMPARE(QString::fromStdString(plugin->dir),
+                 QDir(QString::fromStdString(plugin->dir)).canonicalPath());
     }
 
     void errorsGiveNaNAndOneWarning()
@@ -152,8 +241,10 @@ private slots:
         QVERIFY(monitor);
         QCOMPARE(monitor->periodTicks(), 3); // 2500 ms at 1 s, rounded
         QTest::ignoreMessage(QtWarningMsg,
-                             "qkrellm: plugin 'errors': push() outside sample() or to an "
-                             "unknown row ignored");
+                             "qkrellm: plugin 'errors': add_row() ignored (only from the "
+                             "thread inside create())");
+        QTest::ignoreMessage(QtWarningMsg,
+                             "qkrellm: plugin 'errors': push() to an unknown row ignored");
         QTest::ignoreMessage(QtWarningMsg,
                              "qkrellm: plugin 'errors': sample() failed 10 times in a row");
         for (int i = 0; i < 12; ++i) {
@@ -255,6 +346,24 @@ private slots:
         QCOMPARE(monitor->rows()[0].chartMax, 0.0); // no cpuinfo_max_freq: automatic
         monitor->sample();
         QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.0e9F); // (0.8 + 1.2) / 2 GHz
+    }
+
+    void cpufreqPartlyUnreadable()
+    {
+        QTemporaryDir root; // three CPUs, one without a frequency file (offline)
+        QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0-2\n"));
+        QVERIFY(writeFile(
+            root.filePath(QStringLiteral("devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")),
+            "1000000\n"));
+        QVERIFY(writeFile(
+            root.filePath(QStringLiteral("devices/system/cpu/cpu2/cpufreq/scaling_cur_freq")),
+            "3000000\n"));
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = cpufreqAt(loader, registry, root.path().toLocal8Bit());
+        QVERIFY(monitor);
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 2.0e9F); // mean of the two
     }
 
     void cpufreqUnreadable()

@@ -46,8 +46,9 @@ struct PanelSpec
     std::function<QStringView(TextBuffer&)> labelText{};
     std::function<QStringView(TextBuffer&)> valueText{};
     ChartScale chartScale = ChartScale::Fixed;
-    double chartMaximum = 1.0; ///< full height for ChartScale::Fixed
-    int chartHeight = 0;       ///< px; 0 = Theme::chartHeight
+    double chartMaximum = 1.0;                 ///< full height for ChartScale::Fixed
+    int chartHeight = 0;                       ///< px; 0 = Theme::chartHeight
+    ChartScaleLabel chartScaleLabel = nullptr; ///< automatic scales: label format
 };
 // NOLINTEND(readability-redundant-member-init)
 

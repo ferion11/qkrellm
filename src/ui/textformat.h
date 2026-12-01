@@ -27,7 +27,7 @@ using TextBuffer = std::array<char16_t, 32>;
 [[nodiscard]] QStringView formatHertz(TextBuffer& buffer, std::optional<float> hz);
 
 /// Time in ms: one decimal below 10 ("0.3ms"), then whole ("12ms"), capped at "9999ms";
-/// "--ms" when there is no value (or negative).
+/// "--ms" when there is no value (NaN, infinite or negative).
 [[nodiscard]] QStringView formatMilliseconds(TextBuffer& buffer, std::optional<float> ms);
 
 /// Rounded integer without unit ("5300"); "--" when missing or NaN.

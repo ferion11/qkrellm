@@ -151,7 +151,9 @@ All notable changes to this project are documented here. Format:
 ### Plugin ABI
 - v0.2 (breaking, allowed before the M4 freeze): `qk_plugin_descriptor` gains
   `description`, `period_ms`, `flags` and `sample()`; `create()` takes a `qk_config`
-  (opaque for now); `qk_host_api` gains `add_row`, `push` and `plugin_dir`; `qk_row_desc`,
-  `qk_format`, `QK_ROW_CHART`.
+  (opaque for now); `qk_host_api` gains `add_row`, `push` and `plugin_dir`; `qk_row_desc`
+  (with a stable `key`), `qk_format`, `QK_ROW_CHART`. Signatures use fixed-width integers
+  instead of enums (`create`/`sample` return `int32_t`, `log` takes a `uint32_t` level);
+  layouts pinned for 32- and 64-bit.
 - v0.1 draft: `qk_host_api`, `qk_plugin_descriptor`, `qk_plugin_entry`; C example plugin;
   header-only C++ wrapper. Unstable until M4.

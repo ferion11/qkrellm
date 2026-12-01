@@ -170,14 +170,15 @@ QStringView formatMilliseconds(TextBuffer& buffer, std::optional<float> ms)
 {
     constexpr long long kMax = 9999;
     std::size_t n = 0;
-    if (!ms || std::isnan(*ms) || *ms < 0.0F) {
+    if (!ms || !std::isfinite(*ms) || *ms < 0.0F) {
         appendUnit(buffer, n, u"--ms");
         return view(buffer, n);
     }
-    if (const long long tenths = std::llround(static_cast<double>(*ms) * 10.0); tenths < 100) {
+    const double clamped = std::min(static_cast<double>(*ms), static_cast<double>(kMax));
+    if (const long long tenths = std::llround(clamped * 10.0); tenths < 100) {
         appendTenths(buffer, n, tenths);
     } else {
-        appendUnsigned(buffer, n, std::min(std::llround(static_cast<double>(*ms)), kMax));
+        appendUnsigned(buffer, n, std::llround(clamped));
     }
     appendUnit(buffer, n, u"ms");
     return view(buffer, n);

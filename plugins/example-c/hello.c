@@ -12,7 +12,7 @@ typedef struct hello_instance
     double count;
 } hello_instance;
 
-static qk_status hello_create(const qk_host_api* host, const qk_config* config, void** out_instance)
+static int32_t hello_create(const qk_host_api* host, const qk_config* config, void** out_instance)
 {
     (void)config;
     if (host == NULL || out_instance == NULL || host->abi_major != QK_ABI_VERSION_MAJOR ||
@@ -29,8 +29,9 @@ static qk_status hello_create(const qk_host_api* host, const qk_config* config, 
         .format = QK_FORMAT_NUMBER,
         .flags = 0,
         .reserved0 = 0,
-        .label = "Hello",
         .chart_max = 0.0,
+        .label = "Hello",
+        .key = "count",
     };
     self->row = host->add_row(host->host_ctx, &row);
     if (self->row < 0) {
@@ -42,7 +43,7 @@ static qk_status hello_create(const qk_host_api* host, const qk_config* config, 
     return QK_OK;
 }
 
-static qk_status hello_sample(void* instance)
+static int32_t hello_sample(void* instance)
 {
     hello_instance* self = instance;
     self->count += 1.0;

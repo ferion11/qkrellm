@@ -194,6 +194,40 @@ private slots:
         QCOMPARE(text(formatMilliseconds(b, 123456.0F)), QStringLiteral("9999ms"));
         QCOMPARE(text(formatMilliseconds(b, std::numeric_limits<float>::quiet_NaN())),
                  QStringLiteral("--ms"));
+        QCOMPARE(text(formatMilliseconds(b, std::numeric_limits<float>::infinity())),
+                 QStringLiteral("--ms"));
+        QCOMPARE(text(formatMilliseconds(b, std::numeric_limits<float>::max())),
+                 QStringLiteral("9999ms"));
+    }
+
+    void decimalChartScale()
+    {
+        QCOMPARE(qk::ui::chartDecimalScale(0.0), 1.0);
+        QCOMPARE(qk::ui::chartDecimalScale(std::numeric_limits<double>::quiet_NaN()), 1.0);
+        QCOMPARE(qk::ui::chartDecimalScale(0.3), 0.5);
+        QCOMPARE(qk::ui::chartDecimalScale(1.0), 1.0);
+        QCOMPARE(qk::ui::chartDecimalScale(12.0), 20.0);
+        QCOMPARE(qk::ui::chartDecimalScale(20.0), 20.0);
+        QCOMPARE(qk::ui::chartDecimalScale(51.0), 100.0);
+        QCOMPARE(qk::ui::chartDecimalScale(3.2e9), 5.0e9);
+
+        // A ms series of ~12 fills more than half the chart (not 1/1024 of it) and the
+        // label uses the row's format.
+        MetricRegistry registry(8);
+        const auto ms = registry.add({.id = "p", .label = "P", .unit = MetricUnit::Milliseconds});
+        for (int i = 0; i < 4; ++i) {
+            registry.push(ms, 12.0F);
+        }
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        qk::ui::ChartWidget chart(registry, {{.metric = ms, .color = Qt::red}}, theme,
+                                  qk::ui::ChartScale::AutoDecimal, 1.0, r.get(), nullptr, 40,
+                                  &qk::ui::formatMilliseconds);
+        chart.resize(20, 40);
+        const QImage image = chart.grab().toImage();
+        QCOMPARE(chart.lastScale(), 20.0);
+        QCOMPARE(barHeight(image, 19, Qt::red), 24); // 12 / 20 of 40 px
     }
 
     void formatsDurationAndBattery()

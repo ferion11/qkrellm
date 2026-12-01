@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Misbehaving plugins for tst_pluginhost, built from one source (see testplugin.c).
-set(variants bad-version no-entry null-sample create-fails no-rows errors)
+set(variants bad-version no-entry null-sample create-fails no-rows errors wrong-minor reserved
+    bad-rows null-instance rows-then-fail null-id flags thread)
+find_package(Threads REQUIRED)
 set(index 1)
 foreach(variant IN LISTS variants)
     set(target qkrellm_testplugin_${variant})
     add_library(${target} MODULE testplugin.c)
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/include")
     target_compile_definitions(${target} PRIVATE VARIANT=${index})
+    target_link_libraries(${target} PRIVATE Threads::Threads)
+    qk_set_warnings(${target})
     set_target_properties(${target} PROPERTIES
         AUTOMOC OFF
         PREFIX ""

@@ -8,8 +8,8 @@ add_library(qkrellm_pluginhost STATIC
     pluginmonitor.h)
 target_include_directories(qkrellm_pluginhost PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(qkrellm_pluginhost PUBLIC qkrellm_core PRIVATE ${CMAKE_DL_LIBS})
-# <prefix>/<libdir>/qkrellm/plugins, relative to the executable's directory (bin/).
-target_compile_definitions(qkrellm_pluginhost PRIVATE
-    QK_PLUGIN_LIBDIR="${CMAKE_INSTALL_LIBDIR}")
+# <libdir>/qkrellm/plugins relative to <bindir> (works for absolute install dirs too).
+file(RELATIVE_PATH qk_bin_to_lib "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}")
+target_compile_definitions(qkrellm_pluginhost PRIVATE QK_PLUGIN_LIBDIR="${qk_bin_to_lib}")
 set_target_properties(qkrellm_pluginhost PROPERTIES AUTOMOC OFF) # no QObject
 qk_set_warnings(qkrellm_pluginhost)

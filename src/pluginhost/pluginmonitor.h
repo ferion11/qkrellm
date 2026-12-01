@@ -9,14 +9,17 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace qk::pluginhost {
 
 /// One plugin instance as a core::Monitor: create() declares its rows (each a metric
-/// "plugin.<name>.<row>"), sample() pushes their values. Every call into the plugin happens
-/// on the thread that owns this object. A row not pushed during a sample(), or every row
-/// when sample() fails, gets NaN ("--") for that round, so charts stay aligned in time.
+/// "plugin.<name>.<key>", registered only once create() succeeded), sample() pushes their
+/// values. Every call into the plugin happens on the thread that owns this object, and host
+/// functions called from any other thread are ignored. A row not pushed during a sample(),
+/// or every row when sample() fails, gets NaN ("--") for that round, so charts stay aligned
+/// in time. A C++ exception escaping the plugin counts as a failure.
 class PluginMonitor final : public core::Monitor
 {
 public:
@@ -25,6 +28,7 @@ public:
 
     struct Row
     {
+        std::string key;
         std::string label;
         std::uint32_t format = QK_FORMAT_NUMBER; ///< qk_format (unknown ones -> NUMBER)
         bool chart = false;
@@ -55,7 +59,10 @@ private:
     PluginMonitor(std::shared_ptr<const PluginLoader::Loaded> plugin,
                   core::MetricRegistry& registry, std::chrono::milliseconds tick);
 
-    static void hostLog(void* ctx, qk_log_level level, const char* message) noexcept;
+    /// Reports a misuse once per kind (`flag`); false when the call must be ignored.
+    bool allowed(Phase phase, bool& flag, const char* what) noexcept;
+
+    static void hostLog(void* ctx, std::uint32_t level, const char* message) noexcept;
     static std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept;
     static void hostPush(void* ctx, std::int32_t row, double value) noexcept;
     static const char* hostPluginDir(void* ctx) noexcept;
@@ -68,7 +75,9 @@ private:
     Phase m_phase = Phase::Idle;
     int m_periodTicks = 1;
     int m_errors = 0;
-    bool m_misuseLogged = false;
+    std::thread::id m_thread;
+    bool m_addRowMisuseLogged = false;
+    bool m_pushMisuseLogged = false;
 };
 
 } // namespace qk::pluginhost

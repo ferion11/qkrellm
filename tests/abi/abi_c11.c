@@ -10,22 +10,32 @@
  * include/qkrellm/AGENTS.md before "fixing" the assertion. */
 _Static_assert(offsetof(qk_host_api, struct_size) == 0, "struct_size must be first");
 _Static_assert(offsetof(qk_plugin_descriptor, struct_size) == 0, "struct_size must be first");
-#if UINTPTR_MAX == 0xFFFFFFFFFFFFFFFFu
-_Static_assert(sizeof(qk_row_desc) == 32, "qk_row_desc v0.2 layout changed");
-_Static_assert(offsetof(qk_row_desc, label) == 16, "qk_row_desc v0.2 layout changed");
-_Static_assert(offsetof(qk_row_desc, chart_max) == 24, "qk_row_desc v0.2 layout changed");
-_Static_assert(sizeof(qk_host_api) == 56, "qk_host_api v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, struct_size) == 0, "struct_size must be first");
+_Static_assert(offsetof(qk_row_desc, format) == 4, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, flags) == 8, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, chart_max) == 16, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, label) == 24, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, id) == 16,
+               "qk_plugin_descriptor v0.2 layout changed");
 _Static_assert(offsetof(qk_host_api, host_ctx) == 16, "qk_host_api v0.2 layout changed");
+#if UINTPTR_MAX == 0xFFFFFFFFFFFFFFFFu
+_Static_assert(sizeof(qk_row_desc) == 40, "qk_row_desc v0.2 layout changed");
+_Static_assert(offsetof(qk_row_desc, key) == 32, "qk_row_desc v0.2 layout changed");
+_Static_assert(sizeof(qk_host_api) == 56, "qk_host_api v0.2 layout changed");
 _Static_assert(offsetof(qk_host_api, log) == 24, "qk_host_api v0.2 layout changed");
 _Static_assert(offsetof(qk_host_api, add_row) == 32, "qk_host_api v0.2 layout changed");
 _Static_assert(offsetof(qk_host_api, push) == 40, "qk_host_api v0.2 layout changed");
 _Static_assert(offsetof(qk_host_api, plugin_dir) == 48, "qk_host_api v0.2 layout changed");
 _Static_assert(sizeof(qk_plugin_descriptor) == 80, "qk_plugin_descriptor v0.2 layout changed");
-_Static_assert(offsetof(qk_plugin_descriptor, id) == 16,
+_Static_assert(offsetof(qk_plugin_descriptor, name) == 24,
+               "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, version) == 32,
                "qk_plugin_descriptor v0.2 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, description) == 40,
                "qk_plugin_descriptor v0.2 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, period_ms) == 48,
+               "qk_plugin_descriptor v0.2 layout changed");
+_Static_assert(offsetof(qk_plugin_descriptor, flags) == 52,
                "qk_plugin_descriptor v0.2 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, create) == 56,
                "qk_plugin_descriptor v0.2 layout changed");
@@ -33,6 +43,17 @@ _Static_assert(offsetof(qk_plugin_descriptor, sample) == 64,
                "qk_plugin_descriptor v0.2 layout changed");
 _Static_assert(offsetof(qk_plugin_descriptor, destroy) == 72,
                "qk_plugin_descriptor v0.2 layout changed");
+#elif UINTPTR_MAX == 0xFFFFFFFFu
+_Static_assert(sizeof(qk_row_desc) == 32, "qk_row_desc v0.2 layout changed (32-bit)");
+_Static_assert(offsetof(qk_row_desc, key) == 28, "qk_row_desc v0.2 layout changed (32-bit)");
+_Static_assert(sizeof(qk_host_api) == 36, "qk_host_api v0.2 layout changed (32-bit)");
+_Static_assert(offsetof(qk_host_api, plugin_dir) == 32, "qk_host_api v0.2 layout changed (32-bit)");
+_Static_assert(sizeof(qk_plugin_descriptor) == 52,
+               "qk_plugin_descriptor v0.2 layout changed (32-bit)");
+_Static_assert(offsetof(qk_plugin_descriptor, period_ms) == 32,
+               "qk_plugin_descriptor v0.2 layout changed (32-bit)");
+_Static_assert(offsetof(qk_plugin_descriptor, destroy) == 48,
+               "qk_plugin_descriptor v0.2 layout changed (32-bit)");
 #endif
 
 static int g_log_calls = 0;
@@ -40,7 +61,7 @@ static int g_rows = 0;
 static double g_pushed[4];
 static int g_push_calls = 0;
 
-static void test_log(void* ctx, qk_log_level level, const char* message)
+static void test_log(void* ctx, uint32_t level, const char* message)
 {
     (void)ctx;
     (void)level;

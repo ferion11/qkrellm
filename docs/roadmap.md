@@ -123,8 +123,12 @@ M4 slice 1 is done (plugin core and cpufreq). Next: plan and implement M4 slice 
 options and Preferences) from the M4 design.
 
 Left from the reviews (minor):
-- M4 slice 1: a chart with an automatic scale labels it in bytes ("1.0G") whatever the
-  row's format (cpufreq avoids it with a fixed scale); the label should follow the format;
+- M4 slice 1 reviews: at the freeze (slice 5) accept major 1 with any minor and
+  `struct_size` >= the v1.0 sizes (per-version size constants), guarding newer fields with
+  `QK_HAS_FIELD`; descriptor ids are not checked for uniqueness; a metric id reused with
+  another unit keeps the first unit; cpufreq does not fall back to `scaling_cur_freq` when
+  `cpuinfo_avg_freq` opens but fails to read (arm64 idle domains) and ignores CPUs that come
+  online later;
 - slice 6: the WiFi panel reads wireless extensions (`/proc/net/wireless`), which Wi-Fi 7/MLO
   hardware no longer feeds ("--dBm", and a one-time kernel warning); a follow-up could ask
   nl80211 (`NL80211_CMD_GET_STATION` over raw generic netlink, no libnl) — needs an ADR;

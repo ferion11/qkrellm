@@ -29,9 +29,24 @@ double chartAutoScale(double maximum)
     return scale;
 }
 
+double chartDecimalScale(double maximum)
+{
+    if (!(maximum > 0.0) || !std::isfinite(maximum)) {
+        return 1.0;
+    }
+    const double step = std::pow(10.0, std::floor(std::log10(maximum)));
+    for (const double m : {1.0, 2.0, 5.0}) {
+        if (m * step >= maximum) {
+            return m * step;
+        }
+    }
+    return 10.0 * step;
+}
+
 ChartWidget::ChartWidget(const core::MetricRegistry& registry, std::vector<ChartSeries> series,
                          const Theme& theme, ChartScale scale, double fixedMaximum,
-                         const TextRenderer* text, QWidget* parent, int height)
+                         const TextRenderer* text, QWidget* parent, int height,
+                         ChartScaleLabel labelFormat)
     : QWidget(parent)
     , m_registry(&registry)
     , m_series(std::move(series))
@@ -40,6 +55,7 @@ ChartWidget::ChartWidget(const core::MetricRegistry& registry, std::vector<Chart
     , m_fixedMaximum(fixedMaximum > 0.0 ? fixedMaximum : 1.0)
     , m_text(text)
     , m_height(height > 0 ? height : theme.chartHeight)
+    , m_scaleLabel(labelFormat)
 {
     setAttribute(Qt::WA_OpaquePaintEvent);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -74,7 +90,7 @@ double ChartWidget::layoutBars(const Bar& bar, int xMin, int xMax) const
     const auto columns = std::min(samples, static_cast<std::size_t>(std::max(w, 0)));
 
     double scale = m_fixedMaximum;
-    if (m_scale == ChartScale::Auto) {
+    if (m_scale != ChartScale::Fixed) {
         double maximum = 0.0;
         for (std::size_t k = 0; k < columns; ++k) {
             double stacked = 0.0;
@@ -83,7 +99,7 @@ double ChartWidget::layoutBars(const Bar& bar, int xMin, int xMax) const
             }
             maximum = std::max(maximum, stacked);
         }
-        scale = chartAutoScale(maximum);
+        scale = m_scale == ChartScale::Auto ? chartAutoScale(maximum) : chartDecimalScale(maximum);
     }
 
     for (std::size_t k = 0; k < columns; ++k) {
@@ -134,10 +150,18 @@ void ChartWidget::refresh()
     update();
 }
 
+QStringView ChartWidget::scaleLabel(TextBuffer& buffer, double scale) const
+{
+    if (m_scaleLabel != nullptr) {
+        return m_scaleLabel(buffer, static_cast<float>(scale));
+    }
+    return m_scale == ChartScale::Auto ? formatBytes(buffer, scale) : QStringView();
+}
+
 QRect ChartWidget::scaleLabelRect(double scale) const
 {
     TextBuffer buffer{};
-    const int labelWidth = m_text->horizontalAdvance(formatBytes(buffer, scale));
+    const int labelWidth = m_text->horizontalAdvance(scaleLabel(buffer, scale));
     return {0, 0, labelWidth + 2, m_text->lineHeight()};
 }
 
@@ -153,10 +177,12 @@ void ChartWidget::paintEvent(QPaintEvent* event)
                    dirty.left(), dirty.right());
     m_lastScale = scale;
 
-    if (m_scale == ChartScale::Auto && m_text != nullptr &&
+    if (m_scale != ChartScale::Fixed && m_text != nullptr &&
         dirty.intersects(scaleLabelRect(scale))) {
         TextBuffer buffer{};
-        m_text->draw(painter, QPoint(1, 0), formatBytes(buffer, scale), m_theme->dimText);
+        if (const QStringView label = scaleLabel(buffer, scale); !label.isEmpty()) {
+            m_text->draw(painter, QPoint(1, 0), label, m_theme->dimText);
+        }
     }
 }
 

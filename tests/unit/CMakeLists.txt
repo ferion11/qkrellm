@@ -118,6 +118,13 @@ qk_add_unit_test(tst_panels
     LIBS qkrellm_ui ${CMAKE_DL_LIBS})
 set_target_properties(tst_panels PROPERTIES ENABLE_EXPORTS ON)
 
+# QK_HAVE_PLUGINS: the example plugin is built (QKRELLM_BUILD_PLUGINS), else tests skip it.
+foreach(test tst_layout tst_session)
+    if(NOT QKRELLM_BUILD_PLUGINS)
+        target_compile_definitions(${test} PRIVATE QK_HAVE_PLUGINS=0)
+    endif()
+endforeach()
+
 # Plugin host against real plugins: the bundled ones (<build>/plugins) and misbehaving test
 # plugins (tests/unit/plugins).
 if(QKRELLM_BUILD_PLUGINS)
@@ -131,6 +138,7 @@ if(QKRELLM_BUILD_PLUGINS)
         "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
     foreach(test tst_layout tst_session)
         add_dependencies(${test} qkrellm_example_hello)
+        target_compile_definitions(${test} PRIVATE QK_HAVE_PLUGINS=1)
         set_tests_properties(unit.${test} PROPERTIES ENVIRONMENT
             "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins")
     endforeach()

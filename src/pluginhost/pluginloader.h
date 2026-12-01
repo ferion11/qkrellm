@@ -20,7 +20,7 @@ public:
     struct Loaded
     {
         std::string name;                                 ///< "cpufreq"
-        std::string dir;                                  ///< directory of the .so
+        std::string dir;                                  ///< absolute directory of the .so
         const qk_plugin_descriptor* descriptor = nullptr; ///< validated, static in the plugin
     };
 
@@ -32,8 +32,16 @@ public:
     PluginLoader& operator=(PluginLoader&&) = delete;
 
     /// The loaded plugin, or nullptr after one warning ("qkrellm: plugin 'x': ...") when it
-    /// is missing or invalid (later calls for the same name return nullptr silently).
+    /// is missing or invalid (later calls for the same name return nullptr silently, until
+    /// forgetFailures()).
     [[nodiscard]] std::shared_ptr<const Loaded> load(const std::string& name);
+
+    /// Lets the next load() look again for plugins that failed (Apply: one may have been
+    /// installed meanwhile).
+    void forgetFailures() { m_failed.clear(); }
+
+    /// How many times load() was called (tests: "no plugin enabled = no lookup").
+    [[nodiscard]] std::size_t lookups() const { return m_lookups; }
 
     /// The directories searched, in order (existing or not).
     [[nodiscard]] static std::vector<std::string> searchPath();
@@ -42,6 +50,7 @@ private:
     struct Library;
     std::vector<std::shared_ptr<Library>> m_libraries;
     std::vector<std::string> m_failed;
+    std::size_t m_lookups = 0;
 };
 
 } // namespace qk::pluginhost

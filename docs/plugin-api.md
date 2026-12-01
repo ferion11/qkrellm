@@ -16,25 +16,39 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    other version, a descriptor smaller than `qk_plugin_descriptor`, missing
    `id`/`name`/`version` or `create`/`sample`/`destroy`, or non-zero `flags` is refused with
    one warning, and startup continues without the plugin.
-3. `create(host, config, &instance)`: declare the rows with `host->add_row()` (only here),
-   top to bottom; `config` may be ignored in 0.2. A plugin whose `create` fails or declares
-   no row is dropped with a warning.
-4. `sample(instance)` is called every `period_ms` (rounded to whole sampling ticks, at least
-   one): push each row's value with `host->push(row, value)` (only here; NaN = no value). A
-   row not pushed, or every row when `sample` returns `QK_ERROR`, shows "--" for that round;
+3. `create(host, config, &instance)` returns a `qk_status` as `int32_t`: set a non-NULL
+   instance and declare the rows with `host->add_row()` (only here), top to bottom.
+   `config` may be ignored in 0.2 and is valid only during the call. A `create` that fails
+   (or returns `QK_OK` with a NULL instance) must free what it made: `destroy` is not
+   called; a plugin without rows is dropped. Either is reported with a warning, and rows
+   added before the failure leave nothing behind.
+4. `sample(instance)` (an `int32_t` `qk_status`) is called every `period_ms` (rounded to
+   whole sampling ticks, at least one): push each row's value with `host->push(row, value)`
+   (only here; NaN or infinite = no value; values are kept as floats, out-of-range ones
+   clamped; the first push of a row in a round wins). A row not pushed, or every row when
+   `sample` returns `QK_ERROR` (or a C++ exception escapes it), shows "--" for that round;
    10 failed rounds in a row are reported once.
-5. `destroy(instance)` is called exactly once. Every call — `create`, `sample`, `destroy` and
-   the host functions they use — happens on the host's main thread in 0.2: `sample` must not
-   block (slow plugins come in a later 0.x).
-6. Rows: `qk_row_desc` gives a label, a `qk_format` (number, percent of 0..1, °C, rpm,
-   bytes, bytes/s, Hz, ms, dBm) and `QK_ROW_CHART` for a chart under the header, scaled to
-   `chart_max` (0 = automatic). The host draws everything with the built-in panels, fonts
-   and themes; metric ids are `plugin.<name>.<row index>`.
-7. `host->plugin_dir()` is the directory the `.so` was loaded from (for data files).
+5. `destroy(instance)` is called exactly once for every successful `create`. In 0.2 every
+   call happens on the host's main thread: `sample` must not block (slow plugins come in a
+   later 0.x). Host functions must be called only from the thread inside `create`/`sample`:
+   calls from a plugin's own threads, `add_row` outside `create` and `push` outside
+   `sample` are ignored (one warning each).
+6. Rows: `qk_row_desc` gives a `key` (`[a-z0-9-]+`, unique in the plugin, kept across
+   versions: the row's history is stored under `plugin.<name>.<key>`), a label, a
+   `qk_format` (number, percent of 0..1, °C, rpm, bytes, bytes/s, Hz, ms, dBm) and
+   `QK_ROW_CHART` for a chart under the header, scaled to `chart_max`; 0 = automatic (0..1
+   for percent, the byte scale for bytes, otherwise a 1-2-5 scale labelled in the row's
+   format). `reserved0` must be 0 and unknown flags are refused. The host draws everything
+   with the built-in panels, fonts and themes.
+7. `host->plugin_dir()` is the absolute directory the `.so` was loaded from (for data
+   files), valid until `destroy`.
 8. Every struct starts with `uint32_t struct_size`. Before reading a field added in a later
    minor version, check `QK_HAS_FIELD(ptr, type, field)`.
-9. Strings are UTF-8; the host copies what it keeps (labels). Descriptor strings must stay
-   valid while the library is loaded.
+9. Strings are UTF-8; the host copies what it keeps (labels, keys). Descriptor strings must
+   stay valid while the library is loaded; `description` may be NULL.
+   Enums only name values: fields and signatures use fixed-width integers (an enum's size
+   depends on flags such as `-fshort-enums`), and 8-byte fields precede pointers so the
+   layout is the same on 32- and 64-bit (pinned for both in `tests/abi/abi_c11.c`).
 10. Never let C++ exceptions, `longjmp`, or Qt objects cross the boundary.
     `qk::plugin::makeDescriptor<T>()` installs an exception firewall around `create` and
     `sample` for C++ plugins.
@@ -47,7 +61,8 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
 Only plugins listed in `[plugins] enabled` are loaded (`docs/configuration.md`); with none
 listed nothing is searched. Search path, first match wins: `$QKRELLM_PLUGIN_PATH`
 (`:`-separated), `$XDG_DATA_HOME/qkrellm/plugins`, `<prefix>/<libdir>/qkrellm/plugins` next
-to the installed binary. Libraries stay loaded until qkrellm exits.
+to the installed binary. Libraries stay loaded until qkrellm exits; a plugin that was
+missing or invalid is looked for again at the next Apply.
 
 ## Versioning rules
 
@@ -81,7 +96,8 @@ public:
     Hello(const qk_host_api& host, const qk_config* /*config*/) : m_host(&host)
     {
         const qk_row_desc row{.struct_size = sizeof row, .format = QK_FORMAT_NUMBER,
-                              .flags = 0, .reserved0 = 0, .label = "Hello", .chart_max = 0};
+                              .flags = 0, .reserved0 = 0, .chart_max = 0, .label = "Hello",
+                              .key = "count"};
         m_row = host.add_row(host.host_ctx, &row);
     }
     qk_status sample()

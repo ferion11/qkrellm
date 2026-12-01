@@ -16,10 +16,11 @@ namespace qk::plugin {
 inline constexpr std::uint32_t kAbiMajor = QK_ABI_VERSION_MAJOR;
 inline constexpr std::uint32_t kAbiMinor = QK_ABI_VERSION_MINOR;
 
-/// True when `host` speaks the same ABI major version this plugin was built against.
+/// True when `host` speaks the ABI major version this plugin was built against and offers
+/// every host function of this header.
 [[nodiscard]] constexpr bool isCompatible(const qk_host_api& host) noexcept
 {
-    return host.struct_size >= sizeof(std::uint32_t) * 3 && host.abi_major == kAbiMajor;
+    return host.struct_size >= sizeof(qk_host_api) && host.abi_major == kAbiMajor;
 }
 
 /// Thin RAII-free logger bound to the host callbacks.
@@ -33,7 +34,7 @@ public:
     void log(qk_log_level level, const char* message) const noexcept
     {
         if (m_host->log != nullptr) {
-            m_host->log(m_host->host_ctx, level, message);
+            m_host->log(m_host->host_ctx, static_cast<std::uint32_t>(level), message);
         }
     }
     void info(const char* message) const noexcept { log(QK_LOG_INFO, message); }
@@ -47,7 +48,7 @@ namespace detail {
 
 // Exceptions must never cross the C boundary: catch everything here.
 template<typename Impl>
-qk_status create(const qk_host_api* host, const qk_config* config, void** outInstance) noexcept
+std::int32_t create(const qk_host_api* host, const qk_config* config, void** outInstance) noexcept
 {
     if (host == nullptr || outInstance == nullptr || !isCompatible(*host)) {
         return QK_ERROR;
@@ -62,10 +63,10 @@ qk_status create(const qk_host_api* host, const qk_config* config, void** outIns
 }
 
 template<typename Impl>
-qk_status sample(void* instance) noexcept
+std::int32_t sample(void* instance) noexcept
 {
     try {
-        return static_cast<Impl*>(instance)->sample();
+        return static_cast<std::int32_t>(static_cast<Impl*>(instance)->sample());
     } catch (...) {
         return QK_ERROR;
     }

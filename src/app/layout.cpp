@@ -607,6 +607,46 @@ ui::ValueFormat valueFormatOf(std::uint32_t format)
     }
 }
 
+/// A plugin row's chart: fixed at chart_max when given; otherwise fractions are 0..1, bytes
+/// use the byte scale (ADR 0012) and everything else a 1-2-5 scale labelled in its format.
+void setPluginChart(ui::PanelSpec& spec, std::uint32_t format, double chartMax)
+{
+    if (chartMax > 0.0) {
+        spec.chartScale = ui::ChartScale::Fixed;
+        spec.chartMaximum = chartMax;
+        return;
+    }
+    switch (format) {
+    case QK_FORMAT_PERCENT:
+        spec.chartScale = ui::ChartScale::Fixed;
+        spec.chartMaximum = 1.0;
+        return;
+    case QK_FORMAT_BYTES:
+    case QK_FORMAT_BYTES_PER_SECOND:
+        spec.chartScale = ui::ChartScale::Auto;
+        return;
+    case QK_FORMAT_CELSIUS:
+        spec.chartScaleLabel = &ui::formatCelsius;
+        break;
+    case QK_FORMAT_RPM:
+        spec.chartScaleLabel = &ui::formatRpm;
+        break;
+    case QK_FORMAT_HERTZ:
+        spec.chartScaleLabel = &ui::formatHertz;
+        break;
+    case QK_FORMAT_MILLISECONDS:
+        spec.chartScaleLabel = &ui::formatMilliseconds;
+        break;
+    case QK_FORMAT_DBM:
+        spec.chartScaleLabel = &ui::formatDbm;
+        break;
+    default:
+        spec.chartScaleLabel = &ui::formatNumber;
+        break;
+    }
+    spec.chartScale = ui::ChartScale::AutoDecimal;
+}
+
 /// Loads, creates and shows the plugins placed after `after`; their monitors go to
 /// `sampler`. Returns the number of panels added.
 std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> after,
@@ -615,8 +655,9 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
 {
     std::size_t added = 0;
     for (const core::PluginPlacement& placement : config.plugins) {
-        if (placement.after != after) {
-            continue;
+        if (placement.after != after ||
+            std::ranges::find(result.plugins, placement.name) != result.plugins.end()) {
+            continue; // elsewhere, or listed twice in a hand-made Config: built once
         }
         const auto plugin = loader.load(placement.name);
         if (plugin == nullptr) {
@@ -639,8 +680,7 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
                         .color = window.theme().seriesPrimary,
                     },
                 };
-                spec.chartScale = row.chartMax > 0.0 ? ui::ChartScale::Fixed : ui::ChartScale::Auto;
-                spec.chartMaximum = row.chartMax > 0.0 ? row.chartMax : 1.0;
+                setPluginChart(spec, row.format, row.chartMax);
             }
             window.addPanel(std::move(spec));
             ++added;

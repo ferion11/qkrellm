@@ -5,10 +5,13 @@
 #include "ui/theme.h"
 
 #include <QColor>
+#include <QStringView>
 #include <QWidget>
 
+#include <array>
 #include <climits>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace qk::ui {
@@ -23,9 +26,17 @@ struct ChartSeries
 
 /// What full chart height means (ADR 0012).
 enum class ChartScale : std::uint8_t {
-    Fixed, ///< full height = a given maximum (1.0 for fractions, 100 for °C)
-    Auto,  ///< power-of-two ceiling of the visible stacked maximum (rates, bytes/s)
+    Fixed,       ///< full height = a given maximum (1.0 for fractions, 100 for °C)
+    Auto,        ///< power-of-two ceiling of the visible stacked maximum (rates, bytes/s)
+    AutoDecimal, ///< 1-2-5 ceiling of the visible stacked maximum (plugin values: ms, Hz...)
 };
+
+/// Formats the scale of an automatic chart for its top-left label ("20ms"), like the
+/// textformat.h functions; nullptr = bytes for Auto, no label for AutoDecimal.
+using ChartScaleLabel = QStringView (*)(std::array<char16_t, 32>&, std::optional<float>);
+
+/// Smallest 1, 2 or 5 × 10^n >= `maximum`; 1 for zero, negative or NaN.
+[[nodiscard]] double chartDecimalScale(double maximum);
 
 /// ADR 0012: smallest power of two >= `maximum`, at least 1024 (1 KiB). NaN/negative -> 1024.
 [[nodiscard]] double chartAutoScale(double maximum);
@@ -41,7 +52,8 @@ class ChartWidget final : public QWidget
 public:
     ChartWidget(const core::MetricRegistry& registry, std::vector<ChartSeries> series,
                 const Theme& theme, ChartScale scale = ChartScale::Fixed, double fixedMaximum = 1.0,
-                const TextRenderer* text = nullptr, QWidget* parent = nullptr, int height = 0);
+                const TextRenderer* text = nullptr, QWidget* parent = nullptr, int height = 0,
+                ChartScaleLabel labelFormat = nullptr);
 
     [[nodiscard]] QSize sizeHint() const override;
     [[nodiscard]] QSize minimumSizeHint() const override;
@@ -62,6 +74,7 @@ private:
     template<typename Bar>
     double layoutBars(const Bar& bar, int xMin = 0, int xMax = INT_MAX) const;
     [[nodiscard]] QRect scaleLabelRect(double scale) const;
+    [[nodiscard]] QStringView scaleLabel(std::array<char16_t, 32>& buffer, double scale) const;
 
     const core::MetricRegistry* m_registry;
     std::vector<ChartSeries> m_series;
@@ -70,6 +83,7 @@ private:
     double m_fixedMaximum;
     const TextRenderer* m_text;
     int m_height; ///< px; from the theme when constructed with 0
+    ChartScaleLabel m_scaleLabel;
     double m_lastScale = 1.0;
     std::uint64_t m_contentKey = 0; ///< what the last refresh() scheduled for painting
 };

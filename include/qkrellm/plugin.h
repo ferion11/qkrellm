@@ -13,6 +13,9 @@
  *  - Adding a field/function  -> bump QK_ABI_VERSION_MINOR.
  *  - Any incompatible change  -> bump QK_ABI_VERSION_MAJOR (the host refuses other majors).
  *  - Exceptions, longjmp and Qt objects must never cross this boundary.
+ *  - Enums name values only: struct fields and function signatures use fixed-width integers
+ *    (an enum's size depends on compiler flags such as -fshort-enums).
+ *  - In structs, 8-byte scalars come before pointers, so offsets match on 32- and 64-bit.
  */
 #ifndef QKRELLM_PLUGIN_H
 #define QKRELLM_PLUGIN_H
@@ -40,8 +43,10 @@
 extern "C" {
 #endif
 
+/* Results of create() and sample(), passed as int32_t. */
 typedef enum qk_status { QK_OK = 0, QK_ERROR = 1, QK_UNSUPPORTED = 2 } qk_status;
 
+/* Levels of qk_host_api.log, passed as uint32_t. */
 typedef enum qk_log_level {
     QK_LOG_DEBUG = 0,
     QK_LOG_INFO = 1,
@@ -71,17 +76,21 @@ typedef struct qk_row_desc
 {
     uint32_t struct_size;
     uint32_t format;    /* qk_format */
-    uint32_t flags;     /* QK_ROW_* */
+    uint32_t flags;     /* QK_ROW_*; unknown bits are refused */
     uint32_t reserved0; /* explicit padding; must be 0 */
-    const char* label;  /* UTF-8, copied by the host */
     double chart_max;   /* full chart height in the value's unit; 0 = automatic scale */
+    const char* label;  /* UTF-8, copied by the host */
+    /* Stable identifier of the row within the plugin, [a-z0-9-]+, unique: the host keys the
+     * row's history (and future settings) on it, so keep it across plugin versions. */
+    const char* key;
 } qk_row_desc;
 
 /* The plugin's options as stored by the host. Opaque; accessors arrive in a later 0.x. */
 typedef struct qk_config qk_config;
 
 /* Services the host offers to a plugin. Owned by the host; valid until destroy().
- * Every function is called on the thread that called create()/sample(). */
+ * Call these functions only from the thread that is inside create() or sample(), never
+ * from threads of your own (the host ignores such calls). */
 typedef struct qk_host_api
 {
     uint32_t struct_size;
@@ -89,14 +98,17 @@ typedef struct qk_host_api
     uint32_t abi_minor;
     uint32_t reserved0; /* explicit padding; must be 0 */
     void* host_ctx;     /* opaque, pass back to every callback */
-    void (*log)(void* host_ctx, qk_log_level level, const char* message);
+    /* `level`: a qk_log_level. */
+    void (*log)(void* host_ctx, uint32_t level, const char* message);
     /* Only inside create(): declares the next row, top to bottom. Returns its id (>= 0),
-     * or -1 if the description is invalid. */
+     * or -1 if the description is invalid (bad key or label, unknown flags, ...). */
     int32_t (*add_row)(void* host_ctx, const qk_row_desc* row);
-    /* Only inside sample(): the row's value for this round; NaN = no value ("--"). A row
-     * not pushed during a sample() gets no value for that round. */
+    /* Only inside sample(): the row's value for this round; NaN = no value ("--"). Values
+     * are kept with float precision; infinities count as no value. The first push of a row
+     * in a round wins; a row not pushed gets no value for that round. */
     void (*push)(void* host_ctx, int32_t row, double value);
-    /* The directory the plugin was loaded from (for its data files), UTF-8. */
+    /* The absolute directory the plugin was loaded from (for its data files), UTF-8;
+     * valid until destroy(). */
     const char* (*plugin_dir)(void* host_ctx);
 } qk_host_api;
 
@@ -110,13 +122,17 @@ typedef struct qk_plugin_descriptor
     const char* id;          /* stable reverse-DNS id, e.g. "io.github.example.hello" */
     const char* name;        /* human readable, UTF-8 */
     const char* version;     /* plugin's own version string */
-    const char* description; /* one line for the preferences, UTF-8 */
+    const char* description; /* one line for the preferences, UTF-8; may be NULL */
     uint32_t period_ms;      /* wanted sampling period; the host rounds to whole ticks */
     uint32_t flags;          /* none defined yet; must be 0 */
-    /* Creates an instance and declares its rows (add_row). `config` may be ignored. */
-    qk_status (*create)(const qk_host_api* host, const qk_config* config, void** out_instance);
-    /* Reads the source and pushes the rows' values. QK_ERROR = no values this round. */
-    qk_status (*sample)(void* instance);
+    /* Creates an instance (a non-NULL *out_instance) and declares its rows (add_row);
+     * returns a qk_status. `config` (may be ignored) is valid only during the call. On
+     * failure the plugin frees what it made: destroy() is not called. */
+    int32_t (*create)(const qk_host_api* host, const qk_config* config, void** out_instance);
+    /* Reads the source and pushes the rows' values; returns a qk_status (QK_ERROR = no
+     * values this round). */
+    int32_t (*sample)(void* instance);
+    /* Called exactly once for every instance create() returned with QK_OK. */
     void (*destroy)(void* instance);
 } qk_plugin_descriptor;
 

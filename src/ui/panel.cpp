@@ -33,8 +33,9 @@ Panel::Panel(const core::MetricRegistry& registry, PanelSpec spec, const TextRen
     layout->setContentsMargins(0, headerHeight(), 0, 0);
     layout->setSpacing(0);
     if (!spec.series.empty()) {
-        m_chart = new ChartWidget(registry, std::move(spec.series), theme, spec.chartScale,
-                                  spec.chartMaximum, &text, this, spec.chartHeight);
+        m_chart =
+            new ChartWidget(registry, std::move(spec.series), theme, spec.chartScale,
+                            spec.chartMaximum, &text, this, spec.chartHeight, spec.chartScaleLabel);
         layout->addWidget(m_chart);
     }
 }

@@ -141,6 +141,7 @@ void AppSession::apply(core::Config config)
     m_window->clearPanels();
     m_window->setTheme(themeFor(config));
     m_window->setTextRenderer(ui::makeTextRenderer(config, m_window->devicePixelRatioF()));
+    m_plugins.forgetFailures(); // a missing plugin may have been installed meanwhile
     buildLayout(config, m_registry, m_sampler, *m_window, &m_plugins);
     m_window->adjustSize(); // the theme's panel width or the font may change the size
 

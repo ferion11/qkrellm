@@ -146,8 +146,8 @@ static double max_frequency(const int* cpus, int count)
     return max;
 }
 
-/* Adds a row for `cpus`; 0 on success. */
-static int add_group(cpufreq* self, const char* label, const int* cpus, int count)
+/* Adds a row `key`/`label` for `cpus`; 0 on success. */
+static int add_group(cpufreq* self, const char* key, const char* label, const int* cpus, int count)
 {
     group* g = &self->groups[self->group_count];
     g->fds = malloc((size_t)count * sizeof *g->fds);
@@ -164,15 +164,15 @@ static int add_group(cpufreq* self, const char* label, const int* cpus, int coun
         .format = QK_FORMAT_HERTZ,
         .flags = QK_ROW_CHART,
         .reserved0 = 0,
-        .label = label,
         .chart_max = max_frequency(cpus, count),
+        .label = label,
+        .key = key,
     };
     g->row = self->host->add_row(self->host->host_ctx, &row);
     return g->row >= 0 ? 0 : -1;
 }
 
-static qk_status cpufreq_create(const qk_host_api* host, const qk_config* config,
-                                void** out_instance)
+static int32_t cpufreq_create(const qk_host_api* host, const qk_config* config, void** out_instance)
 {
     (void)config;
     if (host == NULL || out_instance == NULL || host->abi_major != QK_ABI_VERSION_MAJOR ||
@@ -194,14 +194,14 @@ static qk_status cpufreq_create(const qk_host_api* host, const qk_config* config
         const int count =
             efficiency != NULL ? read_cpu_list("devices/cpu_atom/cpus", efficiency, MAX_CPUS) : -1;
         if (count > 0) {
-            ok = add_group(self, "P-cores", cpus, performance) == 0 &&
-                 add_group(self, "E-cores", efficiency, count) == 0;
+            ok = add_group(self, "p-cores", "P-cores", cpus, performance) == 0 &&
+                 add_group(self, "e-cores", "E-cores", efficiency, count) == 0;
         }
         free(efficiency);
     }
     if (self->group_count == 0) { /* not hybrid (or unreadable): every present CPU */
         const int count = read_cpu_list("devices/system/cpu/present", cpus, MAX_CPUS);
-        ok = count > 0 && add_group(self, "CPU", cpus, count) == 0;
+        ok = count > 0 && add_group(self, "cpu", "CPU", cpus, count) == 0;
     }
     free(cpus);
     if (!ok) {
@@ -228,7 +228,7 @@ static long long read_khz(int fd)
     return end != buf && khz >= 0 ? khz : -1;
 }
 
-static qk_status cpufreq_sample(void* instance)
+static int32_t cpufreq_sample(void* instance)
 {
     cpufreq* self = instance;
     for (int g = 0; g < self->group_count; ++g) {
