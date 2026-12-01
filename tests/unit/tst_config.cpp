@@ -20,6 +20,7 @@ using qk::core::loadConfig;
 using qk::core::PanelKind;
 using qk::core::panelKindFromKey;
 using qk::core::panelKindKey;
+using qk::core::PluginPlacement;
 using qk::core::saveConfig;
 
 namespace {
@@ -57,6 +58,14 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 
 bool sameConfig(const Config& a, const Config& b)
 {
+    if (a.plugins.size() != b.plugins.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < a.plugins.size(); ++i) {
+        if (a.plugins[i].name != b.plugins[i].name || a.plugins[i].after != b.plugins[i].after) {
+            return false;
+        }
+    }
     if (a.order != b.order || a.window.decorations != b.window.decorations ||
         a.window.skipTaskbar != b.window.skipTaskbar ||
         a.window.alwaysOnTop != b.window.alwaysOnTop || a.window.trayIcon != b.window.trayIcon) {
@@ -143,6 +152,85 @@ private slots:
         }
         QCOMPARE(load.config.order, expected);
         QCOMPARE(load.warnings.size(), std::size_t{2}); // unknown "bogus", duplicate "cpu"
+    }
+
+    void pluginsDefaultEmpty()
+    {
+        QVERIFY(defaultConfig().plugins.empty());
+        QVERIFY(qk::core::isValidPluginName("cpufreq"));
+        QVERIFY(qk::core::isValidPluginName("example-hello2"));
+        QVERIFY(!qk::core::isValidPluginName(""));
+        QVERIFY(!qk::core::isValidPluginName("Foo"));
+        QVERIFY(!qk::core::isValidPluginName("a/b"));
+        QVERIFY(!qk::core::isValidPluginName("a.b"));
+    }
+
+    void pluginPlacement()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\n"
+                                "order=plugin.top, host, plugin.cpufreq, clock\n"
+                                "[plugins]\nenabled=cpufreq, moon, top\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        const auto& p = load.config.plugins;
+        QCOMPARE(p.size(), std::size_t{3});
+        QCOMPARE(p[0].name, std::string("top"));
+        QVERIFY(!p[0].after);
+        QCOMPARE(p[1].name, std::string("cpufreq"));
+        QCOMPARE(p[1].after, std::optional(PanelKind::Host));
+        QCOMPARE(p[2].name, std::string("moon")); // enabled, not in order: at the end
+        QCOMPARE(p[2].after, std::optional(load.config.order.back()));
+    }
+
+    void pluginOrderWarnings()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\n"
+                                "order=host, plugin.ping, plugin.Foo, plugin.cpufreq, "
+                                "plugin.cpufreq\n"
+                                "[plugins]\nenabled=cpufreq, Bad/name\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QCOMPARE(load.warnings.size(), std::size_t{4}); // ping, Foo, cpufreq twice, Bad/name
+        QCOMPARE(load.config.plugins.size(), std::size_t{1});
+        QCOMPARE(load.config.plugins[0].name, std::string("cpufreq"));
+        QCOMPARE(load.config.plugins[0].after, std::optional(PanelKind::Host));
+    }
+
+    void pluginRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        Config c = defaultConfig();
+        c.plugins = {
+            PluginPlacement{.name = "top", .after = std::nullopt},
+            PluginPlacement{.name = "cpufreq", .after = PanelKind::Host},
+            PluginPlacement{.name = "moon", .after = PanelKind::Uptime},
+        };
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        QVERIFY(sameConfig(load.config, c));
+        const QStringList order = s.value(QStringLiteral("order")).toStringList();
+        QCOMPARE(order.mid(0, 4),
+                 (QStringList{QStringLiteral("plugin.top"), QStringLiteral("host"),
+                              QStringLiteral("plugin.cpufreq"), QStringLiteral("clock")}));
+        QCOMPARE(order.last(), QStringLiteral("plugin.moon"));
+
+        // No plugins: no [plugins] group is written at all.
+        c.plugins.clear();
+        QSettings s2(dir.filePath(QStringLiteral("r.conf")), QSettings::IniFormat);
+        QVERIFY(saveConfig(c, s2));
+        s2.sync();
+        QVERIFY(!readText(s2.fileName()).contains("[plugins]"));
     }
 
     void quotedOrderIsSplit()

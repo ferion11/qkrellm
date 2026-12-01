@@ -86,6 +86,16 @@ struct WindowConfig
     bool trayIcon = false;
 };
 
+/// An enabled plugin and its place in the stack (`plugin.<name>` in `order`).
+struct PluginPlacement
+{
+    std::string name;               ///< file basename, [a-z0-9-]+
+    std::optional<PanelKind> after; ///< the built-in kind it follows; nullopt = top
+};
+
+/// [a-z0-9-]+ (a plugin's file is <name>.so).
+[[nodiscard]] bool isValidPluginName(std::string_view name);
+
 /// The user's configuration (docs/configuration.md). Plain data; defaults reproduce the
 /// layout qkrellm had before it was configurable.
 struct Config
@@ -93,7 +103,8 @@ struct Config
     /// 2: the "host" panel (version 1 orders get it at the top).
     static constexpr int kVersion = 2;
 
-    std::vector<PanelKind> order; ///< every kind exactly once, top to bottom
+    std::vector<PanelKind> order;         ///< every kind exactly once, top to bottom
+    std::vector<PluginPlacement> plugins; ///< enabled plugins in stack order; default none
     std::array<PanelConfig, kPanelKindCount> panels{};
     WindowConfig window{};
     std::string dateFormat = "MM-dd"; ///< clock row's label (core::ClockFormat pattern)

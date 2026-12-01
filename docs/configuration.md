@@ -147,6 +147,30 @@ The window position is not configuration: it is remembered in
 couple of seconds after the window moves and at exit, and ignored when it is outside every
 current screen. Not on Wayland, where the compositor places windows.
 
+## `[plugins]`
+
+Plugins (`docs/plugin-api.md`) are off unless listed here; with none listed nothing is
+searched or loaded.
+
+```ini
+[General]
+order=host, clock, cpu, plugin.cpufreq, mem
+
+[plugins]
+enabled=cpufreq
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | *(empty)* | plugin names to load: the file name without `.so` (`[a-z0-9-]`) |
+
+A plugin's rows go where `plugin.<name>` appears in `order` (after the panel listed before
+it); an enabled plugin missing from `order` goes at the end. `plugin.<name>` entries of
+plugins that are not enabled, invalid names and repeats are reported and skipped. Plugins
+are looked for in `$QKRELLM_PLUGIN_PATH` (directories separated by `:`), then
+`$XDG_DATA_HOME/qkrellm/plugins`, then `<prefix>/<libdir>/qkrellm/plugins` next to the
+installed binary; a plugin that is missing or invalid is reported once and skipped.
+
 ## Versions and migrations
 
 - `configVersion` grows when the format changes. qkrellm converts older files when reading

@@ -23,6 +23,8 @@ constexpr std::array<std::string_view, kPanelKindCount> kKeys{
 // QSettings maps the INI [General] section to top-level keys.
 constexpr auto kVersionKey = "configVersion";
 constexpr auto kOrderKey = "order";
+constexpr auto kPluginsKey = "plugins/enabled";
+constexpr std::string_view kPluginPrefix = "plugin.";
 constexpr auto kDateFormatKey = "dateFormat";
 constexpr auto kTimeFormatKey = "timeFormat";
 constexpr auto kThemeKey = "theme";
@@ -154,13 +156,48 @@ void migrateAddHost(Values& values)
 /// migrations[N - 1] upgrades version N to N + 1.
 constexpr std::array<Migration, Config::kVersion - 1> kMigrations{&migrateAddHost};
 
-std::vector<PanelKind> readOrder(const Values& values, std::vector<std::string>& warnings)
+/// [plugins] enabled: valid names, each once, in file order.
+std::vector<std::string> readEnabledPlugins(const Values& values,
+                                            std::vector<std::string>& warnings)
+{
+    std::vector<std::string> enabled;
+    for (const QString& item : readList(values.value(kPluginsKey))) {
+        std::string name = item.toStdString();
+        if (!isValidPluginName(name)) {
+            warnings.push_back("plugins/enabled: invalid plugin name '" + name + "'");
+        } else if (std::ranges::find(enabled, name) == enabled.end()) {
+            enabled.push_back(std::move(name));
+        }
+    }
+    return enabled;
+}
+
+/// Built-in kinds of `order`; `plugin.<name>` entries of enabled plugins go to `plugins`,
+/// placed after the kind listed before them.
+std::vector<PanelKind> readOrder(const Values& values, const std::vector<std::string>& enabled,
+                                 std::vector<PluginPlacement>& plugins,
+                                 std::vector<std::string>& warnings)
 {
     std::vector<PanelKind> order;
     if (values.contains(kOrderKey)) {
         const QStringList items = readList(values.value(kOrderKey));
         for (const QString& item : items) {
             const QByteArray name = item.toLatin1();
+            if (name.startsWith(kPluginPrefix.data())) {
+                const std::string plugin = name.mid(kPluginPrefix.size()).toStdString();
+                const auto placed = [&](const PluginPlacement& p) { return p.name == plugin; };
+                if (std::ranges::find(enabled, plugin) == enabled.end()) {
+                    warnings.push_back("plugin '" + plugin + "' in order is not enabled");
+                } else if (std::ranges::any_of(plugins, placed)) {
+                    warnings.push_back("plugin '" + plugin + "' repeated in order");
+                } else {
+                    plugins.push_back({
+                        .name = plugin,
+                        .after = order.empty() ? std::nullopt : std::optional(order.back()),
+                    });
+                }
+                continue;
+            }
             const auto kind = panelKindFromKey(
                 std::string_view(name.constData(), static_cast<std::size_t>(name.size())));
             if (!kind) {
@@ -315,6 +352,13 @@ void writePanel(QSettings& settings, PanelKind kind, const PanelConfig& panel)
 
 } // namespace
 
+bool isValidPluginName(std::string_view name)
+{
+    return !name.empty() && std::ranges::all_of(name, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
+    });
+}
+
 std::string_view devicesKey(PanelKind kind)
 {
     switch (kind) {
@@ -406,7 +450,14 @@ ConfigLoad loadConfig(const QSettings& settings)
         kMigrations.at(static_cast<std::size_t>(v - 1))(values);
     }
 
-    load.config.order = readOrder(values, load.warnings);
+    const std::vector<std::string> enabled = readEnabledPlugins(values, load.warnings);
+    load.config.order = readOrder(values, enabled, load.config.plugins, load.warnings);
+    for (const std::string& name : enabled) { // enabled but not placed: at the end
+        if (std::ranges::none_of(load.config.plugins,
+                                 [&](const PluginPlacement& p) { return p.name == name; })) {
+            load.config.plugins.push_back({.name = name, .after = load.config.order.back()});
+        }
+    }
     const auto readFormat = [&](const char* key, std::string& out) {
         if (!values.contains(key)) {
             return;
@@ -463,10 +514,26 @@ bool saveConfig(const Config& config, QSettings& settings)
     }
     settings.setValue(kVersionKey, Config::kVersion);
     QStringList order;
+    QStringList enabled;
+    const auto appendPlugins = [&](std::optional<PanelKind> after) {
+        for (const PluginPlacement& p : config.plugins) {
+            if (p.after == after) {
+                order.append(latin1(kPluginPrefix) + QString::fromStdString(p.name));
+                enabled.append(QString::fromStdString(p.name));
+            }
+        }
+    };
+    appendPlugins(std::nullopt);
     for (const PanelKind kind : config.order) {
         order.append(latin1(panelKindKey(kind)));
+        appendPlugins(kind);
     }
     settings.setValue(kOrderKey, order);
+    if (enabled.isEmpty()) {
+        settings.remove(QStringLiteral("plugins"));
+    } else {
+        settings.setValue(kPluginsKey, enabled);
+    }
     settings.setValue(kDateFormatKey, QString::fromStdString(config.dateFormat));
     settings.setValue(kTimeFormatKey, QString::fromStdString(config.timeFormat));
     settings.setValue(kThemeKey, QString::fromStdString(config.theme));
