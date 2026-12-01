@@ -35,6 +35,6 @@ struct X11StateMessage
 /// window is mapped (and again after it is re-shown: withdrawing it drops the states).
 /// Uses the libxcb that Qt's xcb platform plugin already loaded (dlopen RTLD_NOLOAD): no link
 /// dependency. Returns false, doing nothing, off X11 or when libxcb is not available.
-bool requestX11WindowStates(QWidget& window, const core::WindowConfig& config);
+bool requestX11WindowStates(const QWidget& window, const core::WindowConfig& config);
 
 } // namespace qk::app

@@ -94,7 +94,7 @@ xcb_atom_t atom(const Xcb& f, xcb_connection_t* c, std::string_view name)
 
 } // namespace
 
-bool requestX11WindowStates(QWidget& window, const core::WindowConfig& config)
+bool requestX11WindowStates(const QWidget& window, const core::WindowConfig& config)
 {
     const auto* x11 = qApp->nativeInterface<QNativeInterface::QX11Application>();
     const Xcb& f = xcb();
@@ -129,7 +129,7 @@ bool requestX11WindowStates(QWidget& window, const core::WindowConfig& config)
 
 #else
 
-bool requestX11WindowStates(QWidget& /*window*/, const core::WindowConfig& /*config*/)
+bool requestX11WindowStates(const QWidget& /*window*/, const core::WindowConfig& /*config*/)
 {
     return false;
 }
