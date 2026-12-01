@@ -15,6 +15,7 @@
  *  12 null-id         descriptor id == NULL
  *  13 flags           descriptor flags = 1
  *  14 thread          sample pushes from another thread, then pushes 1e300 / inf rows
+ *  15 options         a broken option schema around one valid INT option "good"
  */
 #include <qkrellm/plugin.h>
 
@@ -119,6 +120,57 @@ static void test_destroy(void* instance)
     free(instance);
 }
 
+static const qk_option test_options[] = {
+    {.struct_size = sizeof(qk_option),
+     .type = QK_OPTION_INT,
+     .min = 0,
+     .max = 9,
+     .key = NULL,
+     .label = "no key",
+     .default_value = "1",
+     .reserved1 = NULL},
+    {.struct_size = sizeof(qk_option),
+     .type = QK_OPTION_INT,
+     .min = 0,
+     .max = 9,
+     .key = "good",
+     .label = "Good",
+     .default_value = "3",
+     .reserved1 = NULL},
+    {.struct_size = sizeof(qk_option),
+     .type = QK_OPTION_BOOL,
+     .min = 0,
+     .max = 0,
+     .key = "good",
+     .label = "repeated",
+     .default_value = "true",
+     .reserved1 = NULL},
+    {.struct_size = sizeof(qk_option),
+     .type = QK_OPTION_INT,
+     .min = 0,
+     .max = 9,
+     .key = "range",
+     .label = "default out of range",
+     .default_value = "10",
+     .reserved1 = NULL},
+    {.struct_size = sizeof(qk_option),
+     .type = 99,
+     .min = 0,
+     .max = 0,
+     .key = "kind",
+     .label = "unknown type",
+     .default_value = "",
+     .reserved1 = NULL},
+    {.struct_size = sizeof(qk_option),
+     .type = QK_OPTION_INT,
+     .min = 1,
+     .max = 60,
+     .key = "interval",
+     .label = "reserved",
+     .default_value = "5",
+     .reserved1 = NULL},
+};
+
 static const qk_plugin_descriptor test_descriptor = {
     .struct_size = sizeof(qk_plugin_descriptor),
     .abi_major = VARIANT == 1 ? QK_ABI_VERSION_MAJOR + 1 : QK_ABI_VERSION_MAJOR,
@@ -133,8 +185,8 @@ static const qk_plugin_descriptor test_descriptor = {
     .create = test_create,
     .sample = VARIANT == 3 ? NULL : test_sample,
     .destroy = test_destroy,
-    .options = NULL,
-    .option_count = 0,
+    .options = VARIANT == 15 ? test_options : NULL,
+    .option_count = VARIANT == 15 ? sizeof test_options / sizeof test_options[0] : 0,
     .reserved1 = 0,
 };
 

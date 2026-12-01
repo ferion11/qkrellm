@@ -66,6 +66,9 @@ bool sameConfig(const Config& a, const Config& b)
             return false;
         }
     }
+    if (a.pluginSettings != b.pluginSettings) {
+        return false;
+    }
     if (a.order != b.order || a.window.decorations != b.window.decorations ||
         a.window.skipTaskbar != b.window.skipTaskbar ||
         a.window.alwaysOnTop != b.window.alwaysOnTop || a.window.trayIcon != b.window.trayIcon) {
@@ -231,6 +234,36 @@ private slots:
         QVERIFY(saveConfig(c, s2));
         s2.sync();
         QVERIFY(!readText(s2.fileName()).contains("[plugins]"));
+    }
+
+    void pluginSettingsRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\n"
+                                "[plugins]\nenabled=cpufreq\n"
+                                "[plugin.ping]\nhosts=\"1.1.1.1, 192.168.0.1=router\"\n"
+                                "interval=5\njunk=x\n"
+                                "[plugin.cpufreq]\nmaximum=true\n"
+                                "[plugin.Bad]\nx=1\n"));
+        Config c;
+        {
+            QSettings s(path, QSettings::IniFormat);
+            const auto load = loadConfig(s);
+            c = load.config;
+        }
+        const qk::core::PluginSettings ping{
+            {"hosts", "1.1.1.1, 192.168.0.1=router"}, {"interval", "5"}, {"junk", "x"}};
+        QCOMPARE(c.pluginSettings.at("ping"), ping); // not enabled: kept anyway
+        QCOMPARE(c.pluginSettings.at("cpufreq").at("maximum"), std::string("true"));
+        QVERIFY(!c.pluginSettings.contains("Bad")); // not a plugin name
+        const QString out = dir.filePath(QStringLiteral("out.conf"));
+        {
+            QSettings s(out, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(out, QSettings::IniFormat);
+        QVERIFY(sameConfig(loadConfig(s).config, c));
     }
 
     void quotedOrderIsSplit()

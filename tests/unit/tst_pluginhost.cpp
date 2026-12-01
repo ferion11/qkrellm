@@ -5,6 +5,7 @@
 #include "core/metricregistry.h"
 #include "pluginhost/pluginloader.h"
 #include "pluginhost/pluginmonitor.h"
+#include "pluginhost/pluginoptions.h"
 
 #include <QDir>
 #include <QFile>
@@ -21,6 +22,7 @@
 using qk::core::MetricRegistry;
 using qk::pluginhost::PluginLoader;
 using qk::pluginhost::PluginMonitor;
+using qk::pluginhost::PluginOptions;
 
 namespace {
 
@@ -399,6 +401,101 @@ private slots:
             monitor->sample();
         }
         QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
+    }
+
+    void optionsValidated()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("example-hello");
+        QVERIFY(plugin != nullptr);
+        const auto stepOf = [&](const qk::core::PluginSettings& settings) {
+            const PluginOptions options("example-hello", *plugin->descriptor, settings);
+            return options.values().at(0).integer;
+        };
+        QCOMPARE(stepOf({}), std::int64_t{1}); // default
+        QCOMPARE(stepOf({{"step", " 7 "}}), std::int64_t{7});
+        QTest::ignoreMessage(QtWarningMsg, "qkrellm: plugin 'example-hello': step: invalid "
+                                           "value '0'; using the default 1");
+        QCOMPARE(stepOf({{"step", "0"}}), std::int64_t{1});
+        QTest::ignoreMessage(QtWarningMsg, "qkrellm: plugin 'example-hello': step: invalid "
+                                           "value 'abc'; using the default 1");
+        QCOMPARE(stepOf({{"step", "abc"}}), std::int64_t{1});
+        QCOMPARE(stepOf({{"unknown", "x"}}), std::int64_t{1}); // undeclared keys: ignored
+    }
+
+    void optionsReserved()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("example-hello");
+        QVERIFY(plugin != nullptr);
+        const auto& d = *plugin->descriptor;
+        QVERIFY(!PluginOptions("p", d, {}).intervalSeconds());
+        QVERIFY(PluginOptions("p", d, {}).chart());
+        QCOMPARE(PluginOptions("p", d, {{"interval", "10"}}).intervalSeconds(), std::optional(10));
+        for (const char* bad : {"0", "99999", "x"}) {
+            QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral(
+                                                   "^qkrellm: plugin 'p': interval: expected")));
+            QVERIFY(!PluginOptions("p", d, {{"interval", bad}}).intervalSeconds());
+        }
+        QVERIFY(!PluginOptions("p", d, {{"chart", "false"}}).chart());
+        QCOMPARE(PluginOptions("p", d, {{"chartHeight", "12"}}).chartHeight(), 12);
+        const PluginOptions labelled("p", d, {{"labels", "count=Ticks, bogus=X"}});
+        QCOMPARE(labelled.labelFor("count", "Hello"), std::string("Ticks"));
+        QCOMPARE(labelled.labelFor("other", "Other"), std::string("Other"));
+        QTest::ignoreMessage(QtWarningMsg, "qkrellm: plugin 'p': labels: no row 'bogus'");
+        labelled.checkLabels({"count"});
+    }
+
+    void brokenSchemaDropped()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("options");
+        QVERIFY(plugin != nullptr);
+        for (const char* why :
+             {"option 0 ignored: key missing", "option 2 'good' ignored: key repeated",
+              "option 3 'range' ignored: min > max, or default not",
+              "option 4 'kind' ignored: unknown type",
+              "option 5 'interval' ignored: the key is the host's own"}) {
+            QTest::ignoreMessage(
+                QtWarningMsg,
+                QRegularExpression(QStringLiteral("^qkrellm: plugin 'options': ") +
+                                   QRegularExpression::escape(QLatin1StringView(why))));
+        }
+        const PluginOptions options("options", *plugin->descriptor, {{"good", "4"}});
+        QCOMPARE(options.values().size(), std::size_t{1});
+        QCOMPARE(options.values()[0].key, std::string("good"));
+        QCOMPARE(options.values()[0].integer, std::int64_t{4});
+    }
+
+    void accessorsOnlyWhileActive()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("example-hello");
+        QVERIFY(plugin != nullptr);
+        PluginOptions options("example-hello", *plugin->descriptor, {{"step", "9"}});
+        qk_host_api host{};
+        PluginOptions::install(host);
+        std::int64_t value = 0;
+        QCOMPARE(host.config_int(options.config(), "step", &value), std::int32_t{QK_ERROR});
+        options.setActive(true);
+        QCOMPARE(host.config_int(options.config(), "step", &value), std::int32_t{QK_OK});
+        QCOMPARE(value, std::int64_t{9});
+        std::int32_t flag = 0;
+        QCOMPARE(host.config_bool(options.config(), "step", &flag), std::int32_t{QK_ERROR});
+        QVERIFY(host.config_string(options.config(), "step") == nullptr);
+        QCOMPARE(host.config_list_count(options.config(), "step"), -1);
+        QCOMPARE(host.config_int(nullptr, "step", &value), std::int32_t{QK_ERROR});
+    }
+
+    void parsesLists()
+    {
+        const auto items = PluginOptions::parseList(" 1.1.1.1, ,192.168.0.1 = router,=x, a=");
+        QCOMPARE(items.size(), std::size_t{3});
+        QCOMPARE(items[0].name, std::string("1.1.1.1"));
+        QCOMPARE(items[0].label, std::string());
+        QCOMPARE(items[1].name, std::string("192.168.0.1"));
+        QCOMPARE(items[1].label, std::string("router"));
+        QCOMPARE(items[2].name, std::string("a"));
     }
 
     void nothingLoadedUntilAsked()

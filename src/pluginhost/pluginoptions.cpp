@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "pluginhost/pluginoptions.h"
+
+#include <QtGlobal>
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <charconv>
+#include <string_view>
+
+namespace qk::pluginhost {
+
+namespace {
+
+constexpr std::array<std::string_view, 4> kReserved{
+    "interval",
+    "chart",
+    "chartHeight",
+    "labels",
+};
+
+std::string_view trim(std::string_view s)
+{
+    const auto first = s.find_first_not_of(" \t");
+    if (first == std::string_view::npos) {
+        return {};
+    }
+    return s.substr(first, s.find_last_not_of(" \t") - first + 1);
+}
+
+bool isOptionKey(const char* key)
+{
+    return key != nullptr && !std::string_view(key).empty() &&
+           std::ranges::all_of(std::string_view(key),
+                               [](char c) { return std::isalnum(static_cast<unsigned char>(c)); });
+}
+
+std::optional<std::int64_t> parseInt(const std::string& text)
+{
+    const std::string_view t = trim(text);
+    std::int64_t value = 0;
+    const char* begin = t.data();
+    const char* end = begin + t.size(); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    const auto [ptr, ec] = std::from_chars(begin, end, value);
+    if (t.empty() || ec != std::errc() || ptr != end) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+} // namespace
+
+std::optional<bool> PluginOptions::parseBool(const std::string& text)
+{
+    std::string t(trim(text));
+    std::ranges::transform(t, t.begin(), [](char c) { return static_cast<char>(std::tolower(c)); });
+    if (t == "true" || t == "1") {
+        return true;
+    }
+    if (t == "false" || t == "0") {
+        return false;
+    }
+    return std::nullopt;
+}
+
+std::vector<PluginOptions::Item> PluginOptions::parseList(const std::string& text)
+{
+    std::vector<Item> items;
+    std::string_view rest(text);
+    while (!rest.empty()) {
+        const auto comma = rest.find(',');
+        const std::string_view item = trim(rest.substr(0, comma));
+        rest = comma == std::string_view::npos ? std::string_view() : rest.substr(comma + 1);
+        if (item.empty()) {
+            continue;
+        }
+        const auto eq = item.find('=');
+        const std::string_view name = trim(item.substr(0, eq));
+        if (name.empty()) {
+            continue;
+        }
+        items.push_back({
+            .name = std::string(name),
+            .label = eq == std::string_view::npos ? std::string()
+                                                  : std::string(trim(item.substr(eq + 1))),
+        });
+    }
+    return items;
+}
+
+PluginOptions::PluginOptions(const std::string& plugin, const qk_plugin_descriptor& descriptor,
+                             const core::PluginSettings& settings)
+    : m_plugin(plugin)
+    , m_view{.options = this}
+{
+    const auto setting = [&](const std::string& key) -> const std::string* {
+        const auto it = settings.find(key);
+        return it == settings.end() ? nullptr : &it->second;
+    };
+
+    // The plugin's declared options.
+    const qk_option* options = descriptor.options;
+    for (std::uint32_t i = 0; options != nullptr && i < descriptor.option_count; ++i) {
+        const qk_option& o = options[i]; // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+        const std::string key = o.key != nullptr ? o.key : "";
+        const std::string def = o.default_value != nullptr ? o.default_value : "";
+        const char* problem = nullptr;
+        Value v;
+        v.key = key;
+        v.type = o.type;
+        if (o.struct_size < sizeof(qk_option) || o.reserved1 != nullptr) {
+            problem = "declaration too small or reserved1 set";
+        } else if (!isOptionKey(o.key)) {
+            problem = "key missing or not [a-zA-Z0-9]+";
+        } else if (std::ranges::find(kReserved, key) != kReserved.end()) {
+            problem = "the key is the host's own";
+        } else if (std::ranges::any_of(m_values, [&](const Value& x) { return x.key == key; })) {
+            problem = "key repeated";
+        } else if (o.type == QK_OPTION_BOOL) {
+            const auto b = parseBool(def);
+            problem = b ? nullptr : "default is not true or false";
+            v.boolean = b.value_or(false);
+        } else if (o.type == QK_OPTION_INT) {
+            const auto n = parseInt(def);
+            problem = o.min > o.max || !n || *n < o.min || *n > o.max
+                          ? "min > max, or default not a whole number within them"
+                          : nullptr;
+            v.integer = n.value_or(0);
+        } else if (o.type == QK_OPTION_STRING) {
+            v.text = def;
+        } else if (o.type == QK_OPTION_STRING_LIST) {
+            v.items = parseList(def);
+        } else {
+            problem = "unknown type";
+        }
+        if (problem != nullptr) {
+            warn("option " + std::to_string(i) + (key.empty() ? "" : " '" + key + "'") +
+                 " ignored: " + problem);
+            continue;
+        }
+        if (const std::string* text = setting(key)) {
+            bool ok = true;
+            switch (o.type) {
+            case QK_OPTION_BOOL:
+                if (const auto b = parseBool(*text)) {
+                    v.boolean = *b;
+                } else {
+                    ok = false;
+                }
+                break;
+            case QK_OPTION_INT:
+                if (const auto n = parseInt(*text); n && *n >= o.min && *n <= o.max) {
+                    v.integer = *n;
+                } else {
+                    ok = false;
+                }
+                break;
+            case QK_OPTION_STRING:
+                v.text = *text;
+                break;
+            default:
+                v.items = parseList(*text);
+                break;
+            }
+            if (!ok) {
+                warn(key + ": invalid value '" + *text + "'; using the default " + def);
+            }
+        }
+        m_values.push_back(std::move(v));
+    }
+
+    // The host's own keys.
+    if (const std::string* text = setting("interval")) {
+        if (const auto n = parseInt(*text); n && *n >= 1 && *n <= kMaxIntervalSeconds) {
+            m_interval = static_cast<int>(*n);
+        } else {
+            std::string message = "interval: expected 1..";
+            message += std::to_string(kMaxIntervalSeconds);
+            message += " seconds; using the plugin's period";
+            warn(message);
+        }
+    }
+    if (const std::string* text = setting("chart")) {
+        if (const auto b = parseBool(*text)) {
+            m_chart = *b;
+        } else {
+            warn("chart: expected true or false");
+        }
+    }
+    if (const std::string* text = setting("chartHeight")) {
+        if (const auto n = parseInt(*text); n && *n >= 0 && *n <= kMaxChartHeight) {
+            m_chartHeight = static_cast<int>(*n);
+        } else {
+            std::string message = "chartHeight: expected 0..";
+            message += std::to_string(kMaxChartHeight);
+            warn(message);
+        }
+    }
+    if (const std::string* text = setting("labels")) {
+        m_labels = parseList(*text);
+    }
+}
+
+void PluginOptions::warn(const std::string& message) const
+{
+    qWarning("qkrellm: plugin '%s': %s", m_plugin.c_str(), message.c_str());
+}
+
+std::string PluginOptions::labelFor(const std::string& rowKey, const std::string& fallback) const
+{
+    for (const Item& item : m_labels) {
+        if (item.name == rowKey && !item.label.empty()) {
+            return item.label;
+        }
+    }
+    return fallback;
+}
+
+void PluginOptions::checkLabels(const std::vector<std::string>& rowKeys) const
+{
+    for (const Item& item : m_labels) {
+        if (std::ranges::find(rowKeys, item.name) == rowKeys.end()) {
+            warn("labels: no row '" + item.name + "'");
+        }
+    }
+}
+
+const PluginOptions::Value* PluginOptions::find(const char* key, std::uint32_t type) const
+{
+    if (!m_active || key == nullptr) {
+        return nullptr;
+    }
+    const auto it = std::ranges::find_if(
+        m_values, [&](const Value& v) { return v.type == type && v.key == key; });
+    return it == m_values.end() ? nullptr : &*it;
+}
+
+void PluginOptions::install(qk_host_api& host)
+{
+    host.config_bool = &configBool;
+    host.config_int = &configInt;
+    host.config_string = &configString;
+    host.config_list_count = &configListCount;
+    host.config_list_name = &configListName;
+    host.config_list_label = &configListLabel;
+}
+
+namespace {
+
+const PluginOptions* optionsOf(const qk_config* config)
+{
+    return config != nullptr ? config->options : nullptr;
+}
+
+} // namespace
+
+std::int32_t PluginOptions::configBool(const qk_config* config, const char* key,
+                                       std::int32_t* out) noexcept
+{
+    const auto* self = optionsOf(config);
+    const Value* v = self != nullptr ? self->find(key, QK_OPTION_BOOL) : nullptr;
+    if (v == nullptr || out == nullptr) {
+        return QK_ERROR;
+    }
+    *out = v->boolean ? 1 : 0;
+    return QK_OK;
+}
+
+std::int32_t PluginOptions::configInt(const qk_config* config, const char* key,
+                                      std::int64_t* out) noexcept
+{
+    const auto* self = optionsOf(config);
+    const Value* v = self != nullptr ? self->find(key, QK_OPTION_INT) : nullptr;
+    if (v == nullptr || out == nullptr) {
+        return QK_ERROR;
+    }
+    *out = v->integer;
+    return QK_OK;
+}
+
+const char* PluginOptions::configString(const qk_config* config, const char* key) noexcept
+{
+    const auto* self = optionsOf(config);
+    const Value* v = self != nullptr ? self->find(key, QK_OPTION_STRING) : nullptr;
+    return v != nullptr ? v->text.c_str() : nullptr;
+}
+
+std::int32_t PluginOptions::configListCount(const qk_config* config, const char* key) noexcept
+{
+    const auto* self = optionsOf(config);
+    const Value* v = self != nullptr ? self->find(key, QK_OPTION_STRING_LIST) : nullptr;
+    return v != nullptr ? static_cast<std::int32_t>(v->items.size()) : -1;
+}
+
+const char* PluginOptions::configListName(const qk_config* config, const char* key,
+                                          std::int32_t index) noexcept
+{
+    const auto* self = optionsOf(config);
+    const Value* v = self != nullptr ? self->find(key, QK_OPTION_STRING_LIST) : nullptr;
+    if (v == nullptr || index < 0 || static_cast<std::size_t>(index) >= v->items.size()) {
+        return nullptr;
+    }
+    return v->items[static_cast<std::size_t>(index)].name.c_str();
+}
+
+const char* PluginOptions::configListLabel(const qk_config* config, const char* key,
+                                           std::int32_t index) noexcept
+{
+    const auto* self = optionsOf(config);
+    const Value* v = self != nullptr ? self->find(key, QK_OPTION_STRING_LIST) : nullptr;
+    if (v == nullptr || index < 0 || static_cast<std::size_t>(index) >= v->items.size()) {
+        return nullptr;
+    }
+    return v->items[static_cast<std::size_t>(index)].label.c_str();
+}
+
+} // namespace qk::pluginhost

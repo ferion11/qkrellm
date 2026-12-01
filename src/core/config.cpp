@@ -459,6 +459,21 @@ ConfigLoad loadConfig(const QSettings& settings)
             load.config.plugins.push_back({.name = name, .after = load.config.order.back()});
         }
     }
+    // [plugin.<name>] sections: raw text, validated against the plugin's options later.
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        const QString& key = it.key();
+        const qsizetype slash = key.indexOf(u'/');
+        if (!key.startsWith(latin1(kPluginPrefix)) || slash < 0) {
+            continue;
+        }
+        constexpr auto prefix = static_cast<qsizetype>(kPluginPrefix.size());
+        const std::string name = key.mid(prefix, slash - prefix).toStdString();
+        if (!isValidPluginName(name)) {
+            continue;
+        }
+        load.config.pluginSettings[name][key.mid(slash + 1).toStdString()] =
+            it.value().toStringList().join(QStringLiteral(", ")).toStdString();
+    }
     const auto readFormat = [&](const char* key, std::string& out) {
         if (!values.contains(key)) {
             return;
@@ -534,6 +549,13 @@ bool saveConfig(const Config& config, QSettings& settings)
         settings.remove(kPluginsKey); // other keys of [plugins] are kept, like elsewhere
     } else {
         settings.setValue(kPluginsKey, enabled);
+    }
+    for (const auto& [name, keys] : config.pluginSettings) {
+        for (const auto& [key, text] : keys) {
+            settings.setValue(latin1(kPluginPrefix) + QString::fromStdString(name) + u'/' +
+                                  QString::fromStdString(key),
+                              QString::fromStdString(text));
+        }
     }
     settings.setValue(kDateFormatKey, QString::fromStdString(config.dateFormat));
     settings.setValue(kTimeFormatKey, QString::fromStdString(config.timeFormat));

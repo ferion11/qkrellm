@@ -5,7 +5,9 @@ add_library(qkrellm_pluginhost STATIC
     pluginloader.cpp
     pluginloader.h
     pluginmonitor.cpp
-    pluginmonitor.h)
+    pluginmonitor.h
+    pluginoptions.cpp
+    pluginoptions.h)
 target_include_directories(qkrellm_pluginhost PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(qkrellm_pluginhost PUBLIC qkrellm_core PRIVATE ${CMAKE_DL_LIBS})
 # <libdir>/qkrellm/plugins relative to <bindir> (works for absolute install dirs too).

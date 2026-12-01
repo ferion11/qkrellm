@@ -55,8 +55,11 @@ const char* descriptorProblem(const qk_plugin_descriptor* d)
     if (d->create == nullptr || d->sample == nullptr || d->destroy == nullptr) {
         return "descriptor without create, sample or destroy";
     }
-    if (d->flags != 0 || d->reserved0 != 0) {
+    if (d->flags != 0 || d->reserved0 != 0 || d->reserved1 != 0) {
         return "unknown descriptor flags or reserved0 set";
+    }
+    if (d->option_count > 0 && d->options == nullptr) {
+        return "option_count without options";
     }
     return nullptr;
 }

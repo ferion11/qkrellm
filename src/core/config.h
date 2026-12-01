@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -93,6 +94,10 @@ struct PluginPlacement
     std::optional<PanelKind> after; ///< the built-in kind it follows; nullopt = top
 };
 
+/// [plugin.<name>] as written: key -> text (a list joined with ", "). Validated only when
+/// the plugin is created (pluginhost::PluginOptions): the plugin declares its options.
+using PluginSettings = std::map<std::string, std::string>;
+
 /// [a-z0-9-]+ (a plugin's file is <name>.so).
 [[nodiscard]] bool isValidPluginName(std::string_view name);
 
@@ -105,6 +110,8 @@ struct Config
 
     std::vector<PanelKind> order;         ///< every kind exactly once, top to bottom
     std::vector<PluginPlacement> plugins; ///< enabled plugins in stack order; default none
+    /// Every [plugin.<name>] section, enabled or not (kept like unknown keys elsewhere).
+    std::map<std::string, PluginSettings> pluginSettings;
     std::array<PanelConfig, kPanelKindCount> panels{};
     WindowConfig window{};
     std::string dateFormat = "MM-dd"; ///< clock row's label (core::ClockFormat pattern)
