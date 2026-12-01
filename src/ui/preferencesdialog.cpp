@@ -25,6 +25,12 @@ namespace {
 using core::PanelKind;
 
 constexpr int kNameColumn = 1;
+
+/// A label as stored: trimmed, without commas (they separate items in qkrellm.conf lists).
+std::string labelText(const QString& text)
+{
+    return QString(text).remove(u',').simplified().toStdString();
+}
 constexpr int kLabelColumn = 2;
 
 QString kindTitle(PanelKind kind)
@@ -151,10 +157,8 @@ PreferencesDialog::PreferencesDialog(core::Config config, core::DeviceCatalog ca
     buttons->setObjectName(QStringLiteral("buttons"));
     connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this,
             [this] { emit applyRequested(this->config()); });
-    connect(buttons, &QDialogButtonBox::accepted, this, [this] {
-        emit applyRequested(this->config());
-        accept();
-    });
+    connect(buttons, &QDialogButtonBox::accepted, this,
+            [this] { emit acceptRequested(this->config()); });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     auto* body = new QHBoxLayout;
@@ -400,7 +404,7 @@ core::Config PreferencesDialog::config() const
             p.chartHeight = h >= core::kMinChartHeight ? std::optional(h) : std::nullopt;
         }
         if (k.label != nullptr) {
-            p.label = k.label->text().trimmed().toStdString();
+            p.label = labelText(k.label->text());
         }
         if (k.devices != nullptr) {
             p.devices.clear();
@@ -414,8 +418,7 @@ core::Config PreferencesDialog::config() const
                                             ->data(Qt::UserRole)
                                             .toString()
                                             .toStdString());
-                    p.labels.push_back(
-                        k.devices->item(row, kLabelColumn)->text().trimmed().toStdString());
+                    p.labels.push_back(labelText(k.devices->item(row, kLabelColumn)->text()));
                 }
             }
         }

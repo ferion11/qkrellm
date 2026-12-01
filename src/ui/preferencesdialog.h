@@ -32,8 +32,11 @@ public:
     [[nodiscard]] core::Config config() const;
 
 signals:
-    /// Apply or OK was pressed with this configuration.
+    /// Apply was pressed with this configuration.
     void applyRequested(const qk::core::Config& config);
+    /// OK was pressed: apply this configuration and, if that worked, close the dialog
+    /// (accept()); if it failed, the dialog stays open with the user's edits.
+    void acceptRequested(const qk::core::Config& config);
 
 private:
     /// Widgets of one panel type's page (null when the type has no such option).

@@ -323,6 +323,24 @@ private slots:
         QCOMPARE(readText(path), text);
     }
 
+    void singleLabelledDeviceRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        Config c = defaultConfig();
+        c.panel(PanelKind::Net).devices = {"eth0"};
+        c.panel(PanelKind::Net).labels = {"My net"};
+        c.panel(PanelKind::Mem).label = "R A M";
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        QVERIFY(sameConfig(load.config, c));
+    }
+
     void devicesKeyNames()
     {
         QCOMPARE(devicesKey(PanelKind::Net), std::string_view("interfaces"));

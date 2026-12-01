@@ -8,8 +8,11 @@
 #include "ui/preferencesdialog.h"
 
 #include <QAction>
+#include <QDialogButtonBox>
 #include <QFile>
+#include <QGuiApplication>
 #include <QObject>
+#include <QPushButton>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSystemTrayIcon>
@@ -207,6 +210,59 @@ private slots:
         session.setErrorHandler([&error](const QString& message) { error = message; });
         QVERIFY(!session.applyAndSave(defaultConfig()));
         QVERIFY2(error.contains(QStringLiteral("newer")), qPrintable(error));
+    }
+
+    void closingPreferencesKeepsRunningWhenHidden()
+    {
+        // Window hidden from the tray, Preferences opened from the tray menu and closed:
+        // it is the last visible window, but closing it must not quit qkrellm.
+        AppSession session(defaultConfig(), QString());
+        session.window().show();
+        QVERIFY(QTest::qWaitForWindowExposed(&session.window()));
+        session.window().hide();
+        session.openPreferences();
+        // Qt quits when the last window with WA_QuitOnClose closes (QDialog::done() closes).
+        QVERIFY(!session.preferences()->testAttribute(Qt::WA_QuitOnClose));
+        QSignalSpy lastClosed(qApp, &QGuiApplication::lastWindowClosed);
+        session.preferences()->reject();
+        QCoreApplication::processEvents();
+        QCOMPARE(lastClosed.count(), 0);
+    }
+
+    void removingTrayShowsHiddenWindow()
+    {
+        Config withTray = defaultConfig();
+        withTray.window.trayIcon = true;
+        AppSession session(withTray, QString());
+        session.window().show();
+        QVERIFY(QTest::qWaitForWindowExposed(&session.window()));
+        session.window().hide();        // hidden from the tray
+        session.apply(defaultConfig()); // tray off: the window is the only way back
+        QVERIFY(session.window().isVisible());
+    }
+
+    void okKeepsDialogOpenWhenSaveFails()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("qkrellm.conf"));
+        {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[swap\n");
+        }
+        AppSession session(defaultConfig(), path);
+        session.setErrorHandler([](const QString&) {});
+        session.openPreferences();
+        auto* buttons =
+            session.preferences()->findChild<QDialogButtonBox*>(QStringLiteral("buttons"));
+        buttons->button(QDialogButtonBox::Ok)->click();
+        QCoreApplication::processEvents();
+        QVERIFY(session.preferences() != nullptr && session.preferences()->isVisible());
+
+        QFile::remove(path); // now it can be written: OK closes
+        buttons->button(QDialogButtonBox::Ok)->click();
+        QCoreApplication::processEvents();
+        QVERIFY(session.preferences() == nullptr || !session.preferences()->isVisible());
     }
 };
 

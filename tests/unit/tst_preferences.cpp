@@ -173,6 +173,21 @@ private slots:
         QCOMPARE(dialog.config().panel(PanelKind::Fs).devices, points);
     }
 
+    void labelsCannotBreakLists()
+    {
+        // ',' separates list items in qkrellm.conf: a label must not contain one.
+        PreferencesDialog dialog(defaultConfig(), fixtureCatalog());
+        child<QCheckBox>(dialog, "fs.automatic")->setChecked(false);
+        auto* mounts = child<QTableWidget>(dialog, "fs.devices");
+        const int home = rowOf(*mounts, QStringLiteral("/home"));
+        mounts->item(home, 0)->setCheckState(Qt::Checked);
+        mounts->item(home, 2)->setText(QStringLiteral("My, home"));
+        child<QLineEdit>(dialog, "mem.label")->setText(QStringLiteral("R,A,M"));
+        const Config c = dialog.config();
+        QCOMPARE(c.panel(PanelKind::Fs).deviceLabel(0), std::string_view("My home"));
+        QCOMPARE(c.panel(PanelKind::Mem).label, std::string("RAM"));
+    }
+
     void applySignal()
     {
         PreferencesDialog dialog(defaultConfig(), fixtureCatalog());

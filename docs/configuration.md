@@ -78,7 +78,8 @@ exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 Lists are comma-separated (`mounts=/tmp, /var/tmp/portage`); empty items are skipped and
 repeats reported. Each item can carry its own label after `=`, replacing the default name:
 `show=acpitz.thermal_zone0.temp1=zone0`, `mounts=/var/tmp/portage=portage`,
-`interfaces=wlan0=wifi` (the first `=` separates name and label; no label = the default).
+`interfaces=wlan0=wifi` (the first `=` separates name and label; no label = the default;
+labels cannot contain commas, which separate the items).
 `clock` and `battery` labels are dynamic and the per-CPU charts are always `CPU0`, `CPU1`...
 
 An empty or absent list means the automatic choice:

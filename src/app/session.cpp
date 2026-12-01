@@ -70,7 +70,16 @@ void AppSession::openPreferences()
     // Built when asked: the dialog and the device scan cost nothing until then.
     m_preferences = new ui::PreferencesDialog(m_config, core::discoverDevices());
     m_preferences->setAttribute(Qt::WA_DeleteOnClose);
+    // With the main window hidden from the tray, the dialog is the last visible window:
+    // closing it must not quit qkrellm.
+    m_preferences->setAttribute(Qt::WA_QuitOnClose, false);
     connect(m_preferences, &ui::PreferencesDialog::applyRequested, this, &AppSession::applyAndSave);
+    connect(m_preferences, &ui::PreferencesDialog::acceptRequested, this,
+            [this](const core::Config& config) {
+                if (applyAndSave(config) && m_preferences) {
+                    m_preferences->accept(); // on failure the edits stay for another try
+                }
+            });
     m_preferences->show();
 }
 
@@ -120,6 +129,11 @@ void AppSession::apply(core::Config config)
         m_window->show();
     }
     m_config = std::move(config);
+    if (m_tray != nullptr && !m_config.window.trayIcon && !m_window->isVisible()) {
+        // Hidden from the tray and the tray goes away: show the window, the only way back.
+        m_window->move(position);
+        m_window->show();
+    }
     setTray(m_config.window.trayIcon);
     m_window->refresh();
     if (running) {

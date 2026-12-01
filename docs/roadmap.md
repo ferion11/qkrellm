@@ -132,6 +132,11 @@ Left from the reviews (minor):
   the CPU-temperature chart; `[cpu] aggregate=false, perCpu=false` builds nothing silently;
 - opening the right-click menu populates Qt's font database (~10 MiB private that stays);
 - CTest's empty XDG directory is not created (works anyway).
+- slice 4 review: a large /proc/self/mounts (>16 KiB, containers) may truncate the
+  Preferences' filesystem list; the order list shows WiFi/Clock/Battery without option
+  pages (WiFi does nothing until slice 6); no session-level test that Cancel leaves the file
+  and panels untouched; after toggling decorations the window may shift by the frame size
+  on some window managers.
 
 Background from M2 (measure.sh runs, second-machine fixtures, perf-review follow-ups) is in
 the git history and `docs/resource-budget.md`.
