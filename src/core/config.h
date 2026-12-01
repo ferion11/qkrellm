@@ -88,6 +88,9 @@ struct Config
     std::vector<PanelKind> order; ///< every kind exactly once, top to bottom
     std::array<PanelConfig, kPanelKindCount> panels{};
     WindowConfig window{};
+    std::string dateFormat = "MM-dd"; ///< clock row's label (core::ClockFormat pattern)
+    std::string timeFormat = "HH:mm"; ///< clock row's value
+    std::string theme = "dark";       ///< built-in name or a user theme directory
 
     [[nodiscard]] PanelConfig& panel(PanelKind kind);
     [[nodiscard]] const PanelConfig& panel(PanelKind kind) const;

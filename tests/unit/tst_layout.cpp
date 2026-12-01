@@ -207,6 +207,8 @@ private slots:
         c.panel(PanelKind::Net).devices = {"lo", "nonexistent0"};
         c.panel(PanelKind::Mem).chart = false;
         c.panel(PanelKind::Mem).showTotal = false;
+        c.dateFormat = "ddd d MMM";
+        c.timeFormat = "h:mm:ss AP";
         buildLayout(c, registry, sampler, window);
         // Warm-up: the first ticks open files lazily and run the missing-sensor rediscovery
         // (hwmon tick 0); the next one is at tick kRetryTicks (30), outside the window.

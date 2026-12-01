@@ -3,6 +3,8 @@
 configure_file(version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/qkrellm/core/version.h" @ONLY)
 
 add_library(qkrellm_core STATIC
+    clockformat.cpp
+    clockformat.h
     config.cpp
     config.h
     devicecatalog.cpp

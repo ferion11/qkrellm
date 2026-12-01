@@ -90,6 +90,11 @@ qk_add_unit_test(tst_preferences
     LIBS qkrellm_ui)
 target_compile_definitions(tst_preferences PRIVATE QK_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
+qk_add_unit_test(tst_clockformat
+    SOURCES tst_clockformat.cpp
+    LIBS qkrellm_core)
+set_target_properties(tst_clockformat PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
+
 qk_add_unit_test(tst_ringbuffer
     SOURCES tst_ringbuffer.cpp
     LIBS qkrellm_core)

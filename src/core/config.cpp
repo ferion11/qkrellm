@@ -23,6 +23,8 @@ constexpr std::array<std::string_view, kPanelKindCount> kKeys{
 // QSettings maps the INI [General] section to top-level keys.
 constexpr auto kVersionKey = "configVersion";
 constexpr auto kOrderKey = "order";
+constexpr auto kDateFormatKey = "dateFormat";
+constexpr auto kTimeFormatKey = "timeFormat";
 
 std::size_t indexOf(PanelKind kind)
 {
@@ -400,6 +402,19 @@ ConfigLoad loadConfig(const QSettings& settings)
     }
 
     load.config.order = readOrder(values, load.warnings);
+    const auto readFormat = [&](const char* key, std::string& out) {
+        if (!values.contains(key)) {
+            return;
+        }
+        const QString text = values.value(key).toStringList().join(u", ");
+        if (text.trimmed().isEmpty()) {
+            load.warnings.push_back(std::string(key) + ": empty; using the default");
+        } else {
+            out = text.toStdString();
+        }
+    };
+    readFormat(kDateFormatKey, load.config.dateFormat);
+    readFormat(kTimeFormatKey, load.config.timeFormat);
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
         readPanel(values, kind, load.config.panel(kind), load.warnings);
@@ -422,6 +437,8 @@ bool saveConfig(const Config& config, QSettings& settings)
         order.append(latin1(panelKindKey(kind)));
     }
     settings.setValue(kOrderKey, order);
+    settings.setValue(kDateFormatKey, QString::fromStdString(config.dateFormat));
+    settings.setValue(kTimeFormatKey, QString::fromStdString(config.timeFormat));
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
         writePanel(settings, kind, config.panel(kind));

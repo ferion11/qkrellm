@@ -391,6 +391,31 @@ private slots:
         QVERIFY(readText(path).contains("showBytes=true"));
     }
 
+    void clockFormats()
+    {
+        const Config d = defaultConfig();
+        QCOMPARE(d.dateFormat, std::string("MM-dd"));
+        QCOMPARE(d.timeFormat, std::string("HH:mm"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(
+            writeText(path, "[General]\nconfigVersion=2\ndateFormat=\"ddd d MMM\"\ntimeFormat=\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QCOMPARE(load.config.dateFormat, std::string("ddd d MMM"));
+        QCOMPARE(load.config.timeFormat, std::string("HH:mm")); // empty: default
+        QCOMPARE(load.warnings.size(), std::size_t{1});
+        Config c = defaultConfig();
+        c.dateFormat = "yyyy-MM-dd";
+        const QString out = dir.filePath(QStringLiteral("out.conf"));
+        {
+            QSettings w(out, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, w));
+        }
+        QSettings r(out, QSettings::IniFormat);
+        QCOMPARE(loadConfig(r).config.dateFormat, std::string("yyyy-MM-dd"));
+    }
+
     void devicesKeyNames()
     {
         QCOMPARE(devicesKey(PanelKind::Net), std::string_view("interfaces"));

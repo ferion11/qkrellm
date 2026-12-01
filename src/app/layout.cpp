@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "app/layout.h"
 
+#include "core/clockformat.h"
 #include "core/metricregistry.h"
 #include "core/monitors/batterymonitor.h"
 #include "core/monitors/cpumonitor.h"
@@ -51,8 +52,9 @@ std::tm localNow()
 class Builder
 {
 public:
-    Builder(MetricRegistry& registry, ui::MainWindow& window)
-        : m_registry(&registry)
+    Builder(const core::Config& config, MetricRegistry& registry, ui::MainWindow& window)
+        : m_config(&config)
+        , m_registry(&registry)
         , m_window(&window)
         , m_theme(&window.theme())
     {}
@@ -114,6 +116,7 @@ private:
     void addLoad();
     void addUptime();
 
+    const core::Config* m_config;
     MetricRegistry* m_registry;
     ui::MainWindow* m_window;
     const ui::Theme* m_theme;
@@ -284,20 +287,22 @@ void Builder::addHost()
     add({.label = sectionLabel(QSysInfo::machineHostName())});
 }
 
-/// "11-23 14:45": month-day and local time (follows the sampler, so within a second).
+/// Date (label) and time (value) in the configured formats; "11-23 14:45" by default.
 void Builder::addClock()
 {
+    // Parsed once here (setup); formatting each tick writes into the panel's buffer.
+    const auto render = [](std::shared_ptr<const core::ClockFormat> format) {
+        return [format = std::move(format)](ui::TextBuffer& buffer) {
+            const std::tm t = localNow();
+            const std::size_t n = format->format(t, buffer);
+            return QStringView(buffer.data(), static_cast<qsizetype>(n));
+        };
+    };
     add({
-        .labelText =
-            [](ui::TextBuffer& buffer) {
-                const std::tm t = localNow();
-                return ui::formatPair(buffer, t.tm_mon + 1, u'-', t.tm_mday);
-            },
-        .valueText =
-            [](ui::TextBuffer& buffer) {
-                const std::tm t = localNow();
-                return ui::formatPair(buffer, t.tm_hour, u':', t.tm_min);
-            },
+        .labelText = render(std::make_shared<const core::ClockFormat>(
+            QString::fromStdString(m_config->dateFormat))),
+        .valueText = render(std::make_shared<const core::ClockFormat>(
+            QString::fromStdString(m_config->timeFormat))),
     });
 }
 
@@ -547,7 +552,7 @@ void Builder::addUptime()
 LayoutResult buildLayout(const core::Config& config, core::MetricRegistry& registry,
                          core::Sampler& sampler, ui::MainWindow& window)
 {
-    Builder builder(registry, window);
+    Builder builder(config, registry, window);
     LayoutResult result;
     std::array<bool, core::kPanelKindCount> done{};
     for (const PanelKind kind : config.order) {
