@@ -132,6 +132,9 @@ if(QKRELLM_BUILD_PLUGINS)
     qk_add_unit_test(tst_pluginhost
         SOURCES tst_pluginhost.cpp
         LIBS qkrellm_pluginhost)
+    qk_add_unit_test(tst_pingcore
+        SOURCES tst_pingcore.cpp
+        LIBS qkrellm_ping_core)
     set_target_properties(tst_pluginhost PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
     add_dependencies(tst_pluginhost qkrellm_example_hello qkrellm_plugin_cpufreq ${QK_TEST_PLUGINS})
     set_tests_properties(unit.tst_pluginhost PROPERTIES ENVIRONMENT
