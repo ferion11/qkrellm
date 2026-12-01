@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/mainwindow.h"
 
+#include "core/config.h"
 #include "core/version.h"
 #include "ui/bitmaptextrenderer.h"
 #include "ui/systemfonttextrenderer.h"
@@ -19,8 +20,16 @@ namespace {
 constexpr int kFrame = 1;   // logical px border around the stack
 constexpr int kSpacing = 1; // logical px between panels
 
-std::unique_ptr<TextRenderer> makeTextRenderer(qreal devicePixelRatio)
+} // namespace
+
+std::unique_ptr<TextRenderer> makeTextRenderer(const core::Config& config, qreal devicePixelRatio)
 {
+    if (config.font == core::FontKind::System) {
+        QFont font =
+            config.fontFamily.empty() ? QFont() : QFont(QString::fromStdString(config.fontFamily));
+        font.setPixelSize(config.fontSize);
+        return std::make_unique<SystemFontTextRenderer>(font);
+    }
     if (auto bitmap =
             BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), devicePixelRatio)) {
         return bitmap;
@@ -29,12 +38,13 @@ std::unique_ptr<TextRenderer> makeTextRenderer(qreal devicePixelRatio)
     qWarning("qkrellm: bitmap font atlas unavailable, falling back to system fonts");
     return std::make_unique<SystemFontTextRenderer>(QFont());
 }
-} // namespace
 
-MainWindow::MainWindow(const core::MetricRegistry& registry, QWidget* parent)
+MainWindow::MainWindow(const core::MetricRegistry& registry, Theme theme,
+                       std::unique_ptr<TextRenderer> text, QWidget* parent)
     : QWidget(parent)
     , m_registry(&registry)
-    , m_text(makeTextRenderer(devicePixelRatioF()))
+    , m_theme(std::move(theme))
+    , m_text(text ? std::move(text) : makeTextRenderer(core::defaultConfig(), devicePixelRatioF()))
     , m_layout(new QVBoxLayout(this))
 {
     setWindowTitle(QStringLiteral("qkrellm %1").arg(core::versionString()));
@@ -62,6 +72,17 @@ void MainWindow::clearPanels()
         delete panel;
     }
     m_panels.clear();
+}
+
+void MainWindow::setTheme(const Theme& theme)
+{
+    m_theme = theme;
+    update(); // frame colour
+}
+
+void MainWindow::setTextRenderer(std::unique_ptr<TextRenderer> text)
+{
+    m_text = std::move(text);
 }
 
 void MainWindow::refresh()

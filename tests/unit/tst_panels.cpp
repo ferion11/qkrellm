@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "allocprobe.h"
+#include "core/config.h"
 #include "core/metricregistry.h"
 #include "fontconfigprobe.h"
 #include "ui/bitmaptextrenderer.h"
 #include "ui/chartwidget.h"
 #include "ui/mainwindow.h"
 #include "ui/panel.h"
+#include "ui/systemfonttextrenderer.h"
 #include "ui/textformat.h"
 #include "ui/theme.h"
 
@@ -665,6 +667,23 @@ private slots:
         // created per frame, without tracking Qt's internals.
         QVERIFY((refresh.calls + paint.calls) / kTicks < 600);
         QVERIFY((refresh.bytes + paint.bytes) / kTicks < std::size_t{64} * 1024);
+    }
+
+    void bitmapByDefault()
+    {
+        const auto r = qk::ui::makeTextRenderer(qk::core::defaultConfig(), 1.0);
+        QVERIFY(dynamic_cast<const BitmapTextRenderer*>(r.get()) != nullptr);
+    }
+
+    void systemFontRenderer()
+    {
+        qk::core::Config c = qk::core::defaultConfig();
+        c.font = qk::core::FontKind::System;
+        c.fontFamily = "no such family 4711"; // Qt falls back; must not crash
+        c.fontSize = 12;
+        const auto r = qk::ui::makeTextRenderer(c, 1.0);
+        QVERIFY(dynamic_cast<const qk::ui::SystemFontTextRenderer*>(r.get()) != nullptr);
+        QVERIFY(r->lineHeight() >= 12);
     }
 };
 

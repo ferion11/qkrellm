@@ -26,6 +26,9 @@ constexpr auto kOrderKey = "order";
 constexpr auto kDateFormatKey = "dateFormat";
 constexpr auto kTimeFormatKey = "timeFormat";
 constexpr auto kThemeKey = "theme";
+constexpr auto kFontKey = "font";
+constexpr auto kFontFamilyKey = "fontFamily";
+constexpr auto kFontSizeKey = "fontSize";
 
 std::size_t indexOf(PanelKind kind)
 {
@@ -416,6 +419,25 @@ ConfigLoad loadConfig(const QSettings& settings)
     };
     readFormat(kDateFormatKey, load.config.dateFormat);
     readFormat(kTimeFormatKey, load.config.timeFormat);
+    if (values.contains(kFontKey)) {
+        const QString font = values.value(kFontKey).toString().trimmed().toLower();
+        if (font == u"system") {
+            load.config.font = FontKind::System;
+        } else if (font != u"bitmap") {
+            load.warnings.emplace_back("font: expected bitmap or system");
+        }
+    }
+    load.config.fontFamily = values.value(kFontFamilyKey).toString().trimmed().toStdString();
+    if (values.contains(kFontSizeKey)) {
+        bool ok = false;
+        const int size = values.value(kFontSizeKey).toString().trimmed().toInt(&ok);
+        if (ok && size >= kMinFontSize && size <= kMaxFontSize) {
+            load.config.fontSize = size;
+        } else {
+            load.warnings.push_back("fontSize: expected " + std::to_string(kMinFontSize) + ".." +
+                                    std::to_string(kMaxFontSize));
+        }
+    }
     if (values.contains(kThemeKey)) {
         const QString theme = values.value(kThemeKey).toString().trimmed();
         if (!theme.isEmpty()) {
@@ -447,6 +469,10 @@ bool saveConfig(const Config& config, QSettings& settings)
     settings.setValue(kDateFormatKey, QString::fromStdString(config.dateFormat));
     settings.setValue(kTimeFormatKey, QString::fromStdString(config.timeFormat));
     settings.setValue(kThemeKey, QString::fromStdString(config.theme));
+    settings.setValue(kFontKey, config.font == FontKind::System ? QStringLiteral("system")
+                                                                : QStringLiteral("bitmap"));
+    settings.setValue(kFontFamilyKey, QString::fromStdString(config.fontFamily));
+    settings.setValue(kFontSizeKey, config.fontSize);
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
         writePanel(settings, kind, config.panel(kind));

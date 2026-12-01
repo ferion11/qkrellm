@@ -431,6 +431,38 @@ private slots:
         QCOMPARE(loadConfig(s).config.theme, std::string("light"));
     }
 
+    void fontOptions()
+    {
+        const Config d = defaultConfig();
+        QCOMPARE(d.font, qk::core::FontKind::Bitmap);
+        QVERIFY(d.fontFamily.empty());
+        QCOMPARE(d.fontSize, 9);
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\nfont=comic\nfontSize=99\n"));
+        {
+            QSettings s(path, QSettings::IniFormat);
+            const auto load = loadConfig(s);
+            QCOMPARE(load.config.font, qk::core::FontKind::Bitmap);
+            QCOMPARE(load.config.fontSize, 9);
+            QCOMPARE(load.warnings.size(), std::size_t{2});
+        }
+        Config c = defaultConfig();
+        c.font = qk::core::FontKind::System;
+        c.fontFamily = "DejaVu Sans";
+        c.fontSize = 12;
+        const QString out = dir.filePath(QStringLiteral("out.conf"));
+        {
+            QSettings w(out, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, w));
+        }
+        QSettings r(out, QSettings::IniFormat);
+        const Config back = loadConfig(r).config;
+        QCOMPARE(back.font, qk::core::FontKind::System);
+        QCOMPARE(back.fontFamily, std::string("DejaVu Sans"));
+        QCOMPARE(back.fontSize, 12);
+    }
+
     void devicesKeyNames()
     {
         QCOMPARE(devicesKey(PanelKind::Net), std::string_view("interfaces"));

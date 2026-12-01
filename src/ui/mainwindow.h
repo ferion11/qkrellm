@@ -3,6 +3,7 @@
 
 #include "core/metricregistry.h"
 #include "ui/panel.h"
+#include "ui/textrenderer.h"
 #include "ui/theme.h"
 
 #include <QWidget>
@@ -12,9 +13,17 @@
 
 class QVBoxLayout;
 
+namespace qk::core {
+struct Config;
+} // namespace qk::core
+
 namespace qk::ui {
 
-class TextRenderer;
+/// The panels' text renderer for `config`: the bitmap atlases (default; ADR 0011), or with
+/// font=system a SystemFontTextRenderer (family and pixel size from the configuration; this
+/// populates Qt's font database, the user's choice).
+[[nodiscard]] std::unique_ptr<TextRenderer> makeTextRenderer(const core::Config& config,
+                                                             qreal devicePixelRatio);
 
 /// Top-level krell stack: a vertical column of panels inside a 1 px frame.
 class MainWindow final : public QWidget
@@ -23,7 +32,9 @@ class MainWindow final : public QWidget
 
 public:
     /// `registry` must outlive the window.
-    explicit MainWindow(const core::MetricRegistry& registry, QWidget* parent = nullptr);
+    /// `text` null: the bitmap atlases (makeTextRenderer with the default configuration).
+    explicit MainWindow(const core::MetricRegistry& registry, Theme theme = Theme{},
+                        std::unique_ptr<TextRenderer> text = {}, QWidget* parent = nullptr);
     ~MainWindow() override;
     MainWindow(const MainWindow&) = delete;
     MainWindow& operator=(const MainWindow&) = delete;
@@ -34,6 +45,10 @@ public:
     Panel* addPanel(PanelSpec spec);
     /// Removes and deletes every panel (setup time, before building a new layout).
     void clearPanels();
+    /// Replace the theme / the text renderer. Panels reference both: call only with no
+    /// panels (after clearPanels(), before adding the new ones).
+    void setTheme(const Theme& theme);
+    void setTextRenderer(std::unique_ptr<TextRenderer> text);
     /// The panels, top to bottom.
     [[nodiscard]] const std::vector<Panel*>& panels() const { return m_panels; }
 

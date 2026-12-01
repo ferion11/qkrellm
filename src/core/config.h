@@ -36,6 +36,14 @@ inline constexpr std::size_t kPanelKindCount = 13;
 [[nodiscard]] std::string_view panelKindKey(PanelKind kind);
 [[nodiscard]] std::optional<PanelKind> panelKindFromKey(std::string_view key);
 
+/// Panel text: the bitmap atlases (default, ADR 0011) or a system font.
+enum class FontKind : std::uint8_t {
+    Bitmap,
+    System,
+};
+inline constexpr int kMinFontSize = 6;  ///< px
+inline constexpr int kMaxFontSize = 32; ///< px
+
 inline constexpr int kMinChartHeight = 4;   ///< px
 inline constexpr int kMaxChartHeight = 200; ///< px
 
@@ -91,6 +99,9 @@ struct Config
     std::string dateFormat = "MM-dd"; ///< clock row's label (core::ClockFormat pattern)
     std::string timeFormat = "HH:mm"; ///< clock row's value
     std::string theme = "dark";       ///< built-in name or a user theme directory
+    FontKind font = FontKind::Bitmap;
+    std::string fontFamily; ///< font=system: family, "" = the application font
+    int fontSize = 9;       ///< font=system: pixel size
 
     [[nodiscard]] PanelConfig& panel(PanelKind kind);
     [[nodiscard]] const PanelConfig& panel(PanelKind kind) const;
