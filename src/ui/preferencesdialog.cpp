@@ -33,13 +33,8 @@ namespace {
 
 /// Order-list items of plugins carry their name in this role (built-in kinds: empty).
 constexpr int kPluginRole = Qt::UserRole + 1;
-
-/// "true"/"1" (any case) -> true.
-bool isTrue(const std::string& text)
-{
-    const QString t = QString::fromStdString(text).trimmed().toLower();
-    return t == u"true" || t == u"1";
-}
+/// Set on a plugin page widget once the user changed it.
+constexpr const char* kEditedProperty = "qkEdited";
 
 using core::PanelKind;
 
@@ -607,6 +602,25 @@ std::vector<std::string> PreferencesDialog::pluginNames() const
     return names;
 }
 
+namespace {
+
+/// What a plugin page widget shows, as setting text ("true", "12", "a, b").
+QString fieldText(const QWidget* widget)
+{
+    if (const auto* box = qobject_cast<const QCheckBox*>(widget)) {
+        return box->isChecked() ? QStringLiteral("true") : QStringLiteral("false");
+    }
+    if (const auto* spin = qobject_cast<const QSpinBox*>(widget)) {
+        return QString::number(spin->value());
+    }
+    if (const auto* edit = qobject_cast<const QLineEdit*>(widget)) {
+        return edit->text().trimmed();
+    }
+    return {};
+}
+
+} // namespace
+
 QWidget* PreferencesDialog::pluginPage(const std::string& name)
 {
     using Type = core::DeviceCatalog::PluginOption::Type;
@@ -619,13 +633,13 @@ QWidget* PreferencesDialog::pluginPage(const std::string& name)
     const core::PluginSettings none;
     const core::PluginSettings& settings =
         settingsIt != m_original.pluginSettings.end() ? settingsIt->second : none;
-    const auto value = [&](const std::string& key, const std::string& fallback) {
+    const auto configured = [&](const std::string& key) -> const std::string* {
         const auto it = settings.find(key);
-        return it != settings.end() ? it->second : fallback;
+        return it != settings.end() ? &it->second : nullptr;
     };
-    const auto objectName = [&](const char* key) {
+    const auto objectName = [&](const std::string& key) {
         return QStringLiteral("plugin.%1.%2")
-            .arg(QString::fromStdString(name), QLatin1StringView(key));
+            .arg(QString::fromStdString(name), QString::fromStdString(key));
     };
     if (info == nullptr) {
         auto* text = new QLabel(tr("Not installed; its settings are kept as they are."));
@@ -640,68 +654,100 @@ QWidget* PreferencesDialog::pluginPage(const std::string& name)
         text->setWordWrap(true);
         form->addRow(text);
     }
+    const auto add = [&](const std::string& key, QWidget* widget, const QString& defaultText) {
+        widget->setObjectName(objectName(key));
+        // Edited by the user (not just shown): only then is the value written.
+        const auto edited = [widget] { widget->setProperty(kEditedProperty, true); };
+        if (const auto* box = qobject_cast<QCheckBox*>(widget)) {
+            connect(box, &QCheckBox::toggled, widget, edited);
+        } else if (const auto* spinBox = qobject_cast<QSpinBox*>(widget)) {
+            connect(spinBox, &QSpinBox::valueChanged, widget, edited);
+        } else if (const auto* edit = qobject_cast<QLineEdit*>(widget)) {
+            connect(edit, &QLineEdit::textChanged, widget, edited);
+        }
+        w.fields.push_back({
+            .key = key,
+            .widget = widget,
+            .defaultText = defaultText,
+        });
+    };
+    // Values are read with the host's rules (core::parseSetting*): what the page shows is
+    // what the plugin gets; an invalid value shows the default.
+    const auto intValue = [&](const std::string& key, std::int64_t min, std::int64_t max,
+                              std::int64_t fallback) {
+        const std::string* text = configured(key);
+        const auto n = text != nullptr ? core::parseSettingInt(*text) : std::nullopt;
+        return n && *n >= min && *n <= max ? *n : fallback;
+    };
+    const auto boolValue = [&](const std::string& key, bool fallback) {
+        const std::string* text = configured(key);
+        const auto b = text != nullptr ? core::parseSettingBool(*text) : std::nullopt;
+        return b.value_or(fallback);
+    };
+    const auto spin = [](int min, int max, std::int64_t value) {
+        auto* box = new QSpinBox;
+        box->setRange(min, max);
+        box->setValue(static_cast<int>(value));
+        return box;
+    };
 
     // The host's own options, every plugin has them.
-    w.interval = new QSpinBox;
-    w.interval->setObjectName(objectName("interval"));
-    w.interval->setRange(0, 3600);
-    w.interval->setSpecialValueText(tr("plugin default"));
-    w.interval->setSuffix(tr(" s"));
-    w.interval->setValue(QString::fromStdString(value("interval", "0")).toInt());
-    form->addRow(tr("Update every:"), w.interval);
-    w.chart = new QCheckBox(tr("Charts"));
-    w.chart->setObjectName(objectName("chart"));
-    w.chart->setChecked(isTrue(value("chart", "true")));
-    form->addRow(w.chart);
-    w.chartHeight = new QSpinBox;
-    w.chartHeight->setObjectName(objectName("chartHeight"));
-    w.chartHeight->setRange(0, core::kMaxChartHeight);
-    w.chartHeight->setSpecialValueText(tr("theme default"));
-    w.chartHeight->setSuffix(tr(" px"));
-    w.chartHeight->setValue(QString::fromStdString(value("chartHeight", "0")).toInt());
-    form->addRow(tr("Chart height:"), w.chartHeight);
-    w.labels = new QLineEdit(QString::fromStdString(value("labels", "")));
-    w.labels->setObjectName(objectName("labels"));
-    w.labels->setPlaceholderText(tr("row=label, ..."));
-    form->addRow(tr("Labels:"), w.labels);
+    auto* interval = spin(0, 3600, intValue("interval", 1, 3600, 0));
+    interval->setSpecialValueText(tr("plugin default"));
+    interval->setSuffix(tr(" s"));
+    form->addRow(tr("Update every:"), interval);
+    add("interval", interval, QStringLiteral("0"));
+    auto* chart = new QCheckBox(tr("Charts"));
+    chart->setChecked(boolValue("chart", true));
+    form->addRow(chart);
+    add("chart", chart, QStringLiteral("true"));
+    const std::int64_t height = intValue("chartHeight", 0, core::kMaxChartHeight, 0);
+    auto* chartHeight =
+        spin(0, core::kMaxChartHeight, height > 0 && height < core::kMinChartHeight ? 0 : height);
+    chartHeight->setSpecialValueText(tr("theme default"));
+    chartHeight->setSuffix(tr(" px"));
+    form->addRow(tr("Chart height:"), chartHeight);
+    add("chartHeight", chartHeight, QStringLiteral("0"));
+    const std::string* labels = configured("labels");
+    auto* labelsEdit =
+        new QLineEdit(labels != nullptr ? QString::fromStdString(*labels) : QString());
+    labelsEdit->setPlaceholderText(tr("row=label, ..."));
+    form->addRow(tr("Labels:"), labelsEdit);
+    add("labels", labelsEdit, QString());
 
     // The plugin's own options.
     for (const auto& option : info->options) {
         const QString label = QString::fromStdString(option.label);
-        const std::string current = value(option.key, option.defaultValue);
-        QWidget* widget = nullptr;
         switch (option.type) {
         case Type::Bool: {
+            const bool def = core::parseSettingBool(option.defaultValue).value_or(false);
             auto* box = new QCheckBox(label);
-            box->setChecked(isTrue(current));
+            box->setChecked(boolValue(option.key, def));
             form->addRow(box);
-            widget = box;
+            add(option.key, box, def ? QStringLiteral("true") : QStringLiteral("false"));
             break;
         }
         case Type::Int: {
-            auto* spin = new QSpinBox;
-            spin->setRange(
-                static_cast<int>(std::clamp<std::int64_t>(option.min, INT_MIN, INT_MAX)),
-                static_cast<int>(std::clamp<std::int64_t>(option.max, INT_MIN, INT_MAX)));
-            bool ok = false;
-            const int n = QString::fromStdString(current).trimmed().toInt(&ok);
-            spin->setValue(ok ? n : QString::fromStdString(option.defaultValue).toInt());
-            form->addRow(label + u':', spin);
-            widget = spin;
+            const std::int64_t def =
+                core::parseSettingInt(option.defaultValue).value_or(option.min);
+            auto* box = spin(static_cast<int>(option.min), static_cast<int>(option.max),
+                             intValue(option.key, option.min, option.max, def));
+            form->addRow(label + u':', box);
+            add(option.key, box, QString::number(def));
             break;
         }
         default: {
-            auto* edit = new QLineEdit(QString::fromStdString(current));
+            const std::string* text = configured(option.key);
+            auto* edit = new QLineEdit(
+                QString::fromStdString(text != nullptr ? *text : option.defaultValue));
             if (option.type == Type::StringList) {
                 edit->setPlaceholderText(tr("item, item=label, ..."));
             }
             form->addRow(label + u':', edit);
-            widget = edit;
+            add(option.key, edit, QString::fromStdString(option.defaultValue).trimmed());
             break;
         }
         }
-        widget->setObjectName(objectName(option.key.c_str()));
-        w.options.emplace_back(option, widget);
     }
     m_plugins.push_back(std::move(w));
     return page; // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): owned by the caller
@@ -710,40 +756,18 @@ QWidget* PreferencesDialog::pluginPage(const std::string& name)
 void PreferencesDialog::pluginSettingsInto(const PluginWidgets& w,
                                            std::map<std::string, core::PluginSettings>& all) const
 {
-    using Type = core::DeviceCatalog::PluginOption::Type;
     core::PluginSettings settings = all[w.name];
-    const auto set = [&](const std::string& key, bool isDefault, const std::string& text) {
-        if (isDefault) {
-            settings.erase(key);
+    for (const PluginField& field : w.fields) {
+        const QString text = fieldText(field.widget);
+        if (!field.widget->property(kEditedProperty).toBool()) {
+            continue; // untouched: the file's text stays exactly as it was (even if invalid)
+        }
+        if (text == field.defaultText) {
+            settings.erase(field.key);
+        } else if (field.key == "chartHeight" && text.toInt() < core::kMinChartHeight) {
+            settings[field.key] = std::to_string(core::kMinChartHeight);
         } else {
-            settings[key] = text;
-        }
-    };
-    set("interval", w.interval->value() == 0, std::to_string(w.interval->value()));
-    set("chart", w.chart->isChecked(), "false");
-    set("chartHeight", w.chartHeight->value() == 0, std::to_string(w.chartHeight->value()));
-    const std::string labels = w.labels->text().trimmed().toStdString();
-    set("labels", labels.empty(), labels);
-    for (const auto& [option, widget] : w.options) {
-        switch (option.type) {
-        case Type::Bool: {
-            const bool on = qobject_cast<const QCheckBox*>(widget)->isChecked();
-            set(option.key, on == isTrue(option.defaultValue), on ? "true" : "false");
-            break;
-        }
-        case Type::Int: {
-            const int n = qobject_cast<const QSpinBox*>(widget)->value();
-            set(option.key,
-                QString::number(n) == QString::fromStdString(option.defaultValue).trimmed(),
-                std::to_string(n));
-            break;
-        }
-        default: {
-            const std::string text =
-                qobject_cast<const QLineEdit*>(widget)->text().trimmed().toStdString();
-            set(option.key, text == option.defaultValue, text);
-            break;
-        }
+            settings[field.key] = text.toStdString();
         }
     }
     if (settings.empty()) {

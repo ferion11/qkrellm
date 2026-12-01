@@ -61,16 +61,20 @@ private:
         QTableWidget* devices = nullptr;
     };
 
-    /// Widgets of one plugin's page; options empty when the plugin is not installed.
+    /// One field of a plugin's page: the widget and the text it means when the value is the
+    /// default (the key is then left out of the file). Written only once the user edited it.
+    struct PluginField
+    {
+        std::string key;
+        QWidget* widget = nullptr;
+        QString defaultText;
+    };
+    /// Widgets of one plugin's page; no fields when the plugin is not installed.
     struct PluginWidgets
     {
         std::string name;
         bool found = false;
-        QSpinBox* interval = nullptr;
-        QCheckBox* chart = nullptr;
-        QSpinBox* chartHeight = nullptr;
-        QLineEdit* labels = nullptr;
-        std::vector<std::pair<core::DeviceCatalog::PluginOption, QWidget*>> options;
+        std::vector<PluginField> fields;
     };
 
     QWidget* generalPage();

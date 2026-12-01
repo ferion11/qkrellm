@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <thread>
 
 using qk::core::MetricRegistry;
 using qk::pluginhost::PluginLoader;
@@ -120,8 +121,9 @@ private slots:
         QTest::newRow("missing") << "nonexistent" << "not found";
         QTest::newRow("name") << "../plugins/example-hello" << "invalid plugin name";
         QTest::newRow("minor") << "wrong-minor" << "another plugin ABI version";
-        QTest::newRow("reserved") << "reserved" << "unknown descriptor flags or reserved0 set";
-        QTest::newRow("flags") << "flags" << "unknown descriptor flags or reserved0 set";
+        QTest::newRow("reserved") << "reserved"
+                                  << "unknown descriptor flags or reserved fields set";
+        QTest::newRow("flags") << "flags" << "unknown descriptor flags or reserved fields set";
         QTest::newRow("id") << "null-id" << "without id, name or version";
     }
 
@@ -443,6 +445,12 @@ private slots:
             QVERIFY(!PluginOptions("p", d, {{"interval", bad}}).intervalSeconds());
         }
         QVERIFY(!PluginOptions("p", d, {{"chart", "false"}}).chart());
+        QTest::ignoreMessage(QtWarningMsg, "qkrellm: plugin 'p': chart: expected true or false");
+        QVERIFY(PluginOptions("p", d, {{"chart", "yes please"}}).chart());
+        QTest::ignoreMessage(
+            QtWarningMsg, QRegularExpression(QStringLiteral(
+                              "^qkrellm: plugin 'p': chartHeight: expected 0 \\(the theme's\\)")));
+        QCOMPARE(PluginOptions("p", d, {{"chartHeight", "2"}}).chartHeight(), 0);
         QCOMPARE(PluginOptions("p", d, {{"chartHeight", "12"}}).chartHeight(), 12);
         const PluginOptions labelled("p", d, {{"labels", "count=Ticks, bogus=X"}});
         QCOMPARE(labelled.labelFor("count", "Hello"), std::string("Ticks"));
@@ -462,6 +470,9 @@ private slots:
                  "option 3 'range' ignored: min > max, or default not",
                  "option 4 'kind' ignored: unknown type",
                  "option 5 'interval' ignored: the key is the host's own",
+                 "option 6 'flag' ignored: min and max must be 0 unless the type is INT",
+                 "option 7 'qkColor' ignored: the key is the host's own",
+                 "option 8 'huge' ignored: min and max must be within the int32 range",
              }) {
             QTest::ignoreMessage(
                 QtWarningMsg,
@@ -469,9 +480,11 @@ private slots:
                                    QRegularExpression::escape(QLatin1StringView(why))));
         }
         const PluginOptions options("options", *plugin->descriptor, {{"good", "4"}});
-        QCOMPARE(options.values().size(), std::size_t{1});
+        QCOMPARE(options.values().size(), std::size_t{2});
         QCOMPARE(options.values()[0].key, std::string("good"));
         QCOMPARE(options.values()[0].integer, std::int64_t{4});
+        QCOMPARE(options.values()[1].key, std::string("big")); // larger struct_size: accepted
+        QVERIFY(options.values()[1].boolean);
     }
 
     void accessorsOnlyWhileActive()
@@ -492,6 +505,14 @@ private slots:
         QVERIFY(host.config_string(options.config(), "step") == nullptr);
         QCOMPARE(host.config_list_count(options.config(), "step"), -1);
         QCOMPARE(host.config_int(nullptr, "step", &value), std::int32_t{QK_ERROR});
+        // Another thread: refused even while active.
+        std::int32_t fromThread = QK_OK;
+        std::thread other([&] {
+            std::int64_t v = 0;
+            fromThread = host.config_int(options.config(), "step", &v);
+        });
+        other.join();
+        QCOMPARE(fromThread, std::int32_t{QK_ERROR});
     }
 
     void parsesLists()

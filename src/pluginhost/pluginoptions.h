@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace qk::pluginhost {
@@ -45,7 +46,12 @@ public:
 
     /// The config handed to create(); the accessors answer only while active.
     [[nodiscard]] const qk_config* config() const { return &m_view; }
-    void setActive(bool active) { m_active = active; }
+    /// Accessors answer while active, and only on the thread that activated.
+    void setActive(bool active)
+    {
+        m_active = active;
+        m_thread = std::this_thread::get_id();
+    }
 
     /// Points the host API's config_* functions at this class's accessors.
     static void install(qk_host_api& host);
@@ -104,6 +110,7 @@ private:
     bool m_report = true;
     qk_config m_view{};
     bool m_active = false;
+    std::thread::id m_thread;
     std::vector<Value> m_values;
     std::optional<int> m_interval;
     bool m_chart = true;

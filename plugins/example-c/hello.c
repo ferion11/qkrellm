@@ -26,6 +26,8 @@ static const qk_option hello_options[] = {
     },
 };
 
+static const qk_option* const hello_option_list[] = {&hello_options[0]};
+
 static int32_t hello_create(const qk_host_api* host, const qk_config* config, void** out_instance)
 {
     if (host == NULL || out_instance == NULL || host->abi_major != QK_ABI_VERSION_MAJOR ||
@@ -85,8 +87,8 @@ static const qk_plugin_descriptor hello_descriptor = {
     .create = hello_create,
     .sample = hello_sample,
     .destroy = hello_destroy,
-    .options = hello_options,
-    .option_count = sizeof hello_options / sizeof hello_options[0],
+    .options = hello_option_list,
+    .option_count = sizeof hello_option_list / sizeof hello_option_list[0],
     .reserved1 = 0,
 };
 

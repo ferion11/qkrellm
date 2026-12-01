@@ -124,9 +124,12 @@ M4 slices 1–2 are done (plugin core, cpufreq, options, Preferences). Next: pla
 implement M4 slice 3 (slow plugins on their own thread, instances kept across Apply, ping).
 
 Left from the reviews (minor):
+- M4 slice 2 reviews: STRING option values with commas are re-joined with ", " by QSettings
+  (documented: lists cannot hold `,`); discovery is not cached (every Preferences opening
+  dlopens the plugins again); the preferences page has no list editor (a line edit);
 - M4 slice 1 reviews: at the freeze (slice 5) accept major 1 with any minor and
-  `struct_size` >= the v1.0 sizes (per-version size constants), guarding newer fields with
-  `QK_HAS_FIELD`; descriptor ids are not checked for uniqueness; a metric id reused with
+  `struct_size` >= the v1.0 sizes (per-version size constants, also for `qk_option`, now
+  checked against the host's `sizeof`), guarding newer fields with `QK_HAS_FIELD`; descriptor ids are not checked for uniqueness; a metric id reused with
   another unit keeps the first unit; cpufreq does not fall back to `scaling_cur_freq` when
   `cpuinfo_avg_freq` opens but fails to read (arm64 idle domains) and ignores CPUs that come
   online later;

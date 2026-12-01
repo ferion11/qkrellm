@@ -191,7 +191,9 @@ storage sized at `add_row`; only image *changes* may allocate.
 - Hybrid detection: `/sys/devices/cpu_core/cpus` and `/sys/devices/cpu_atom/cpus` (here
   0–11 and 12–19). Rows "P-cores" and "E-cores", `HERTZ`, with chart; non-hybrid: one row
   "CPU". Labels editable (option).
-- Value per group: average of the cores' current frequency (option `show=average|max`).
+- Value per group: average of the cores' current frequency (BOOL option `maximum`: the
+  fastest core instead — changed from `show=average|max` in slice 2: a check box in the
+  generated preferences page; another mode would be another option).
   Source: `cpuinfo_avg_freq` when present (kernel ≥ 6.13, average over the last
   interval), else `scaling_cur_freq`; files opened once, `pread` (builder measures both
   and records the cost: on intel_pstate each read samples APERF/MPERF on that CPU).

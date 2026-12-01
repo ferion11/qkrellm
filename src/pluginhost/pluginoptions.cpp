@@ -7,7 +7,9 @@
 #include <array>
 #include <cctype>
 #include <charconv>
+#include <limits>
 #include <string_view>
+#include <thread>
 #include <utility>
 
 namespace qk::pluginhost {
@@ -30,39 +32,28 @@ std::string_view trim(std::string_view s)
     return s.substr(first, s.find_last_not_of(" \t") - first + 1);
 }
 
+/// [a-zA-Z0-9]+ in ASCII (not the locale's idea of alphanumeric).
 bool isOptionKey(const char* key)
 {
     return key != nullptr && !std::string_view(key).empty() &&
-           std::ranges::all_of(std::string_view(key),
-                               [](char c) { return std::isalnum(static_cast<unsigned char>(c)); });
+           std::ranges::all_of(std::string_view(key), [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+           });
 }
+
+constexpr std::int64_t kInt32Min = std::numeric_limits<std::int32_t>::min();
+constexpr std::int64_t kInt32Max = std::numeric_limits<std::int32_t>::max();
 
 std::optional<std::int64_t> parseInt(const std::string& text)
 {
-    const std::string_view t = trim(text);
-    std::int64_t value = 0;
-    const char* begin = t.data();
-    const char* end = begin + t.size(); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-    const auto [ptr, ec] = std::from_chars(begin, end, value);
-    if (t.empty() || ec != std::errc() || ptr != end) {
-        return std::nullopt;
-    }
-    return value;
+    return core::parseSettingInt(text);
 }
 
 } // namespace
 
 std::optional<bool> PluginOptions::parseBool(const std::string& text)
 {
-    std::string t(trim(text));
-    std::ranges::transform(t, t.begin(), [](char c) { return static_cast<char>(std::tolower(c)); });
-    if (t == "true" || t == "1") {
-        return true;
-    }
-    if (t == "false" || t == "0") {
-        return false;
-    }
-    return std::nullopt;
+    return core::parseSettingBool(text);
 }
 
 std::vector<PluginOptions::Item> PluginOptions::parseList(const std::string& text)
@@ -102,9 +93,16 @@ PluginOptions::PluginOptions(std::string plugin, const qk_plugin_descriptor& des
     };
 
     // The plugin's declared options.
-    const qk_option* options = descriptor.options;
-    for (std::uint32_t i = 0; options != nullptr && i < descriptor.option_count; ++i) {
-        const qk_option& o = options[i]; // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    const qk_option* const* options = descriptor.options;
+    const std::uint32_t count = std::min(descriptor.option_count, std::uint32_t{QK_MAX_OPTIONS});
+    for (std::uint32_t i = 0; options != nullptr && i < count; ++i) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): a C array
+        const qk_option* option = options[i];
+        if (option == nullptr) {
+            warn("option " + std::to_string(i) + " ignored: NULL");
+            continue;
+        }
+        const qk_option& o = *option;
         const std::string key = o.key != nullptr ? o.key : "";
         const std::string def = o.default_value != nullptr ? o.default_value : "";
         const char* problem = nullptr;
@@ -119,8 +117,12 @@ PluginOptions::PluginOptions(std::string plugin, const qk_plugin_descriptor& des
             problem = "declaration too small or reserved1 set";
         } else if (!isOptionKey(o.key)) {
             problem = "key missing or not [a-zA-Z0-9]+";
-        } else if (std::ranges::find(kReserved, key) != kReserved.end()) {
+        } else if (std::ranges::find(kReserved, key) != kReserved.end() || key.starts_with("qk")) {
             problem = "the key is the host's own";
+        } else if (o.type != QK_OPTION_INT && (o.min != 0 || o.max != 0)) {
+            problem = "min and max must be 0 unless the type is INT";
+        } else if (o.type == QK_OPTION_INT && (o.min < kInt32Min || o.max > kInt32Max)) {
+            problem = "min and max must be within the int32 range";
         } else if (std::ranges::any_of(m_values, [&](const Value& x) { return x.key == key; })) {
             problem = "key repeated";
         } else if (o.type == QK_OPTION_BOOL) {
@@ -198,10 +200,11 @@ PluginOptions::PluginOptions(std::string plugin, const qk_plugin_descriptor& des
         }
     }
     if (const std::string* text = setting("chartHeight")) {
-        if (const auto n = parseInt(*text); n && *n >= 0 && *n <= kMaxChartHeight) {
+        if (const auto n = parseInt(*text);
+            n && (*n == 0 || (*n >= core::kMinChartHeight && *n <= kMaxChartHeight))) {
             m_chartHeight = static_cast<int>(*n);
         } else {
-            std::string message = "chartHeight: expected 0..";
+            std::string message = "chartHeight: expected 0 (the theme's) or 4..";
             message += std::to_string(kMaxChartHeight);
             warn(message);
         }
@@ -240,7 +243,7 @@ void PluginOptions::checkLabels(const std::vector<std::string>& rowKeys) const
 
 const PluginOptions::Value* PluginOptions::find(const char* key, std::uint32_t type) const
 {
-    if (!m_active || key == nullptr) {
+    if (!m_active || std::this_thread::get_id() != m_thread || key == nullptr) {
         return nullptr;
     }
     const auto it = std::ranges::find_if(

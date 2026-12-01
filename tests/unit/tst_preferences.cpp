@@ -54,6 +54,11 @@ bool sameConfig(const Config& a, const Config& b)
     if (a.pluginSettings != b.pluginSettings || a.plugins.size() != b.plugins.size()) {
         return false;
     }
+    for (std::size_t i = 0; i < a.plugins.size(); ++i) {
+        if (a.plugins[i].name != b.plugins[i].name || a.plugins[i].after != b.plugins[i].after) {
+            return false;
+        }
+    }
     if (a.theme != b.theme || a.font != b.font || a.fontFamily != b.fontFamily ||
         a.fontSize != b.fontSize || a.dateFormat != b.dateFormat || a.timeFormat != b.timeFormat) {
         return false;
@@ -302,6 +307,47 @@ private slots:
         QCOMPARE(dialog.config().pluginSettings.at("cpufreq"), expected);
         maximum->setChecked(false);
         QVERIFY(!dialog.config().pluginSettings.at("cpufreq").contains("maximum"));
+    }
+
+    void untouchedValuesKeptAsWritten()
+    {
+        DeviceCatalog catalog = withCpufreq();
+        catalog.plugins.push_back({
+            .name = "example-hello",
+            .title = "Example: hello",
+            .description = {},
+            .options =
+                {
+                    {
+                        .key = "step",
+                        .label = "Count in steps of",
+                        .type = DeviceCatalog::PluginOption::Type::Int,
+                        .min = 1,
+                        .max = 100,
+                        .defaultValue = "1",
+                    },
+                },
+        });
+        Config start = defaultConfig();
+        // Hand-edited, invalid for the host: it uses the defaults, and so does the page...
+        start.pluginSettings["example-hello"] = {
+            {"interval", "99999"},
+            {"chart", "no"},
+            {"step", "999"},
+        };
+        PreferencesDialog dialog(start, catalog);
+        QCOMPARE(child<QSpinBox>(dialog, "plugin.example-hello.interval")->value(), 0);
+        QVERIFY(child<QCheckBox>(dialog, "plugin.example-hello.chart")->isChecked());
+        auto* step = child<QSpinBox>(dialog, "plugin.example-hello.step");
+        QCOMPARE(step->value(), 1);
+        // ... and OK without touching them rewrites nothing.
+        QCOMPARE(dialog.config().pluginSettings.at("example-hello"),
+                 start.pluginSettings.at("example-hello"));
+        step->setValue(5);
+        QCOMPARE(dialog.config().pluginSettings.at("example-hello").at("step"), std::string("5"));
+        step->setValue(2);
+        step->setValue(1); // edited back to the default: the key goes away
+        QVERIFY(!dialog.config().pluginSettings.at("example-hello").contains("step"));
     }
 
     void missingPluginKept()

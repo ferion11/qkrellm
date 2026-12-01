@@ -183,6 +183,66 @@ static const qk_option test_options[] = {
     },
 };
 
+/* A newer, bigger option (a later minor version): the host reads what it knows. */
+typedef struct test_big_option
+{
+    qk_option base;
+    const char* extra;
+} test_big_option;
+
+static const test_big_option test_big = {
+    .base =
+        {
+            .struct_size = sizeof(test_big_option),
+            .type = QK_OPTION_BOOL,
+            .min = 0,
+            .max = 0,
+            .key = "big",
+            .label = "Big",
+            .default_value = "true",
+            .reserved1 = NULL,
+        },
+    .extra = "ignored by this host",
+};
+
+static const qk_option test_more[] = {
+    {
+        .struct_size = sizeof(qk_option),
+        .type = QK_OPTION_BOOL,
+        .min = 1,
+        .max = 0,
+        .key = "flag",
+        .label = "min set on a bool",
+        .default_value = "true",
+        .reserved1 = NULL,
+    },
+    {
+        .struct_size = sizeof(qk_option),
+        .type = QK_OPTION_STRING,
+        .min = 0,
+        .max = 0,
+        .key = "qkColor",
+        .label = "host prefix",
+        .default_value = "",
+        .reserved1 = NULL,
+    },
+    {
+        .struct_size = sizeof(qk_option),
+        .type = QK_OPTION_INT,
+        .min = 0,
+        .max = 5000000000LL,
+        .key = "huge",
+        .label = "beyond int32",
+        .default_value = "1",
+        .reserved1 = NULL,
+    },
+};
+
+static const qk_option* const test_option_list[] = {
+    &test_options[0], &test_options[1], &test_options[2], &test_options[3], &test_options[4],
+    &test_options[5], &test_more[0],    &test_more[1],    &test_more[2],    &test_big.base,
+};
+
 static const qk_plugin_descriptor test_descriptor = {
     .struct_size = sizeof(qk_plugin_descriptor),
     .abi_major = VARIANT == 1 ? QK_ABI_VERSION_MAJOR + 1 : QK_ABI_VERSION_MAJOR,
@@ -197,8 +257,8 @@ static const qk_plugin_descriptor test_descriptor = {
     .create = test_create,
     .sample = VARIANT == 3 ? NULL : test_sample,
     .destroy = test_destroy,
-    .options = VARIANT == 15 ? test_options : NULL,
-    .option_count = VARIANT == 15 ? sizeof test_options / sizeof test_options[0] : 0,
+    .options = VARIANT == 15 ? test_option_list : NULL,
+    .option_count = VARIANT == 15 ? sizeof test_option_list / sizeof test_option_list[0] : 0,
     .reserved1 = 0,
 };
 

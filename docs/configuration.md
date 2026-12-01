@@ -195,7 +195,9 @@ Every plugin has these keys from qkrellm itself:
 | `labels` | the plugin's | `row=label` items replacing row labels (rows are named by the plugin, e.g. `p-cores`) |
 
 The plugin's own options are listed in its documentation and on its preferences page; a bad
-value falls back to the default with a warning. The section is kept when the plugin is
+value falls back to the default with a warning (the preferences page shows that default and
+leaves the written text alone unless you change the field). In list values, names and
+labels cannot contain `,` or `=`. The section is kept when the plugin is
 disabled or not installed, and keys the plugin does not know are kept too.
 
 | Plugin | Key | Default | Meaning |

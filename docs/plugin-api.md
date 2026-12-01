@@ -58,9 +58,13 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
 
 ## Options
 
-A plugin lists its options in `descriptor->options` (`qk_option`: `key` `[a-zA-Z0-9]+`, a
-label, a type — `QK_OPTION_BOOL`, `INT` with `min`/`max`, `STRING`, `STRING_LIST` of
-`name[=label]` items — and `default_value` written as in `qkrellm.conf`). The host:
+A plugin lists its options in `descriptor->options`, an array of `option_count` (at most
+`QK_MAX_OPTIONS`, 64) pointers to `qk_option` — pointers, so that `qk_option` can grow in a
+later minor version. Each has a `key` (`[a-zA-Z0-9]+` in ASCII, not starting with `qk`:
+that prefix is kept for future host keys), a label, a type — `QK_OPTION_BOOL`, `INT` with
+`min`/`max` within the int32 range (0 and 0 for the other types), `STRING`, `STRING_LIST`
+of `name[=label]` items whose names and labels cannot contain `,` or `=` — and
+`default_value` written as in `qkrellm.conf`. The host:
 
 - validates the declarations (an invalid one, or one named like the host's own keys
   `interval`, `chart`, `chartHeight`, `labels`, is ignored with a warning);
@@ -68,9 +72,12 @@ label, a type — `QK_OPTION_BOOL`, `INT` with `min`/`max`, `STRING`, `STRING_LI
   warning);
 - passes a `qk_config` to `create()`, read with `host->config_bool/int/string` and
   `config_list_count/name/label` — only during `create()` (outside it, or for a key that is
-  not a declared option of that type, they answer `QK_ERROR`, NULL or -1);
+  not a declared option of that type, they answer `QK_ERROR`, NULL or -1; a plugin then
+  uses its own default, which also covers an option this host does not understand). The
+  config is never NULL from the host, and is read from `create()`'s thread only;
 - applies its own keys to the plugin's rows: `interval` (seconds, overrides `period_ms`),
-  `chart`, `chartHeight` and `labels` (`row-key=label`);
+  `chart`, `chartHeight` (0 or 4–200) and `labels` (`row-key=label`); future host keys
+  will start with `qk`;
 - builds the plugin's preferences page from the declarations; Apply creates the plugin
   again with the new values (history kept, the rows' keys being the same).
 
@@ -84,6 +91,11 @@ listed nothing is searched. Search path, first match wins: `$QKRELLM_PLUGIN_PATH
 (`:`-separated), `$XDG_DATA_HOME/qkrellm/plugins`, `<prefix>/<libdir>/qkrellm/plugins` next
 to the installed binary. Libraries stay loaded until qkrellm exits; a plugin that was
 missing or invalid is looked for again at the next Apply.
+
+Opening the Preferences window lists the installed plugins: every `<name>.so` on the search
+path (the first one of each name, like loading) is `dlopen`ed, its descriptor read and the
+library `dlclose`d again. Its constructors and `qk_plugin_entry()` therefore run then too:
+keep them free of side effects.
 
 ## Versioning rules
 

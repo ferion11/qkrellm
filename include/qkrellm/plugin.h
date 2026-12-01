@@ -2,7 +2,7 @@
 /*
  * qkrellm plugin ABI — public C interface.
  *
- * STATUS: v0.2 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
+ * STATUS: v0.3 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
  * allowed until then and noted in CHANGELOG.md).
  *
  * Rules (enforced by tests/abi and include/qkrellm/AGENTS.md):
@@ -87,10 +87,12 @@ typedef struct qk_row_desc
 
 /* Types of qk_option.type, passed as uint32_t. */
 typedef enum qk_option_type {
-    QK_OPTION_BOOL = 0,        /* "true"/"false" (also 1/0, any case) */
-    QK_OPTION_INT = 1,         /* a whole number within [min, max] */
-    QK_OPTION_STRING = 2,      /* free text, UTF-8 */
-    QK_OPTION_STRING_LIST = 3, /* comma-separated items, each "name" or "name=label" */
+    QK_OPTION_BOOL = 0,   /* "true"/"false" (also 1/0, any case) */
+    QK_OPTION_INT = 1,    /* a whole number within [min, max] */
+    QK_OPTION_STRING = 2, /* free text, UTF-8 */
+    /* Comma-separated items, each "name" or "name=label"; names and labels cannot contain
+     * ',' or '='. */
+    QK_OPTION_STRING_LIST = 3,
 } qk_option_type;
 
 /* One option the plugin understands, set by the user in [plugin.<name>] of qkrellm.conf
@@ -100,18 +102,22 @@ typedef struct qk_option
 {
     uint32_t struct_size;
     uint32_t type; /* qk_option_type */
-    int64_t min;   /* QK_OPTION_INT only */
-    int64_t max;   /* QK_OPTION_INT only */
-    /* [a-zA-Z0-9]+, unique; not one of the host's own keys: interval, chart, chartHeight,
-     * labels. */
+    int64_t min;   /* QK_OPTION_INT: within the int32 range; other types: 0 */
+    int64_t max;   /* QK_OPTION_INT: within the int32 range, >= min; other types: 0 */
+    /* [a-zA-Z0-9]+ (ASCII), unique; not one of the host's own keys (interval, chart,
+     * chartHeight, labels) and not starting with "qk" (kept for future host keys). */
     const char* key;
     const char* label;         /* for the preferences, UTF-8 */
     const char* default_value; /* as written in qkrellm.conf: "true", "5", "a, b=c" */
     const char* reserved1;     /* NULL; keeps the 32-bit size a multiple of 8 */
 } qk_option;
 
-/* The plugin's option values, given to create() and read with the host's config_*
- * functions; valid only during create(). */
+/* Upper bound of qk_plugin_descriptor.option_count. */
+#define QK_MAX_OPTIONS 64u
+
+/* The plugin's option values, given to create() (never NULL from the host) and read with the
+ * host's config_* functions, from create()'s thread and only during create(). When an
+ * accessor fails (an option this host does not know), use your own default. */
 typedef struct qk_config qk_config;
 
 /* Services the host offers to a plugin. Owned by the host; valid until destroy().
@@ -170,7 +176,10 @@ typedef struct qk_plugin_descriptor
     int32_t (*sample)(void* instance);
     /* Called exactly once for every instance create() returned with QK_OK. */
     void (*destroy)(void* instance);
-    const qk_option* options; /* option_count entries, static in the plugin; may be NULL */
+    /* option_count pointers to options (each with its own struct_size, so qk_option can
+     * grow), static in the plugin; may be NULL when option_count is 0. At most
+     * QK_MAX_OPTIONS. */
+    const qk_option* const* options;
     uint32_t option_count;
     uint32_t reserved1; /* explicit padding; must be 0 */
 } qk_plugin_descriptor;

@@ -269,6 +269,35 @@ private slots:
         QVERIFY(sameConfig(loadConfig(s).config, c));
     }
 
+    void removedPluginKeysLeaveTheFile()
+    {
+        // Preferences drops a key set back to its default: saving into the same file must
+        // drop it there too, keep the other keys, and keep groups that are not plugins'.
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\n"
+                                "[plugin.cpufreq]\nmaximum=true\nkept=x\n"
+                                "[plugin.ping]\ninterval=5\n"
+                                "[plugin.Bad]\ny=2\n"));
+        Config c;
+        {
+            QSettings s(path, QSettings::IniFormat);
+            c = loadConfig(s).config;
+        }
+        c.pluginSettings["cpufreq"].erase("maximum");
+        c.pluginSettings.erase("ping");
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        const Config back = loadConfig(s).config;
+        QVERIFY(!back.pluginSettings.at("cpufreq").contains("maximum"));
+        QCOMPARE(back.pluginSettings.at("cpufreq").at("kept"), std::string("x"));
+        QVERIFY(!back.pluginSettings.contains("ping"));
+        QCOMPARE(s.value(QStringLiteral("plugin.Bad/y")).toString(), QStringLiteral("2"));
+    }
+
     void quotedOrderIsSplit()
     {
         // Hand-written INI often quotes values; QSettings then returns one string.

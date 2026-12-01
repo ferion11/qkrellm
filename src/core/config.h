@@ -98,6 +98,12 @@ struct PluginPlacement
 /// the plugin is created (pluginhost::PluginOptions): the plugin declares its options.
 using PluginSettings = std::map<std::string, std::string>;
 
+/// Setting text as plugins read it (pluginhost) and the preferences show it: "true"/"false"
+/// or "1"/"0" in any case, around spaces.
+[[nodiscard]] std::optional<bool> parseSettingBool(std::string_view text);
+/// A whole decimal number around spaces, nothing else.
+[[nodiscard]] std::optional<std::int64_t> parseSettingInt(std::string_view text);
+
 /// [a-z0-9-]+ (a plugin's file is <name>.so).
 [[nodiscard]] bool isValidPluginName(std::string_view name);
 

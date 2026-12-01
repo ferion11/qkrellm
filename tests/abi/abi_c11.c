@@ -67,6 +67,10 @@ _Static_assert(sizeof(qk_plugin_descriptor) == 64,
                "qk_plugin_descriptor v0.3 layout changed (32-bit)");
 _Static_assert(offsetof(qk_plugin_descriptor, options) == 52,
                "qk_plugin_descriptor v0.3 layout changed (32-bit)");
+_Static_assert(offsetof(qk_plugin_descriptor, option_count) == 56,
+               "qk_plugin_descriptor v0.3 layout changed (32-bit)");
+_Static_assert(offsetof(qk_host_api, config_list_label) == 56,
+               "qk_host_api v0.3 layout changed (32-bit)");
 _Static_assert(offsetof(qk_plugin_descriptor, period_ms) == 32,
                "qk_plugin_descriptor v0.3 layout changed (32-bit)");
 _Static_assert(offsetof(qk_plugin_descriptor, destroy) == 48,
@@ -188,8 +192,8 @@ int main(int argc, char** argv)
     if (!QK_HAS_FIELD(desc, qk_plugin_descriptor, destroy)) {
         return fail("descriptor too small");
     }
-    if (desc->option_count != 1 || desc->options == NULL ||
-        desc->options[0].type != QK_OPTION_INT) {
+    if (desc->option_count != 1 || desc->options == NULL || desc->options[0] == NULL ||
+        desc->options[0]->type != QK_OPTION_INT) {
         return fail("expected one INT option");
     }
     if (desc->id == NULL || desc->create == NULL || desc->sample == NULL || desc->destroy == NULL ||

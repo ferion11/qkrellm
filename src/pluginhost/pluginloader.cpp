@@ -58,10 +58,10 @@ const char* descriptorProblem(const qk_plugin_descriptor* d)
         return "descriptor without create, sample or destroy";
     }
     if (d->flags != 0 || d->reserved0 != 0 || d->reserved1 != 0) {
-        return "unknown descriptor flags or reserved0 set";
+        return "unknown descriptor flags or reserved fields set";
     }
-    if (d->option_count > 0 && d->options == nullptr) {
-        return "option_count without options";
+    if ((d->option_count > 0 && d->options == nullptr) || d->option_count > QK_MAX_OPTIONS) {
+        return "option_count without options, or above QK_MAX_OPTIONS";
     }
     return nullptr;
 }
@@ -118,15 +118,16 @@ std::vector<core::DeviceCatalog::Plugin> PluginLoader::discover()
 {
     using Option = core::DeviceCatalog::PluginOption;
     std::vector<core::DeviceCatalog::Plugin> found;
+    std::vector<std::string> seen;
     for (const std::string& dir : searchPath()) {
         const QStringList files =
             QDir(QString::fromStdString(dir)).entryList({QStringLiteral("*.so")}, QDir::Files);
         for (const QString& file : files) {
             const std::string name = file.chopped(3).toStdString();
-            if (!core::isValidPluginName(name) ||
-                std::ranges::any_of(found, [&](const auto& p) { return p.name == name; })) {
+            if (!core::isValidPluginName(name) || std::ranges::find(seen, name) != seen.end()) {
                 continue; // not a plugin name, or shadowed by an earlier directory
             }
+            seen.push_back(name); // the first file of a name is the one load() takes
             const std::string path = libraryPath(dir, name);
             const std::unique_ptr<void, int (*)(void*)> handle(
                 ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL), &::dlclose);

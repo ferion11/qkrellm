@@ -138,7 +138,7 @@ void destroy(void* instance) noexcept
 template<typename Impl>
 [[nodiscard]] constexpr qk_plugin_descriptor
 makeDescriptor(const char* id, const char* name, const char* version, const char* description,
-               std::uint32_t periodMs = 1000, const qk_option* options = nullptr,
+               std::uint32_t periodMs = 1000, const qk_option* const* options = nullptr,
                std::uint32_t optionCount = 0) noexcept
 {
     return qk_plugin_descriptor{

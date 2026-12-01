@@ -48,6 +48,8 @@ static const qk_option cpufreq_options[] = {
     },
 };
 
+static const qk_option* const cpufreq_option_list[] = {&cpufreq_options[0]};
+
 static const char* sysfs_root(void)
 {
     const char* root = getenv("QKRELLM_CPUFREQ_SYSFS");
@@ -290,8 +292,8 @@ static const qk_plugin_descriptor cpufreq_descriptor = {
     .create = cpufreq_create,
     .sample = cpufreq_sample,
     .destroy = cpufreq_destroy,
-    .options = cpufreq_options,
-    .option_count = sizeof cpufreq_options / sizeof cpufreq_options[0],
+    .options = cpufreq_option_list,
+    .option_count = sizeof cpufreq_option_list / sizeof cpufreq_option_list[0],
     .reserved1 = 0,
 };
 

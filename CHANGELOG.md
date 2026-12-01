@@ -154,7 +154,8 @@ All notable changes to this project are documented here. Format:
 
 ### Plugin ABI
 - v0.3 (breaking, allowed before the M4 freeze): `qk_option` and
-  `qk_plugin_descriptor.options`/`option_count`; `qk_host_api` gains `config_bool`,
+  `qk_plugin_descriptor.options` (an array of pointers, at most `QK_MAX_OPTIONS`) /
+  `option_count`; option keys may not start with `qk` (future host keys); `qk_host_api` gains `config_bool`,
   `config_int`, `config_string`, `config_list_count`, `config_list_name`,
   `config_list_label` (valid during `create()`); `qk::plugin::Config` in `plugin.hpp`.
 - v0.2 (breaking, allowed before the M4 freeze): `qk_plugin_descriptor` gains

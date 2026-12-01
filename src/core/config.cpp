@@ -9,6 +9,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <charconv>
 #include <utility>
 
 namespace qk::core {
@@ -353,6 +354,28 @@ void writePanel(QSettings& settings, PanelKind kind, const PanelConfig& panel)
 
 } // namespace
 
+std::optional<bool> parseSettingBool(std::string_view text)
+{
+    return parseBool(QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size())));
+}
+
+std::optional<std::int64_t> parseSettingInt(std::string_view text)
+{
+    const auto first = text.find_first_not_of(" \t");
+    if (first == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const std::string_view t = text.substr(first, text.find_last_not_of(" \t") - first + 1);
+    std::int64_t value = 0;
+    const char* begin = t.data();
+    const char* end = begin + t.size(); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    const auto [ptr, ec] = std::from_chars(begin, end, value);
+    if (ec != std::errc() || ptr != end) {
+        return std::nullopt;
+    }
+    return value;
+}
+
 bool isValidPluginName(std::string_view name)
 {
     return !name.empty() && std::ranges::all_of(name, [](char c) {
@@ -549,6 +572,16 @@ bool saveConfig(const Config& config, QSettings& settings)
         settings.remove(kPluginsKey); // other keys of [plugins] are kept, like elsewhere
     } else {
         settings.setValue(kPluginsKey, enabled);
+    }
+    // The map holds every [plugin.<name>] key read from the file: rewrite those groups whole,
+    // so a key removed in the preferences (back to its default) is removed from the file.
+    const QStringList groups = settings.childGroups();
+    for (const QString& group : groups) {
+        if (group.startsWith(latin1(kPluginPrefix)) &&
+            isValidPluginName(
+                group.mid(static_cast<qsizetype>(kPluginPrefix.size())).toStdString())) {
+            settings.remove(group);
+        }
     }
     for (const auto& [name, keys] : config.pluginSettings) {
         for (const auto& [key, text] : keys) {
