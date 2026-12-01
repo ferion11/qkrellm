@@ -6,8 +6,10 @@
 #include "core/sampler.h"
 
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
+#include <functional>
 #include <memory>
 
 class QMenu;
@@ -15,6 +17,7 @@ class QSystemTrayIcon;
 
 namespace qk::ui {
 class MainWindow;
+class PreferencesDialog;
 } // namespace qk::ui
 
 namespace qk::app {
@@ -48,6 +51,18 @@ public:
     /// where it was) and adds or removes the tray icon. Does not write the file.
     void apply(core::Config config);
 
+    /// Opens the preferences (or raises them when open). Connected to preferencesRequested.
+    void openPreferences();
+    /// The open preferences dialog, or nullptr.
+    [[nodiscard]] ui::PreferencesDialog* preferences() const;
+
+    /// Saves `config` to configPath() and applies it. When the file cannot be written —
+    /// it has a syntax error (replacing it would lose the user's text), it comes from a newer
+    /// qkrellm, or the disk refuses — the error handler gets the reason and nothing changes.
+    bool applyAndSave(const core::Config& config);
+    /// Replaces the error display (a message box by default; tests capture the text).
+    void setErrorHandler(std::function<void(const QString&)> handler);
+
 signals:
     /// "Preferences…" was chosen in the window or tray menu.
     void preferencesRequested();
@@ -62,6 +77,8 @@ private:
     std::unique_ptr<ui::MainWindow> m_window;
     QMenu* m_menu = nullptr;           // child of the window
     QSystemTrayIcon* m_tray = nullptr; // child of the window, or nullptr
+    QPointer<ui::PreferencesDialog> m_preferences;
+    std::function<void(const QString&)> m_showError;
 };
 
 } // namespace qk::app

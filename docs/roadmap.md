@@ -92,7 +92,7 @@ section per panel type). Plans in `docs/superpowers/plans/`.
       (`docs/examples/qkrellm-maintainer.conf`); editable labels (`name=label`, `label=`)
 - [x] 3. Window options (no decorations + drag, skip taskbar, always on top, position in
       `state.ini`), window menu, tray icon (off by default, outside the budget: ADR 0014)
-- [ ] 4. Preferences window with Apply (rebuilds panels)
+- [x] 4. Preferences window with Apply (rebuilds panels, keeps chart history)
 - [ ] 5. Themes: colours and sizes only (`theme.ini`, ADR replacing the SVG/image part of
       0007), 1–2 built-ins, font option (`SystemFontTextRenderer`), clock formats
 - [ ] 6. WiFi signal monitor (`/proc/net/wireless`)
@@ -113,24 +113,25 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M3 slices 1–3 are done. Next: plan and implement slice 4 (preferences window with Apply;
-"Preferences…" joins the window/tray menu) from the M3 design. Check on Fluxbox whether
-`skipTaskbar` (Qt::Tool: utility type + transient, no _NET_WM_STATE_SKIP_TASKBAR) really
-hides qkrellm from the iconbar. Left from the slice 3 review (minor):
+M3 slices 1–4 are done. Next: plan and implement slice 5 (themes: colours and sizes, ADR
+replacing the SVG part of 0007; font option; clock formats) from the M3 design. Check on
+Fluxbox whether `skipTaskbar` (Qt::Tool: utility type + transient, no
+_NET_WM_STATE_SKIP_TASKBAR) really hides qkrellm from the iconbar.
+
+Left from the reviews (minor):
 - `state.ini` is written ~2 s after every start (the initial move/placement emits `moved()`);
   skip when the position did not change;
 - only the saved top-left corner is checked against the screens (a window slightly past the
   edge loses its place; one barely inside a smaller screen is restored mostly off-screen);
 - the Wayland guard compares `platformName() == "wayland"` (misses `wayland-egl`);
 - a window hidden from the tray stays hidden if the tray goes away for good (restart works);
-- Quit has no keyboard shortcut (Ctrl+Q). Left from the reviews:
+- Quit has no keyboard shortcut (Ctrl+Q);
 - per-CPU user/system histories are registered even with `perCpu` off (~56 KiB): register
   them only when needed;
 - a configured sensor that appears after startup keeps its chip-name label and never becomes
   the CPU-temperature chart; `[cpu] aggregate=false, perCpu=false` builds nothing silently;
-- slice 4 (Apply): `saveConfig` must not overwrite a file QSettings could not parse (a
-  syntax error makes it ignore the whole file); `buildLayout` must enforce "each kind once";
-- small: CTest's empty XDG directory is not created (works anyway).
+- opening the right-click menu populates Qt's font database (~10 MiB private that stays);
+- CTest's empty XDG directory is not created (works anyway).
 
 Background from M2 (measure.sh runs, second-machine fixtures, perf-review follow-ups) is in
 the git history and `docs/resource-budget.md`.

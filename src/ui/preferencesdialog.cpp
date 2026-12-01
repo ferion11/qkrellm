@@ -128,9 +128,17 @@ PreferencesDialog::PreferencesDialog(core::Config config, core::DeviceCatalog ca
     auto* stack = new QStackedWidget;
     pages->addItem(tr("General"));
     stack->addWidget(generalPage());
-    for (const PanelKind kind :
-         {PanelKind::Cpu, PanelKind::Load, PanelKind::Mem, PanelKind::Swap, PanelKind::Disk,
-          PanelKind::Fs, PanelKind::Net, PanelKind::Sensors, PanelKind::Uptime}) {
+    for (const PanelKind kind : {
+             PanelKind::Cpu,
+             PanelKind::Load,
+             PanelKind::Mem,
+             PanelKind::Swap,
+             PanelKind::Disk,
+             PanelKind::Fs,
+             PanelKind::Net,
+             PanelKind::Sensors,
+             PanelKind::Uptime,
+         }) {
         pages->addItem(kindTitle(kind));
         stack->addWidget(kindPage(kind));
     }
@@ -278,7 +286,8 @@ QWidget* PreferencesDialog::kindPage(PanelKind kind)
         connect(k.automatic, &QCheckBox::toggled, this, sync);
         sync(k.automatic->isChecked());
     }
-    return page;
+    // The form layout belongs to `page` (Qt parent ownership), which the caller adopts.
+    return page; // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks)
 }
 
 QTableWidget* PreferencesDialog::deviceTable(PanelKind kind, QWidget* page)
@@ -302,16 +311,20 @@ QTableWidget* PreferencesDialog::deviceTable(PanelKind kind, QWidget* page)
     switch (kind) {
     case PanelKind::Sensors:
         for (const auto& s : m_catalog.sensors) {
-            known.push_back({.name = s.id,
-                             .text = QString::fromStdString(s.chip + " " + s.label),
-                             .tip = QString::fromStdString(s.id)});
+            known.push_back({
+                .name = s.id,
+                .text = QString::fromStdString(s.chip + " " + s.label),
+                .tip = QString::fromStdString(s.id),
+            });
         }
         break;
     case PanelKind::Fs:
         for (const auto& m : m_catalog.mounts) {
-            known.push_back({.name = m.mountPoint,
-                             .text = QString::fromStdString(m.mountPoint),
-                             .tip = QString::fromStdString(m.fsType)});
+            known.push_back({
+                .name = m.mountPoint,
+                .text = QString::fromStdString(m.mountPoint),
+                .tip = QString::fromStdString(m.fsType),
+            });
         }
         break;
     default:

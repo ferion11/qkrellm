@@ -5,11 +5,15 @@
 #include "core/metricregistry.h"
 #include "core/sampler.h"
 #include "ui/mainwindow.h"
+#include "ui/preferencesdialog.h"
 
 #include <QAction>
+#include <QFile>
 #include <QObject>
+#include <QSettings>
 #include <QSignalSpy>
 #include <QSystemTrayIcon>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <algorithm>
@@ -138,6 +142,71 @@ private slots:
         QSignalSpy spy(&session, &AppSession::preferencesRequested);
         prefs->trigger();
         QCOMPARE(spy.count(), 1);
+    }
+
+    void preferencesSingleInstance()
+    {
+        AppSession session(defaultConfig(), QString());
+        session.openPreferences();
+        const qk::ui::PreferencesDialog* first = session.preferences();
+        QVERIFY(first != nullptr);
+        session.openPreferences();
+        QCOMPARE(session.preferences(), first);
+    }
+
+    void applySavesAndRebuilds()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("sub/qkrellm.conf")); // dir not there yet
+        AppSession session(defaultConfig(), path);
+        QVERIFY(session.applyAndSave(onlyKinds({PanelKind::Cpu})));
+        QCOMPARE(session.window().panels().size(), std::size_t{1});
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray text = f.readAll();
+        QVERIFY(text.contains("configVersion=1"));
+        const QSettings saved(path, QSettings::IniFormat);
+        const Config reloaded = qk::core::loadConfig(saved).config;
+        QVERIFY(reloaded.panel(PanelKind::Cpu).enabled);
+        QVERIFY(!reloaded.panel(PanelKind::Mem).enabled);
+    }
+
+    void applyRefusesUnparsable()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("qkrellm.conf"));
+        const QByteArray text = "[swap\nenabled=false\n";
+        {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(text);
+        }
+        AppSession session(defaultConfig(), path);
+        const std::size_t panels = session.window().panels().size();
+        QString error;
+        session.setErrorHandler([&error](const QString& message) { error = message; });
+        QVERIFY(!session.applyAndSave(onlyKinds({PanelKind::Cpu})));
+        QVERIFY2(error.contains(QStringLiteral("syntax")), qPrintable(error));
+        QCOMPARE(session.window().panels().size(), panels); // layout untouched
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), text);
+    }
+
+    void applyRefusesNewerVersion()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("qkrellm.conf"));
+        {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[General]\nconfigVersion=99\n");
+        }
+        AppSession session(defaultConfig(), path);
+        QString error;
+        session.setErrorHandler([&error](const QString& message) { error = message; });
+        QVERIFY(!session.applyAndSave(defaultConfig()));
+        QVERIFY2(error.contains(QStringLiteral("newer")), qPrintable(error));
     }
 };
 

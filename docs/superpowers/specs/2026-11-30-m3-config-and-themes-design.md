@@ -179,8 +179,9 @@ chartHeight=36
 ### 6.3 Applying changes and absent devices
 
 - **Apply/OK** writes the file and rebuilds: stop the sampler, destroy panels and monitors,
-  build them again from the configuration, restart the sampler. Simplest correct approach;
-  chart history is lost on Apply (acceptable: one Apply now and then).
+  build them again from the configuration, restart the sampler. The metric registry is kept
+  (implemented in slice 4): rebuilt monitors get the same handles for the same ids, so the
+  charts keep their history.
 - A configured device that does not exist (interface down, mount not mounted, sensor
   missing) gets its panel with "--" and is read once it appears, without restart:
   - interface: retry opening its counters periodically (the sysfs path already reopens);

@@ -3,9 +3,15 @@
 
 #include "app/layout.h"
 #include "app/windowsetup.h"
+#include "core/devicecatalog.h"
 #include "ui/mainwindow.h"
+#include "ui/preferencesdialog.h"
 
+#include <QDir>
+#include <QFileInfo>
 #include <QMenu>
+#include <QMessageBox>
+#include <QSettings>
 #include <QSystemTrayIcon>
 
 #include <chrono>
@@ -35,9 +41,68 @@ AppSession::AppSession(core::Config config, QString configPath, QObject* parent)
     m_window->setContextMenuPolicy(Qt::ActionsContextMenu);
     m_window->setWindowIcon(appIcon());
     setTray(m_config.window.trayIcon);
+    connect(this, &AppSession::preferencesRequested, this, &AppSession::openPreferences);
+    m_showError = [this](const QString& message) {
+        QMessageBox::warning(m_preferences ? static_cast<QWidget*>(m_preferences.data())
+                                           : m_window.get(),
+                             tr("qkrellm"), message);
+    };
 }
 
-AppSession::~AppSession() = default;
+AppSession::~AppSession()
+{
+    delete m_preferences; // a top-level of its own: not deleted with the window
+}
+
+ui::PreferencesDialog* AppSession::preferences() const
+{
+    return m_preferences.data();
+}
+
+void AppSession::openPreferences()
+{
+    if (m_preferences) {
+        m_preferences->show();
+        m_preferences->raise();
+        m_preferences->activateWindow();
+        return;
+    }
+    // Built when asked: the dialog and the device scan cost nothing until then.
+    m_preferences = new ui::PreferencesDialog(m_config, core::discoverDevices());
+    m_preferences->setAttribute(Qt::WA_DeleteOnClose);
+    connect(m_preferences, &ui::PreferencesDialog::applyRequested, this, &AppSession::applyAndSave);
+    m_preferences->show();
+}
+
+bool AppSession::applyAndSave(const core::Config& config)
+{
+    QString problem;
+    if (!QDir().mkpath(QFileInfo(m_configPath).absolutePath())) {
+        problem = tr("Cannot create the folder of %1.").arg(m_configPath);
+    } else {
+        QSettings settings(m_configPath, QSettings::IniFormat);
+        if (settings.value(QStringLiteral("configVersion")).toInt() > core::Config::kVersion) {
+            problem =
+                tr("%1 was written by a newer qkrellm; it is left unchanged.").arg(m_configPath);
+        } else if (QFileInfo::exists(m_configPath) && settings.status() == QSettings::FormatError) {
+            problem = tr("%1 has a syntax error; fix or remove it, it is left unchanged.")
+                          .arg(m_configPath);
+        } else if (!core::saveConfig(config, settings)) {
+            problem = tr("Cannot write %1.").arg(m_configPath);
+        }
+    }
+    if (!problem.isEmpty()) {
+        m_showError(problem);
+        return false;
+    }
+    apply(config);
+    return true;
+}
+
+void AppSession::setErrorHandler(std::function<void(const QString&)> handler)
+{
+    m_showError = std::move(handler);
+}
 
 void AppSession::apply(core::Config config)
 {

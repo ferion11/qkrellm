@@ -5,8 +5,11 @@ qkrellm reads one INI file at startup:
 - `$XDG_CONFIG_HOME/qkrellm/qkrellm.conf` (usually `~/.config/qkrellm/qkrellm.conf`), or
 - the file given with `--config <path>`.
 
-There is nothing to set up: **without a file every option has its default**, and qkrellm
-does not create the file on its own. Problems never stop qkrellm: an unknown key is
+There is nothing to set up: **without a file every option has its default**. The
+**Preferences** window (right click on qkrellm, or the tray menu) edits everything below; OK
+and Apply write the file and rebuild the panels at once, keeping the charts' history.
+qkrellm writes the file only then. It refuses, with a message, to overwrite a file that has
+a syntax error (your text would be lost) or that comes from a newer qkrellm. Problems never stop qkrellm: an unknown key is
 ignored, an invalid value is replaced by its default and reported once on stderr
 (`qkrellm: config: ...`). A syntax error that breaks the INI format (e.g. an unclosed
 `[section`) makes qkrellm ignore the whole file, with a warning.
@@ -125,8 +128,8 @@ current screen. Not on Wayland, where the compositor places windows.
 ## Versions and migrations
 
 - `configVersion` grows when the format changes. qkrellm converts older files when reading
-  them; the file itself is only rewritten when the user saves settings (from the
-  preferences window, in a later release).
+  them; the file itself is only rewritten when the user saves settings from the
+  Preferences window.
 - A file with a **newer** `configVersion` (written by a newer qkrellm) is read as far as it is
   understood and is **never overwritten**; a warning says so.
 

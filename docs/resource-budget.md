@@ -147,6 +147,14 @@ metrics × 256 samples) are registered even when `perCpu` is off.
 - `trayIcon=true` (XEmbed tray), outside the budget (ADR 0014): startup 99–103 ms vs 52–56 ms,
   private +~70 KiB, CPU within the session's noise (table in ADR 0014).
 
+### M3 slice 4: preferences (2026-12-01, release, Xvfb)
+
+Private memory: 3.0 MiB at idle → 12.8 MiB once the right-click menu is opened (the menu,
+like the Preferences window, uses Qt's widgets and system fonts: the font database is
+populated, ADR 0011) → 12.9 MiB with the Preferences window open; it stays after closing.
+Accepted by the maintainer (spec 6.6); the default path (startup, idle without opening a
+menu) is unchanged.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

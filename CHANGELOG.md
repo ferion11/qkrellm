@@ -41,6 +41,10 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- Preferences window ("Preferences…" in the right-click and tray menus): panel order and
+  visibility, per-type options, device selection with labels, window options. OK/Apply
+  write `qkrellm.conf` and rebuild the panels without restarting; charts keep their history.
+  A file with a syntax error or from a newer qkrellm is never overwritten.
 - `[Window]` options: no decorations (move by dragging), out of the taskbar, always on top,
   tray icon (off by default, outside the budget: ADR 0014); a right-click menu with Quit; the
   window position is remembered in `$XDG_STATE_HOME/qkrellm/state.ini`.
