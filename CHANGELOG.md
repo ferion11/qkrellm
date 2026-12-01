@@ -41,6 +41,8 @@ All notable changes to this project are documented here. Format:
   ("7.1G/62G") falls back to the used value alone.
 
 ### Added
+- `[fs] showBytes`: filesystems show the used space in bytes ("1.2G/60G", with `showTotal`)
+  instead of a percentage; also in Preferences.
 - Host name panel (`[host]`, with `label=`) at the top, before the clock, as in GKrellM.
   `configVersion` 2: a version 1 file's `order` gets `host` at the top when read.
 - Preferences window ("Preferences…" in the right-click and tray menus): panel order and

@@ -400,12 +400,19 @@ void Builder::addDisk()
 void Builder::addFilesystems()
 {
     const auto& mounts = filesystems().mounts();
-    for (std::size_t k = 0; k < mounts.size(); ++k) { // "/home 25%"
+    for (std::size_t k = 0; k < mounts.size(); ++k) {
         const auto& fs = mounts[k];
-        add({
-            .label = deviceLabel(k, QString::fromStdString(fs.mountPoint)),
-            .valueMetric = fs.used,
-        });
+        const QString label = deviceLabel(k, QString::fromStdString(fs.mountPoint));
+        if (m_options->showBytes) { // "/tmp 1.2G/60G", like the memory row
+            add({
+                .label = label,
+                .valueMetric = fs.usedBytes,
+                .valueFormat = ui::ValueFormat::Bytes,
+                .totalMetric = fs.totalBytes,
+            });
+        } else { // "/home 25%"
+            add({.label = label, .valueMetric = fs.used});
+        }
     }
 }
 

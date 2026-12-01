@@ -69,7 +69,8 @@ exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 | | `perCpu` | `false` | one chart per logical CPU ("CPU0", "CPU1", ...) |
 | `cpu`, `mem`, `swap`, `disk`, `net`, `sensors` | `chart` | `true` | draw the chart (for `sensors`: the CPU temperature chart) |
 | | `chartHeight` | theme (36) | chart height in px, 4–200 |
-| `mem`, `swap` | `showTotal` | `true` | "7.1G/62G" rather than "7.1G" |
+| `mem`, `swap`, `fs` | `showTotal` | `true` | "7.1G/62G" rather than "7.1G" (for `fs`: with `showBytes`) |
+| `fs` | `showBytes` | `false` | used space in bytes ("1.2G/60G", like the memory row) rather than a percentage |
 | `sensors` | `fanUnit` | `true` | "5300rpm" rather than "5300" |
 | `host`, `cpu`, `load`, `mem`, `swap`, `disk`, `uptime` | `label` | the host name, "CPU", "Mem", ... | the panel's name; for `cpu` the all-CPU chart |
 | `sensors` | `show` | automatic | sensor ids to show, in order (below) |

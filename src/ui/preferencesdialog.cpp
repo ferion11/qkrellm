@@ -246,7 +246,11 @@ QWidget* PreferencesDialog::kindPage(PanelKind kind)
         k.aggregate = addCheck(form, kind, "aggregate", tr("All-CPU chart"), p.aggregate);
         k.perCpu = addCheck(form, kind, "perCpu", tr("One chart per CPU"), p.perCpu);
     }
-    if (kind == PanelKind::Mem || kind == PanelKind::Swap) {
+    if (kind == PanelKind::Fs) {
+        k.showBytes = addCheck(form, kind, "showBytes",
+                               tr("Used space in bytes (rather than a percentage)"), p.showBytes);
+    }
+    if (kind == PanelKind::Mem || kind == PanelKind::Swap || kind == PanelKind::Fs) {
         k.showTotal =
             addCheck(form, kind, "showTotal", tr("Show the total (used/total)"), p.showTotal);
     }
@@ -404,6 +408,7 @@ core::Config PreferencesDialog::config() const
         read(k.perCpu, p.perCpu);
         read(k.chart, p.chart);
         read(k.showTotal, p.showTotal);
+        read(k.showBytes, p.showBytes);
         read(k.fanUnit, p.fanUnit);
         if (k.chartHeight != nullptr) {
             const int h = k.chartHeight->value();

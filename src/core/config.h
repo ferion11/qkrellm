@@ -46,7 +46,8 @@ struct PanelConfig
     bool enabled = true;
     bool chart = true;                ///< cpu, mem, swap, disk, net, sensors (CPU temperature)
     std::optional<int> chartHeight;   ///< same types; nullopt = the theme's chart height
-    bool showTotal = true;            ///< mem, swap: "7.1G/62G" rather than "7.1G"
+    bool showTotal = true;            ///< mem, swap, fs (bytes): "7.1G/62G" rather than "7.1G"
+    bool showBytes = false;           ///< fs: used space in bytes rather than a percentage
     bool aggregate = true;            ///< cpu: the all-CPU chart
     bool perCpu = false;              ///< cpu: one chart per logical CPU
     bool fanUnit = true;              ///< sensors: "5300rpm" rather than "5300"

@@ -49,6 +49,7 @@ constexpr unsigned kAggregate = 1U << 3U;
 constexpr unsigned kPerCpu = 1U << 4U;
 constexpr unsigned kFanUnit = 1U << 5U;
 constexpr unsigned kLabel = 1U << 6U;
+constexpr unsigned kShowBytes = 1U << 7U;
 
 unsigned optionsOf(PanelKind kind)
 {
@@ -63,6 +64,8 @@ unsigned optionsOf(PanelKind kind)
         return kCharts | kLabel;
     case PanelKind::Net:
         return kCharts;
+    case PanelKind::Fs:
+        return kShowBytes | kShowTotal;
     case PanelKind::Host:
     case PanelKind::Load:
     case PanelKind::Uptime:
@@ -81,10 +84,11 @@ struct BoolOption
     std::string_view key;
     bool PanelConfig::* member = nullptr;
 };
-constexpr std::array<BoolOption, 6> kBoolOptions{
+constexpr std::array<BoolOption, 7> kBoolOptions{
     {
         {.option = kChart, .key = "chart", .member = &PanelConfig::chart},
         {.option = kShowTotal, .key = "showTotal", .member = &PanelConfig::showTotal},
+        {.option = kShowBytes, .key = "showBytes", .member = &PanelConfig::showBytes},
         {.option = kAggregate, .key = "aggregate", .member = &PanelConfig::aggregate},
         {.option = kPerCpu, .key = "perCpu", .member = &PanelConfig::perCpu},
         {.option = kFanUnit, .key = "fanUnit", .member = &PanelConfig::fanUnit},

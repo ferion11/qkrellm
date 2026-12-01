@@ -33,8 +33,9 @@ DeviceCatalog fixtureCatalog()
 bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 {
     if (a.enabled != b.enabled || a.chart != b.chart || a.chartHeight != b.chartHeight ||
-        a.showTotal != b.showTotal || a.aggregate != b.aggregate || a.perCpu != b.perCpu ||
-        a.fanUnit != b.fanUnit || a.devices != b.devices || a.label != b.label) {
+        a.showBytes != b.showBytes || a.showTotal != b.showTotal || a.aggregate != b.aggregate ||
+        a.perCpu != b.perCpu || a.fanUnit != b.fanUnit || a.devices != b.devices ||
+        a.label != b.label) {
         return false;
     }
     for (std::size_t i = 0; i < a.devices.size(); ++i) {
@@ -108,6 +109,8 @@ private slots:
         child<QCheckBox>(dialog, "mem.showTotal")->setChecked(false);
         child<QCheckBox>(dialog, "sensors.fanUnit")->setChecked(false);
         child<QCheckBox>(dialog, "decorations")->setChecked(false);
+        child<QCheckBox>(dialog, "fs.showBytes")->setChecked(true);
+        child<QCheckBox>(dialog, "fs.showTotal")->setChecked(false);
         const Config c = dialog.config();
         QVERIFY(c.panel(PanelKind::Cpu).perCpu);
         QCOMPARE(c.panel(PanelKind::Cpu).chartHeight, std::optional(10));
@@ -115,6 +118,8 @@ private slots:
         QVERIFY(!c.panel(PanelKind::Mem).showTotal);
         QVERIFY(!c.panel(PanelKind::Sensors).fanUnit);
         QVERIFY(!c.window.decorations);
+        QVERIFY(c.panel(PanelKind::Fs).showBytes);
+        QVERIFY(!c.panel(PanelKind::Fs).showTotal);
         child<QSpinBox>(dialog, "cpu.chartHeight")->setValue(0); // back to the theme's
         QVERIFY(!dialog.config().panel(PanelKind::Cpu).chartHeight);
     }

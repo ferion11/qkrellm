@@ -47,6 +47,7 @@ private:
         QCheckBox* chart = nullptr;
         QSpinBox* chartHeight = nullptr;
         QCheckBox* showTotal = nullptr;
+        QCheckBox* showBytes = nullptr;
         QCheckBox* fanUnit = nullptr;
         QLineEdit* label = nullptr;
         QCheckBox* automatic = nullptr;

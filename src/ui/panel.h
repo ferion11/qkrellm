@@ -66,6 +66,7 @@ public:
     [[nodiscard]] const QString& label() const { return m_label; }
     /// The value shows "used/total" when it fits (PanelSpec::totalMetric set).
     [[nodiscard]] bool showsTotal() const { return m_totalMetric.has_value(); }
+    [[nodiscard]] ValueFormat valueFormat() const { return m_valueFormat; }
 
 protected:
     void paintEvent(QPaintEvent* event) override;

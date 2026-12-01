@@ -49,7 +49,8 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 {
     return a.enabled == b.enabled && a.chart == b.chart && a.chartHeight == b.chartHeight &&
            a.showTotal == b.showTotal && a.aggregate == b.aggregate && a.perCpu == b.perCpu &&
-           a.fanUnit == b.fanUnit && a.devices == b.devices && a.label == b.label &&
+           a.fanUnit == b.fanUnit && a.showBytes == b.showBytes && a.devices == b.devices &&
+           a.label == b.label &&
            std::ranges::all_of(std::views::iota(std::size_t{0}, a.devices.size()),
                                [&](std::size_t i) { return a.deviceLabel(i) == b.deviceLabel(i); });
 }
@@ -368,6 +369,26 @@ private slots:
         QVERIFY(writeText(path, "[host]\nlabel=lap\n"));
         QSettings s(path, QSettings::IniFormat);
         QCOMPARE(loadConfig(s).config.panel(PanelKind::Host).label, std::string("lap"));
+    }
+
+    void fsShowBytes()
+    {
+        QVERIFY(!defaultConfig().panel(PanelKind::Fs).showBytes);
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        Config c = defaultConfig();
+        c.panel(PanelKind::Fs).showBytes = true;
+        c.panel(PanelKind::Fs).showTotal = false;
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.warnings.empty());
+        QVERIFY(load.config.panel(PanelKind::Fs).showBytes);
+        QVERIFY(!load.config.panel(PanelKind::Fs).showTotal);
+        QVERIFY(readText(path).contains("showBytes=true"));
     }
 
     void devicesKeyNames()

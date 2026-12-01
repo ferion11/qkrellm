@@ -262,6 +262,24 @@ private slots:
         QCOMPARE(registry.size(), std::size_t{0}); // no monitor: a fixed label
     }
 
+    void fsBytesOrPercent()
+    {
+        for (const bool bytes : {false, true}) {
+            MetricRegistry registry(256);
+            Sampler sampler(std::chrono::milliseconds(1000));
+            MainWindow window(registry);
+            Config c = onlyKinds({PanelKind::Fs});
+            c.panel(PanelKind::Fs).devices = {"/"};
+            c.panel(PanelKind::Fs).showBytes = bytes;
+            buildLayout(c, registry, sampler, window);
+            QCOMPARE(window.panels().size(), std::size_t{1});
+            const auto* panel = window.panels().front();
+            QCOMPARE(panel->valueFormat(),
+                     bytes ? qk::ui::ValueFormat::Bytes : qk::ui::ValueFormat::Percent);
+            QCOMPARE(panel->showsTotal(), bytes); // "used/total" like the memory row
+        }
+    }
+
     void eachKindOnce()
     {
         MetricRegistry registry(256);
