@@ -3,7 +3,9 @@
 # Snapshot the sysfs parts qkrellm reads, for fixtures:
 #  - /sys/class/hwmon: "name", temp*/fan* "_input" and "_label", and each "device" link
 #    (re-created as a relative link to an empty directory);
-#  - /sys/class/power_supply/*/uevent, with SERIAL_NUMBER blanked, plus "type" and "scope".
+#  - /sys/class/power_supply/*/uevent, with SERIAL_NUMBER blanked, plus "type" and "scope";
+#  - CPU frequencies (cpufreq plugin): devices/cpu_{core,atom}/cpus, devices/system/cpu/present
+#    and each CPU's cpufreq/{cpuinfo_avg_freq,scaling_cur_freq,cpuinfo_max_freq}.
 # Writes /tmp/qkrellm/scratch/<tag>/sys/ and a tarball next to it; review, then extract into
 # tests/fixtures/sys/<tag>/ (tar xf <tarball> -C tests/fixtures/sys/<tag>).
 #
@@ -36,6 +38,14 @@ for p in /sys/class/power_supply/*; do
     for a in type scope; do
         if [[ -r "$p/$a" ]]; then cat "$p/$a" >"$out/class/power_supply/$(basename "$p")/$a"; fi
     done
+done
+for f in /sys/devices/cpu_core/cpus /sys/devices/cpu_atom/cpus /sys/devices/system/cpu/present \
+         /sys/devices/system/cpu/cpu[0-9]*/cpufreq/cpuinfo_avg_freq \
+         /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq \
+         /sys/devices/system/cpu/cpu[0-9]*/cpufreq/cpuinfo_max_freq; do
+    [[ -r "$f" ]] || continue
+    mkdir -p "$out$(dirname "${f#/sys}")"
+    cat "$f" >"$out${f#/sys}" 2>/dev/null || rm -f "$out${f#/sys}"
 done
 uname -srm >"$out/UNAME"
 tar -C "$out" -cf "$scratch/sys-$tag.tar" .

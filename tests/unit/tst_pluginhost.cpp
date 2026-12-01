@@ -6,8 +6,12 @@
 #include "pluginhost/pluginloader.h"
 #include "pluginhost/pluginmonitor.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QObject>
 #include <QRegularExpression>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <chrono>
@@ -24,6 +28,46 @@ constexpr std::chrono::milliseconds kTick{1000};
 float latest(const MetricRegistry& registry, qk::core::MetricHandle h)
 {
     return registry.history(h).latest();
+}
+
+constexpr const char* kSysFixture = QK_FIXTURES_DIR "/sys/linux-6.18-x86_64-20cpu";
+
+/// Mean frequency in Hz of `cpus` as the fixture files say (avg file first, as the plugin).
+double fixtureMean(int first, int last)
+{
+    double sum = 0.0;
+    for (int cpu = first; cpu <= last; ++cpu) {
+        const QString dir = QStringLiteral("%1/devices/system/cpu/cpu%2/cpufreq/")
+                                .arg(QLatin1StringView(kSysFixture))
+                                .arg(cpu);
+        QFile f(dir + QStringLiteral("cpuinfo_avg_freq"));
+        if (!f.open(QIODevice::ReadOnly)) {
+            f.setFileName(dir + QStringLiteral("scaling_cur_freq"));
+            if (!f.open(QIODevice::ReadOnly)) {
+                return -1.0;
+            }
+        }
+        sum += f.readAll().trimmed().toDouble();
+    }
+    return sum / (last - first + 1) * 1000.0;
+}
+
+bool writeFile(const QString& path, const QByteArray& text)
+{
+    QDir().mkpath(QFileInfo(path).path());
+    QFile f(path);
+    return f.open(QIODevice::WriteOnly) && f.write(text) == text.size();
+}
+
+/// cpufreq created with its sysfs root at `root`.
+std::unique_ptr<PluginMonitor> cpufreqAt(PluginLoader& loader, MetricRegistry& registry,
+                                         const QByteArray& root)
+{
+    qputenv("QKRELLM_CPUFREQ_SYSFS", root);
+    const auto plugin = loader.load("cpufreq");
+    auto monitor = plugin ? PluginMonitor::create(plugin, registry, kTick) : nullptr;
+    qunsetenv("QKRELLM_CPUFREQ_SYSFS");
+    return monitor;
 }
 
 class TestPluginHost final : public QObject
@@ -169,6 +213,83 @@ private slots:
         QVERIFY(monitor);
         monitor->sample();
         monitor.reset(); // destroy() still callable
+    }
+
+    void cpufreqHybridFixture()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = cpufreqAt(loader, registry, kSysFixture);
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{2});
+        QCOMPARE(monitor->rows()[0].label, std::string("P-cores"));
+        QCOMPARE(monitor->rows()[1].label, std::string("E-cores"));
+        QCOMPARE(monitor->rows()[0].format, std::uint32_t{QK_FORMAT_HERTZ});
+        QVERIFY(monitor->rows()[0].chart);
+        QCOMPARE(monitor->rows()[0].chartMax, 2.3e9); // highest cpuinfo_max_freq of the group
+        QCOMPARE(monitor->rows()[1].chartMax, 1.7e9);
+        monitor->sample();
+        const double p = fixtureMean(0, 11);
+        const double e = fixtureMean(12, 19);
+        QVERIFY(p > 0.0 && e > 0.0);
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), static_cast<float>(p));
+        QCOMPARE(latest(registry, monitor->rows()[1].metric), static_cast<float>(e));
+    }
+
+    void cpufreqNonHybrid()
+    {
+        QTemporaryDir root;
+        QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0-1\n"));
+        QVERIFY(writeFile(
+            root.filePath(QStringLiteral("devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")),
+            "800000\n"));
+        QVERIFY(writeFile(
+            root.filePath(QStringLiteral("devices/system/cpu/cpu1/cpufreq/scaling_cur_freq")),
+            "1200000\n"));
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = cpufreqAt(loader, registry, root.path().toLocal8Bit());
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{1});
+        QCOMPARE(monitor->rows()[0].label, std::string("CPU"));
+        QCOMPARE(monitor->rows()[0].chartMax, 0.0); // no cpuinfo_max_freq: automatic
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.0e9F); // (0.8 + 1.2) / 2 GHz
+    }
+
+    void cpufreqUnreadable()
+    {
+        QTemporaryDir root; // CPU list, but no frequency files at all
+        QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0-3\n"));
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = cpufreqAt(loader, registry, root.path().toLocal8Bit());
+        QVERIFY(monitor);
+        monitor->sample();
+        QVERIFY(std::isnan(latest(registry, monitor->rows()[0].metric)));
+
+        QTemporaryDir empty; // not even a CPU list: create() fails, reported
+        QTest::ignoreMessage(QtWarningMsg,
+                             "qkrellm: plugin 'cpufreq': cannot read the CPU lists in sysfs");
+        QTest::ignoreMessage(QtWarningMsg, "qkrellm: plugin 'cpufreq': create() failed");
+        QVERIFY(cpufreqAt(loader, registry, empty.path().toLocal8Bit()) == nullptr);
+    }
+
+    void cpufreqDoesNotAllocate()
+    {
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        PluginLoader loader;
+        MetricRegistry registry(256);
+        const auto monitor = cpufreqAt(loader, registry, kSysFixture);
+        QVERIFY(monitor);
+        monitor->sample();
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 100; ++i) {
+            monitor->sample();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
     }
 
     void nothingLoadedUntilAsked()

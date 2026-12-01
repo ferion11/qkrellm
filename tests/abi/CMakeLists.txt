@@ -15,6 +15,9 @@ add_dependencies(abi_c11 qkrellm_example_hello)
 add_test(NAME abi.c_plugin_has_no_cxx_or_qt
     COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
             "$<TARGET_FILE:qkrellm_example_hello>" --forbid-cxx)
+add_test(NAME abi.cpufreq_has_no_cxx_or_qt
+    COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
+            "$<TARGET_FILE:qkrellm_plugin_cpufreq>" --forbid-cxx)
 
 # 2) C++ wrapper (plugin.hpp) compiles and behaves under C++20 with all warnings.
 add_executable(abi_cpp abi_cpp.cpp)

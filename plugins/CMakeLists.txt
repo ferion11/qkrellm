@@ -3,3 +3,4 @@
 # Every plugin lands in <build>/plugins, so QKRELLM_PLUGIN_PATH can point there (tests).
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins")
 add_subdirectory(example-c)
+add_subdirectory(cpufreq)
