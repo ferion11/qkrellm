@@ -6,12 +6,16 @@
 #include "ui/textformat.h"
 #include "ui/theme.h"
 
+#include <QImage>
+#include <QPixmap>
+#include <QSize>
 #include <QString>
 #include <QWidget>
 
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -29,6 +33,19 @@ enum class ValueFormat : std::uint8_t {
     Dbm,     ///< signal level -> "-73dBm"
     Hertz,   ///< frequency -> "3.2GHz"
     Milliseconds, ///< time -> "12ms"
+};
+
+/// A picture for a panel (plugin IMAGE rows), as handed over: PNG file bytes or tight RGBA
+/// pixels (R, G, B, A, straight alpha). `bytes` is only valid during the call that returns
+/// it; `generation` grows on every change, so the panel decodes once per change.
+struct PanelImage
+{
+    enum class Kind : std::uint8_t { None, Png, Rgba };
+    Kind kind = Kind::None;
+    int width = 0; ///< Rgba
+    int height = 0;
+    std::span<const std::uint8_t> bytes{};
+    std::uint64_t generation = 0;
 };
 
 // The `{}` initializers keep GCC's -Wmissing-field-initializers quiet for designated
@@ -49,6 +66,10 @@ struct PanelSpec
     double chartMaximum = 1.0;                 ///< full height for ChartScale::Fixed
     int chartHeight = 0;                       ///< px; 0 = Theme::chartHeight
     ChartScaleLabel chartScaleLabel = nullptr; ///< automatic scales: label format
+    /// Set: a picture row instead of header and chart, `imageSize` logical px, drawn centred
+    /// on the window background. Called at every refresh (must not allocate).
+    std::function<PanelImage()> image{};
+    QSize imageSize{};
 };
 // NOLINTEND(readability-redundant-member-init)
 
@@ -71,6 +92,12 @@ public:
     /// The value shows "used/total" when it fits (PanelSpec::totalMetric set).
     [[nodiscard]] bool showsTotal() const { return m_totalMetric.has_value(); }
     [[nodiscard]] ValueFormat valueFormat() const { return m_valueFormat; }
+    /// Picture rows: decodes so far (tests); the picture as last painted, in device px
+    /// (tests).
+    [[nodiscard]] int imageDecodes() const { return m_imageDecodes; }
+    [[nodiscard]] QSize imagePixelSize() const { return m_pixmap.size(); }
+    /// Tests: the device pixel ratio the picture is scaled for (0 = the widget's own).
+    void setDevicePixelRatioForTesting(double ratio) { m_ratioForTesting = ratio; }
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -97,6 +124,9 @@ private:
     };
 
     [[nodiscard]] HeaderText headerText(TextBuffer& labelBuffer, TextBuffer& valueBuffer) const;
+    void refreshImage();
+    void scaleImage();
+    [[nodiscard]] double pixelRatio() const;
     [[nodiscard]] int headerHeight() const;
     [[nodiscard]] std::optional<float> latest(std::optional<core::MetricHandle> metric) const;
 
@@ -116,6 +146,17 @@ private:
     /// instead of formatting again. False until the first refresh and after a resize (the
     /// bytes value depends on the width).
     bool m_shownValid = false;
+
+    // Picture rows.
+    std::function<PanelImage()> m_image;
+    QSize m_imageSize;
+    QImage m_source;                     ///< decoded picture, full size
+    QPixmap m_pixmap;                    ///< m_source scaled for m_pixmapRatio (at paint)
+    std::uint64_t m_imageGeneration = 0; ///< of the picture in m_pixmap (0 = none yet)
+    double m_pixmapRatio = 0.0;
+    double m_ratioForTesting = 0.0;
+    int m_imageDecodes = 0;
+    bool m_imageWarned = false;
 };
 
 } // namespace qk::ui

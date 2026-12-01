@@ -607,6 +607,37 @@ ui::ValueFormat valueFormatOf(std::uint32_t format)
     }
 }
 
+/// `text` copied into `buffer` (no allocation; cut to the buffer).
+QStringView copyText(ui::TextBuffer& buffer, std::u16string_view text)
+{
+    const std::size_t n = std::min(text.size(), buffer.size());
+    std::copy_n(text.begin(), n, buffer.begin());
+    return {buffer.data(), static_cast<qsizetype>(n)};
+}
+
+/// A plugin row's picture as the panel takes it (a view, valid until the next publish).
+ui::PanelImage panelImageOf(const pluginhost::PluginImage& image)
+{
+    auto kind = ui::PanelImage::Kind::None;
+    switch (image.kind) {
+    case pluginhost::PluginImage::Kind::Png:
+        kind = ui::PanelImage::Kind::Png;
+        break;
+    case pluginhost::PluginImage::Kind::Rgba:
+        kind = ui::PanelImage::Kind::Rgba;
+        break;
+    case pluginhost::PluginImage::Kind::None:
+        break;
+    }
+    return {
+        .kind = kind,
+        .width = static_cast<int>(image.width),
+        .height = static_cast<int>(image.height),
+        .bytes = std::span(image.bytes),
+        .generation = image.generation,
+    };
+}
+
 /// A plugin row's chart: fixed at chart_max when given; otherwise fractions are 0..1, bytes
 /// use the byte scale (ADR 0012) and everything else a 1-2-5 scale labelled in its format.
 void setPluginChart(ui::PanelSpec& spec, std::uint32_t format, double chartMax)
@@ -667,16 +698,38 @@ std::size_t buildPlugins(const core::Config& config, std::optional<PanelKind> af
         if (!monitor) {
             continue;
         }
-        for (const auto& row : monitor->rows()) {
-            if (!row.hasMetric()) {
-                continue; // text and picture rows: shown from slice 4 task 3
+        const std::shared_ptr<const pluginhost::PluginMonitor> shared = monitor;
+        for (std::size_t index = 0; index < monitor->rows().size(); ++index) {
+            const auto& row = monitor->rows()[index];
+            const QString label = QString::fromStdString(row.label);
+            if (row.format == QK_FORMAT_IMAGE) {
+                window.addPanel({
+                    .label = label,
+                    .image = [shared, index] { return panelImageOf(shared->image(index)); },
+                    .imageSize =
+                        QSize(static_cast<int>(row.imageWidth), static_cast<int>(row.imageHeight)),
+                });
+                ++added;
+                continue;
             }
             ui::PanelSpec spec{
-                .label = QString::fromStdString(row.label),
-                .valueMetric = row.metric,
-                .valueFormat = valueFormatOf(row.format),
+                .label = label,
+                // The plugin's set_text(): a TEXT row's value, any other row's label.
+                .labelText = [shared, index, label](ui::TextBuffer& buffer) -> QStringView {
+                    const std::u16string_view text = shared->text(index);
+                    return text.empty() ? QStringView(label) : copyText(buffer, text);
+                },
                 .chartHeight = row.chartHeight,
             };
+            if (row.format == QK_FORMAT_TEXT) {
+                spec.labelText = nullptr; // the declared label; set_text is the value
+                spec.valueText = [shared, index](ui::TextBuffer& buffer) {
+                    return copyText(buffer, shared->text(index));
+                };
+            } else {
+                spec.valueMetric = row.metric;
+                spec.valueFormat = valueFormatOf(row.format);
+            }
             if (row.chart) {
                 spec.series = {
                     ui::ChartSeries{

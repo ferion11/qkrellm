@@ -10,6 +10,7 @@
 #include "ui/panel.h"
 
 #include <QFile>
+#include <QImage>
 #include <QObject>
 #include <QRegularExpression>
 #include <QSysInfo>
@@ -242,6 +243,38 @@ private slots:
         c.plugins = {{.name = "example-hello", .after = std::nullopt}};
         buildLayout(c, registry2, sampler2, window2, &loader2);
         QCOMPARE(window2.panels()[0]->label(), QStringLiteral("Hello"));
+    }
+
+    void pluginTextAndImageRows()
+    {
+        if (!QK_HAVE_PLUGINS) {
+            QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
+        }
+        qk::pluginhost::PluginInstances plugins;
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({});
+        c.plugins = {{.name = "text-image", .after = std::nullopt}};
+        c.pluginSettings["text-image"] = {{"mode", "0"}};
+        buildLayout(c, registry, sampler, window, &plugins);
+        QCOMPARE(window.panels().size(), std::size_t{3}); // text, picture, count
+        const int pad = window.theme().panelPadding;
+        QCOMPARE(window.panels()[1]->sizeHint().height(), 16 + (2 * pad));
+        sampler.tick();
+        window.refresh();
+        // The text row shows the plugin's text: its header differs from a fresh one.
+        auto* text = window.panels()[0];
+        text->resize(text->sizeHint());
+        const QImage withText = text->grab().toImage();
+        MetricRegistry registry2(256);
+        Sampler sampler2(std::chrono::milliseconds(1000));
+        MainWindow window2(registry2);
+        qk::pluginhost::PluginInstances plugins2;
+        buildLayout(c, registry2, sampler2, window2, &plugins2); // not sampled: no text yet
+        auto* empty = window2.panels()[0];
+        empty->resize(empty->sizeHint());
+        QVERIFY(withText != empty->grab().toImage());
     }
 
     void pluginChartHeight()

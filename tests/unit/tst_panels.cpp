@@ -11,6 +11,7 @@
 #include "ui/textformat.h"
 #include "ui/theme.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFont>
@@ -21,7 +22,10 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <cstdint>
 #include <limits>
+#include <span>
+#include <vector>
 
 using qk::core::MetricRegistry;
 using qk::core::MetricUnit;
@@ -62,6 +66,18 @@ int barHeight(const QImage& image, int x, const QColor& color)
         ++h;
     }
     return h;
+}
+
+/// A PNG file of a `side` x `side` square of `color`.
+std::vector<std::uint8_t> pngOf(const QColor& color, int side)
+{
+    QImage image(side, side, QImage::Format_ARGB32);
+    image.fill(color);
+    QBuffer buffer;
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    const QByteArray& data = buffer.data();
+    return {data.begin(), data.end()};
 }
 
 class TestPanels final : public QObject
@@ -270,6 +286,140 @@ private slots:
         QCOMPARE(text(formatLoad(b, 12.34F)), QStringLiteral("12.3"));
         QCOMPARE(text(formatLoad(b, 99.97F)), QStringLiteral("100"));
         QCOMPARE(text(formatLoad(b, std::nullopt)), QStringLiteral("--"));
+    }
+
+    void imagePanelSize()
+    {
+        MetricRegistry registry(8);
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        qk::ui::Panel panel(
+            registry, {.image = [] { return qk::ui::PanelImage{}; }, .imageSize = QSize(48, 40)},
+            *r, theme);
+        QCOMPARE(panel.sizeHint(), QSize(theme.panelWidth, 40 + (2 * theme.panelPadding)));
+        QVERIFY(panel.chart() == nullptr);
+    }
+
+    void imageDecodedOncePerChange()
+    {
+        MetricRegistry registry(8);
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        const std::vector<std::uint8_t> png = pngOf(QColor(Qt::red), 8);
+        qk::ui::PanelImage image{
+            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(png), .generation = 1};
+        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+                            *r, theme);
+        panel.resize(panel.sizeHint());
+        for (int i = 0; i < 5; ++i) {
+            panel.refresh();
+        }
+        QCOMPARE(panel.imageDecodes(), 1);
+        const QImage shot = panel.grab().toImage();
+        QCOMPARE(shot.pixelColor(shot.width() / 2, shot.height() / 2), QColor(Qt::red));
+        image.generation = 2;
+        panel.refresh();
+        QCOMPARE(panel.imageDecodes(), 2);
+    }
+
+    void rgbaImageShown()
+    {
+        MetricRegistry registry(8);
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        const std::vector<std::uint8_t> blue(4 * 4 * 4, 0); // 4x4, then made blue, opaque
+        std::vector<std::uint8_t> pixels = blue;
+        for (std::size_t i = 0; i < pixels.size(); i += 4) {
+            pixels[i + 2] = 255;
+            pixels[i + 3] = 255;
+        }
+        const qk::ui::PanelImage image{.kind = qk::ui::PanelImage::Kind::Rgba,
+                                       .width = 4,
+                                       .height = 4,
+                                       .bytes = std::span(pixels),
+                                       .generation = 1};
+        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+                            *r, theme);
+        panel.resize(panel.sizeHint());
+        panel.refresh();
+        const QImage shot = panel.grab().toImage();
+        QCOMPARE(shot.pixelColor(shot.width() / 2, shot.height() / 2), QColor(Qt::blue));
+    }
+
+    void corruptPngShowsNothing()
+    {
+        MetricRegistry registry(8);
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        std::vector<std::uint8_t> bytes{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1, 2, 3};
+        qk::ui::PanelImage image{
+            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(bytes), .generation = 1};
+        qk::ui::Panel panel(registry,
+                            {.label = QStringLiteral("Moon"),
+                             .image = [&] { return image; },
+                             .imageSize = QSize(16, 16)},
+                            *r, theme);
+        panel.resize(panel.sizeHint());
+        QTest::ignoreMessage(QtWarningMsg, "qkrellm: picture of 'Moon' cannot be decoded");
+        panel.refresh();
+        const QImage shot = panel.grab().toImage();
+        QCOMPARE(shot.pixelColor(shot.width() / 2, shot.height() / 2), theme.windowBackground);
+        const std::vector<std::uint8_t> png = pngOf(QColor(Qt::green), 4); // a good one later
+        image.bytes = std::span(png);
+        image.generation = 2;
+        panel.refresh(); // no second warning: failOnWarning is not set here, count decodes
+        QCOMPARE(panel.imageDecodes(), 2);
+        const QImage good = panel.grab().toImage();
+        QCOMPARE(good.pixelColor(good.width() / 2, good.height() / 2), QColor(Qt::green));
+    }
+
+    void imageRescaledForDevicePixelRatio()
+    {
+        MetricRegistry registry(8);
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        const std::vector<std::uint8_t> png = pngOf(QColor(Qt::red), 8);
+        const qk::ui::PanelImage image{
+            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(png), .generation = 1};
+        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+                            *r, theme);
+        panel.resize(panel.sizeHint());
+        panel.setDevicePixelRatioForTesting(1.0);
+        panel.refresh();
+        (void)panel.grab(); // painting scales the picture
+        QCOMPARE(panel.imagePixelSize(), QSize(16, 16));
+        panel.setDevicePixelRatioForTesting(2.0);
+        panel.refresh();
+        (void)panel.grab(); // same picture, new screen: scaled again from the decoded one
+        QCOMPARE(panel.imageDecodes(), 1);
+        QCOMPARE(panel.imagePixelSize(), QSize(32, 32));
+    }
+
+    void pictureRefreshDoesNotAllocate()
+    {
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        MetricRegistry registry(8);
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        const std::vector<std::uint8_t> png = pngOf(QColor(Qt::red), 8);
+        const qk::ui::PanelImage image{
+            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(png), .generation = 1};
+        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+                            *r, theme);
+        panel.refresh();
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 100; ++i) {
+            panel.refresh();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
     }
 
     void dynamicLabelAndValue()

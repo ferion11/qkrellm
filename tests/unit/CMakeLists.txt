@@ -145,9 +145,10 @@ if(QKRELLM_BUILD_PLUGINS)
     set_tests_properties(unit.tst_pluginhost PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
     foreach(test tst_layout tst_session)
-        add_dependencies(${test} qkrellm_example_hello qkrellm_plugin_cpufreq)
+        add_dependencies(${test} qkrellm_example_hello qkrellm_plugin_cpufreq
+            qkrellm_testplugin_text_image)
         target_compile_definitions(${test} PRIVATE QK_HAVE_PLUGINS=1)
         set_tests_properties(unit.${test} PROPERTIES ENVIRONMENT
-            "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins")
+            "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
     endforeach()
 endif()

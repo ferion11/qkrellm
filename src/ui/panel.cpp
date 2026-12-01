@@ -4,6 +4,7 @@
 #include "ui/textformat.h"
 #include "ui/textrenderer.h"
 
+#include <QImage>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QVBoxLayout>
@@ -26,13 +27,15 @@ Panel::Panel(const core::MetricRegistry& registry, PanelSpec spec, const TextRen
     , m_valueText(std::move(spec.valueText))
     , m_text(&text)
     , m_theme(&theme)
+    , m_image(std::move(spec.image))
+    , m_imageSize(spec.imageSize)
 {
     setAttribute(Qt::WA_OpaquePaintEvent);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, headerHeight(), 0, 0);
+    layout->setContentsMargins(0, m_image ? 0 : headerHeight(), 0, 0);
     layout->setSpacing(0);
-    if (!spec.series.empty()) {
+    if (!spec.series.empty() && !m_image) {
         m_chart =
             new ChartWidget(registry, std::move(spec.series), theme, spec.chartScale,
                             spec.chartMaximum, &text, this, spec.chartHeight, spec.chartScaleLabel);
@@ -47,12 +50,19 @@ int Panel::headerHeight() const
 
 QSize Panel::sizeHint() const
 {
+    if (m_image) {
+        return {m_theme->panelWidth, m_imageSize.height() + (2 * m_theme->panelPadding)};
+    }
     const int chartHeight = m_chart != nullptr ? m_chart->sizeHint().height() : 0;
     return {m_theme->panelWidth, headerHeight() + chartHeight};
 }
 
 void Panel::refresh()
 {
+    if (m_image) {
+        refreshImage();
+        return;
+    }
     // Charts repaint when their bars change; the header only when its text changed
     // (most header-only rows change every few seconds at most).
     if (m_chart != nullptr) {
@@ -67,6 +77,52 @@ void Panel::refresh()
     if (labelChanged || valueChanged || !wasValid) {
         update(0, 0, width(), headerHeight());
     }
+}
+
+double Panel::pixelRatio() const
+{
+    return m_ratioForTesting > 0.0 ? m_ratioForTesting : devicePixelRatioF();
+}
+
+void Panel::refreshImage()
+{
+    const PanelImage image = m_image();
+    if (image.generation == m_imageGeneration) {
+        return; // unchanged: nothing decoded, nothing allocated
+    }
+    m_imageGeneration = image.generation;
+    m_source = QImage();
+    m_pixmap = QPixmap();
+    if (image.kind != PanelImage::Kind::None) {
+        ++m_imageDecodes;
+        if (image.kind == PanelImage::Kind::Png) {
+            m_source.loadFromData(image.bytes.data(), static_cast<int>(image.bytes.size()), "PNG");
+        } else if (image.width > 0 && image.height > 0 &&
+                   image.bytes.size() >= static_cast<std::size_t>(4 * image.width * image.height)) {
+            m_source = QImage(image.bytes.data(), image.width, image.height, 4 * image.width,
+                              QImage::Format_RGBA8888)
+                           .copy(); // the bytes are only valid during this call
+        }
+        if (m_source.isNull() && !std::exchange(m_imageWarned, true)) {
+            qWarning("qkrellm: picture of '%s' cannot be decoded", qPrintable(m_label));
+        }
+    }
+    update();
+}
+
+void Panel::scaleImage()
+{
+    // Here and not in refresh(): reading the device pixel ratio may allocate, and painting
+    // follows any screen change (another ratio) anyway.
+    const double ratio = pixelRatio();
+    if (m_source.isNull() || (!m_pixmap.isNull() && ratio == m_pixmapRatio)) {
+        return;
+    }
+    const QSize target = (QSizeF(m_imageSize) * ratio).toSize();
+    m_pixmap =
+        QPixmap::fromImage(m_source.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    m_pixmap.setDevicePixelRatio(ratio);
+    m_pixmapRatio = ratio;
 }
 
 bool Panel::ShownText::update(QStringView text)
@@ -131,6 +187,17 @@ Panel::HeaderText Panel::headerText(TextBuffer& labelBuffer, TextBuffer& buffer)
 void Panel::paintEvent(QPaintEvent* /*event*/)
 {
     QPainter painter(this);
+    if (m_image) {
+        painter.fillRect(rect(), m_theme->windowBackground);
+        scaleImage();
+        if (!m_pixmap.isNull()) {
+            const QSizeF size = m_pixmap.deviceIndependentSize();
+            painter.drawPixmap(
+                QPointF((width() - size.width()) / 2.0, (height() - size.height()) / 2.0),
+                m_pixmap);
+        }
+        return;
+    }
     const int header = headerHeight();
     painter.fillRect(0, 0, width(), header, m_theme->windowBackground);
 
