@@ -15,6 +15,10 @@ All notable changes to this project are documented here. Format:
   declares; every plugin also takes `interval`, `chart`, `chartHeight` and `labels`. In
   Preferences, plugins sit in the panel list (checked = enabled) and get a generated page.
   `cpufreq` option `maximum` (the fastest core instead of the average).
+- `ping` plugin: round-trip time to configurable hosts (option `hosts`, `timeout`), with
+  unprivileged ICMP echo on a thread of its own.
+- Slow plugins (`QK_PLUGIN_SLOW`) sample on a thread of their own; Apply keeps a plugin
+  running (and its history) unless its own options or its enabled state changed.
 - `cpufreq` plugin: average frequency of the P-cores and the E-cores (one "CPU" row on
   other CPUs), with charts.
 - Hz and ms value formats ("3.2GHz", "12ms").

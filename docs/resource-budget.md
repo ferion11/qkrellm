@@ -195,6 +195,16 @@ menu) is unchanged.
   opens); private +~35 KiB (code). `measure.sh --check` (5 × 40 s): 25 ms, 2.7 MiB,
   1.34 ‰ — OK.
 
+### M4 slice 3: slow plugins, instances across Apply, ping (2026-12-01, release, offscreen)
+
+- Default configuration, A/B against `main` (3 rounds × 2 runs × 40 s): 0.98 ‰ vs 1.09 ‰
+  mean (rounds 0.94/1.25, 1.01/0.94, 1.00/1.07) — noise: no thread exists without a slow
+  plugin; private +~24 KiB (code). `measure.sh --check` (5 × 40 s): 26 ms, 2.7 MiB,
+  0.95 ‰ — OK.
+- `ping` enabled (`hosts=127.0.0.1`, every 5 s, 3 × 40 s): 1.02 ‰, private +~70 KiB
+  (the plugin, its idle thread and the resolver): one wake-up of its thread per round, the
+  window's tick unchanged.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

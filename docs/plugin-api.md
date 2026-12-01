@@ -123,6 +123,7 @@ Layout of each version is pinned by `_Static_assert`s in `tests/abi/abi_c11.c`.
 
 | Name | Shows |
 |---|---|
+| `ping` | round-trip time to the hosts of option `hosts` (`name=label` items), ICMP echo without privileges, `QK_PLUGIN_SLOW`; option `timeout` (ms) |
 | `cpufreq` | average CPU frequency, "P-cores" and "E-cores" on hybrid CPUs (else "CPU"), with charts scaled to `cpuinfo_max_freq`; option `maximum`: the fastest core instead |
 
 ## Minimal plugin (C)

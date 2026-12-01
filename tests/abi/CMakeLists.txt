@@ -20,6 +20,9 @@ if(QKRELLM_BUILD_PLUGINS)
     add_test(NAME abi.cpufreq_has_no_cxx_or_qt
         COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
                 "$<TARGET_FILE:qkrellm_plugin_cpufreq>" --forbid-cxx)
+    add_test(NAME abi.ping_has_no_cxx_or_qt
+        COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
+                "$<TARGET_FILE:qkrellm_plugin_ping>" --forbid-cxx)
 endif()
 
 # 2) C++ wrapper (plugin.hpp) compiles and behaves under C++20 with all warnings.

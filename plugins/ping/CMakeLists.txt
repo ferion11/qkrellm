@@ -8,3 +8,19 @@ set_target_properties(qkrellm_ping_core PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     C_VISIBILITY_PRESET hidden)
 qk_set_warnings(qkrellm_ping_core)
+
+# ping.so: round-trip time to the configured hosts (QK_PLUGIN_SLOW).
+add_library(qkrellm_plugin_ping MODULE ping.c)
+target_include_directories(qkrellm_plugin_ping PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_compile_definitions(qkrellm_plugin_ping PRIVATE _GNU_SOURCE) # getaddrinfo, SOCK_*
+target_link_libraries(qkrellm_plugin_ping PRIVATE qkrellm_ping_core)
+set_target_properties(qkrellm_plugin_ping PROPERTIES
+    AUTOMOC OFF  # pure C: keep Qt's autogen from injecting a C++ TU (and libstdc++)
+    PREFIX ""
+    OUTPUT_NAME "ping"
+    C_VISIBILITY_PRESET hidden)
+qk_set_warnings(qkrellm_plugin_ping)
+
+install(TARGETS qkrellm_plugin_ping
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/qkrellm/plugins
+    COMPONENT plugins)

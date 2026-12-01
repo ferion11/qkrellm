@@ -20,6 +20,8 @@
 #include <limits>
 #include <thread>
 
+#include <unistd.h>
+
 using qk::core::MetricRegistry;
 using qk::pluginhost::PluginLoader;
 using qk::pluginhost::PluginMonitor;
@@ -80,6 +82,26 @@ std::unique_ptr<PluginMonitor> cpufreqAt(PluginLoader& loader, MetricRegistry& r
 }
 
 using namespace std::chrono_literals;
+
+/// True when net.ipv4.ping_group_range lets this process open unprivileged ICMP sockets.
+bool pingAllowed()
+{
+    QFile f(QStringLiteral("/proc/sys/net/ipv4/ping_group_range"));
+    if (!f.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    const QList<QByteArray> range = f.readAll().simplified().split(' ');
+    const auto gid = static_cast<qlonglong>(getgid());
+    return range.size() == 2 && range[0].toLongLong() <= gid && gid <= range[1].toLongLong();
+}
+
+/// The ping plugin with `settings`.
+std::unique_ptr<PluginMonitor> pingMonitor(PluginLoader& loader, MetricRegistry& registry,
+                                           const qk::core::PluginSettings& settings)
+{
+    const auto plugin = loader.load("ping");
+    return plugin ? PluginMonitor::create(plugin, registry, kTick, settings) : nullptr;
+}
 
 /// Short limits for the slow-plugin tests (the defaults are 2 s and 30 s).
 constexpr qk::pluginhost::PluginLimits kFastLimits{.stopWait = 100ms, .longSample = 200ms};
@@ -453,6 +475,74 @@ private slots:
             QVERIFY(monitor->waitIdle(5s));
         }
         QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
+    }
+
+    void pingNeedsHosts()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        QTest::ignoreMessage(QtWarningMsg,
+                             "qkrellm: plugin 'ping': set the hosts to ping (option hosts)");
+        QTest::ignoreMessage(QtWarningMsg, "qkrellm: plugin 'ping': create() failed");
+        QVERIFY(!pingMonitor(loader, registry, {}));
+        QCOMPARE(registry.size(), std::size_t{0});
+    }
+
+    void pingRowsFromHosts()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor =
+            pingMonitor(loader, registry, {{"hosts", "127.0.0.1=local, 127.0.0.1, ::1"}});
+        QVERIFY(monitor);
+        QVERIFY(monitor->slow());
+        QCOMPARE(monitor->periodTicks(), 1);
+        const auto& rows = monitor->rows();
+        QCOMPARE(rows.size(), std::size_t{3});
+        QCOMPARE(rows[0].key, std::string("127-0-0-1"));
+        QCOMPARE(rows[1].key, std::string("127-0-0-1-2"));
+        QCOMPARE(rows[2].key, std::string("--1"));
+        QCOMPARE(rows[0].label, std::string("local"));
+        QCOMPARE(rows[1].label, std::string("127.0.0.1"));
+        QCOMPARE(rows[2].label, std::string("::1"));
+        QCOMPARE(rows[0].format, std::uint32_t{QK_FORMAT_MILLISECONDS});
+        QVERIFY(rows[0].chart);
+    }
+
+    void pingLoopback()
+    {
+        if (!pingAllowed()) {
+            QSKIP("net.ipv4.ping_group_range does not include this group");
+        }
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = pingMonitor(loader, registry, {{"hosts", "127.0.0.1"}});
+        QVERIFY(monitor);
+        monitor->sample();
+        QVERIFY(monitor->waitIdle(5s));
+        monitor->sample();
+        const float ms = latest(registry, monitor->rows()[0].metric);
+        QVERIFY2(std::isfinite(ms) && ms >= 0.0F && ms < 1000.0F, qPrintable(QString::number(ms)));
+        QVERIFY(monitor->waitIdle(5s));
+    }
+
+    void pingUnreachable()
+    {
+        if (!pingAllowed()) {
+            QSKIP("net.ipv4.ping_group_range does not include this group");
+        }
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        // 192.0.2.1 (TEST-NET-1) never answers.
+        const auto monitor =
+            pingMonitor(loader, registry, {{"hosts", "127.0.0.1, 192.0.2.1"}, {"timeout", "200"}});
+        QVERIFY(monitor);
+        monitor->sample();
+        QVERIFY(monitor->waitIdle(1s)); // bounded by the timeout, not by the lost host
+        monitor->sample();
+        QVERIFY(std::isfinite(latest(registry, monitor->rows()[0].metric)));
+        QVERIFY(std::isnan(latest(registry, monitor->rows()[1].metric)));
+        QVERIFY(monitor->waitIdle(1s));
     }
 
     void monitorKeepsLibraryLoaded()
