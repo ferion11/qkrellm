@@ -148,4 +148,13 @@ std::vector<HwmonSensor> discoverHwmon(const std::string& root)
     return sensors;
 }
 
+std::string hwmonSensorId(const HwmonSensor& sensor)
+{
+    const std::string where =
+        sensor.device.empty() ? "hwmon" + std::to_string(sensor.hwmon) : sensor.device;
+    const bool temp = sensor.kind == HwmonSensor::Kind::Temperature;
+    return sensor.chip + "." + where + "." + (temp ? "temp" : "fan") +
+           std::to_string(sensor.channel);
+}
+
 } // namespace qk::sensors

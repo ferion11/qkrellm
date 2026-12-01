@@ -30,14 +30,6 @@ bool isCpuTemperature(const HwmonSensor& s)
     return s.chip == "cpu_thermal"; // Raspberry Pi and other SoCs
 }
 
-/// "<chip>.<device or hwmonN>.<temp|fan><channel>".
-std::string idOf(const HwmonSensor& s)
-{
-    const std::string where = s.device.empty() ? "hwmon" + std::to_string(s.hwmon) : s.device;
-    const bool temp = s.kind == HwmonSensor::Kind::Temperature;
-    return s.chip + "." + where + "." + (temp ? "temp" : "fan") + std::to_string(s.channel);
-}
-
 struct ParsedId
 {
     std::string_view chip;
@@ -104,7 +96,7 @@ std::optional<MetricHandle> HwmonMonitor::enable(std::size_t index)
 
 std::string HwmonMonitor::sensorId(std::size_t index) const
 {
-    return idOf(m_sensors.at(index));
+    return sensors::hwmonSensorId(m_sensors.at(index));
 }
 
 std::optional<std::size_t> HwmonMonitor::indexOfId(std::string_view id) const
@@ -165,7 +157,7 @@ void HwmonMonitor::resolveMissing()
             continue;
         }
         for (HwmonSensor& s : found) {
-            if (idOf(s) != a.missingId) {
+            if (sensors::hwmonSensorId(s) != a.missingId) {
                 continue;
             }
             // Appended: indexes of sensors already in use stay valid.

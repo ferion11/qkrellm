@@ -5,6 +5,8 @@ configure_file(version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/qkrellm/core/
 add_library(qkrellm_core STATIC
     config.cpp
     config.h
+    devicecatalog.cpp
+    devicecatalog.h
     metricregistry.cpp
     metricregistry.h
     monitor.h

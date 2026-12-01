@@ -30,4 +30,8 @@ struct HwmonSensor
 /// entries are skipped. Does filesystem I/O and allocates: call at startup only.
 [[nodiscard]] std::vector<HwmonSensor> discoverHwmon(const std::string& root);
 
+/// Stable id of a sensor, used in qkrellm.conf: "<chip>.<device or hwmonN>.<temp|fan><N>",
+/// e.g. "acpitz.thermal_zone0.temp1" (hwmonN numbers change across boots; devices do not).
+[[nodiscard]] std::string hwmonSensorId(const HwmonSensor& sensor);
+
 } // namespace qk::sensors
