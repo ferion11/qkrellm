@@ -290,10 +290,7 @@ QWidget* PreferencesDialog::generalPage()
         std::array<char16_t, 64> buffer{};
         const auto show = [&](const QString& pattern) {
             const std::size_t n = core::ClockFormat(pattern).format(local, buffer);
-            return QString(
-                reinterpret_cast<const QChar*>(
-                    buffer.data()), // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                static_cast<qsizetype>(n));
+            return QStringView(buffer.data(), static_cast<qsizetype>(n)).toString();
         };
         m_clockPreview->setText(show(m_dateFormat->text()) + QStringLiteral("   ") +
                                 show(m_timeFormat->text()));

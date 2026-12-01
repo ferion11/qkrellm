@@ -93,8 +93,8 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 - [x] 3. Window options (no decorations + drag, skip taskbar, always on top, position in
       `state.ini`), window menu, tray icon (off by default, outside the budget: ADR 0014)
 - [x] 4. Preferences window with Apply (rebuilds panels, keeps chart history)
-- [ ] 5. Themes: colours and sizes only (`theme.ini`, ADR replacing the SVG/image part of
-      0007), 1–2 built-ins, font option (`SystemFontTextRenderer`), clock formats
+- [x] 5. Themes: colours and sizes only (`theme.ini`, ADR 0016), `dark`/`light` built in,
+      font option (`SystemFontTextRenderer`), clock formats
 - [ ] 6. WiFi signal monitor (`/proc/net/wireless`)
 
 ## M4 — Plugin ABI v1
@@ -113,8 +113,8 @@ section per panel type). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M3 slices 1–4 are done. Next: plan and implement slice 5 (themes: colours and sizes, ADR
-replacing the SVG part of 0007; font option; clock formats) from the M3 design.
+M3 slices 1–5 are done (plus the host name panel and `[fs] showBytes`). Next: plan and
+implement slice 6 (WiFi signal monitor, `/proc/net/wireless`) from the M3 design.
 
 Left from the reviews (minor):
 - `state.ini` is written ~2 s after every start (the initial move/placement emits `moved()`);

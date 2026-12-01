@@ -32,9 +32,7 @@ QString render(const QString& pattern, const std::tm& t)
     std::array<char16_t, 64> buffer{};
     const ClockFormat format(pattern);
     const std::size_t n = format.format(t, buffer);
-    return QString(
-        reinterpret_cast<const QChar*>(buffer.data()),
-        static_cast<qsizetype>(n)); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+    return QStringView(buffer.data(), static_cast<qsizetype>(n)).toString();
 }
 
 class TestClockFormat final : public QObject

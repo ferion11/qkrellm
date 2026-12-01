@@ -24,7 +24,7 @@ public:
     explicit ClockFormat(const QString& pattern);
 
     /// Writes `time` into `out` (truncated to out.size() UTF-16 units); returns the length.
-    std::size_t format(const std::tm& time, std::span<char16_t> out) const;
+    [[nodiscard]] std::size_t format(const std::tm& time, std::span<char16_t> out) const;
 
 private:
     enum class Field : std::uint8_t {
@@ -65,7 +65,8 @@ private:
     std::array<std::u16string, 7> m_dayLong;
     std::array<std::u16string, 12> m_monthShort;
     std::array<std::u16string, 12> m_monthLong;
-    std::array<std::u16string, 2> m_amPm; ///< as the locale writes them
+    std::array<std::u16string, 2> m_amPmUpper; ///< the locale's AM/PM text, upper case
+    std::array<std::u16string, 2> m_amPmLower;
 };
 
 } // namespace qk::core

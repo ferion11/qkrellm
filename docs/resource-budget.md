@@ -155,6 +155,15 @@ populated, ADR 0011) → 12.9 MiB with the Preferences window open; it stays aft
 Accepted by the maintainer (spec 6.6); the default path (startup, idle without opening a
 menu) is unchanged.
 
+### M3 slice 5: themes, font, clock formats (2026-12-01, release, xcb)
+
+- Default configuration, A/B against `main` (3 rounds × 2 runs × 40 s, busier machine than in
+  the morning): 1.71 ‰ vs 1.62 ‰ median; private +~35 KiB (day/month names, theme).
+  `measure.sh --check` (5 × 40 s): 45 ms, 3.0 MiB, 1.77 ‰ — OK.
+- `theme=light`: 51 ms, 3.0 MiB, 1.69 ‰ (same as the default).
+- `font=system` (the user's choice, ADR 0011): 189 ms startup, 12.0 MiB private, 2.15 ‰ —
+  Qt's font database and `drawText` instead of the atlases.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

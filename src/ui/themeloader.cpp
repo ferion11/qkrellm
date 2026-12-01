@@ -28,16 +28,18 @@ struct ColorKey
     const char* key;
     QColor Theme::* member;
 };
-constexpr std::array<ColorKey, 8> kColors{{
-    {"windowBackground", &Theme::windowBackground},
-    {"chartBackground", &Theme::chartBackground},
-    {"chartGrid", &Theme::chartGrid},
-    {"text", &Theme::text},
-    {"dimText", &Theme::dimText},
-    {"seriesPrimary", &Theme::seriesPrimary},
-    {"seriesSecondary", &Theme::seriesSecondary},
-    {"seriesMuted", &Theme::seriesMuted},
-}};
+constexpr std::array<ColorKey, 8> kColors{
+    {
+        {.key = "windowBackground", .member = &Theme::windowBackground},
+        {.key = "chartBackground", .member = &Theme::chartBackground},
+        {.key = "chartGrid", .member = &Theme::chartGrid},
+        {.key = "text", .member = &Theme::text},
+        {.key = "dimText", .member = &Theme::dimText},
+        {.key = "seriesPrimary", .member = &Theme::seriesPrimary},
+        {.key = "seriesSecondary", .member = &Theme::seriesSecondary},
+        {.key = "seriesMuted", .member = &Theme::seriesMuted},
+    },
+};
 
 struct SizeKey
 {
@@ -46,11 +48,13 @@ struct SizeKey
     int min;
     int max;
 };
-constexpr std::array<SizeKey, 3> kSizes{{
-    {"panelWidth", &Theme::panelWidth, 40, 400},
-    {"chartHeight", &Theme::chartHeight, 4, 200},
-    {"panelPadding", &Theme::panelPadding, 0, 10},
-}};
+constexpr std::array<SizeKey, 3> kSizes{
+    {
+        {.key = "panelWidth", .member = &Theme::panelWidth, .min = 40, .max = 400},
+        {.key = "chartHeight", .member = &Theme::chartHeight, .min = 4, .max = 200},
+        {.key = "panelPadding", .member = &Theme::panelPadding, .min = 0, .max = 10},
+    },
+};
 
 /// "#rrggbb" or "#aarrggbb" only: QColor would also accept names ("blue") and other forms
 /// whose meaning depends on the Qt version.
@@ -105,10 +109,10 @@ std::vector<std::string> themeNames()
     QStringList user = QDir(userThemesDir()).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     user.sort();
     for (const QString& dir : std::as_const(user)) {
-        const std::string name = dir.toStdString();
+        std::string name = dir.toStdString();
         if (QFileInfo::exists(userThemesDir() + u'/' + dir + QStringLiteral("/theme.ini")) &&
             std::ranges::find(names, name) == names.end()) {
-            names.push_back(name);
+            names.push_back(std::move(name));
         }
     }
     return names;
@@ -116,7 +120,7 @@ std::vector<std::string> themeNames()
 
 QString themePath(const std::string& name)
 {
-    const QString user =
+    QString user =
         userThemesDir() + u'/' + QString::fromStdString(name) + QStringLiteral("/theme.ini");
     if (!name.empty() && name.find('/') == std::string::npos && QFileInfo::exists(user)) {
         return user;

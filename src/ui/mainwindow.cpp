@@ -43,7 +43,7 @@ MainWindow::MainWindow(const core::MetricRegistry& registry, Theme theme,
                        std::unique_ptr<TextRenderer> text, QWidget* parent)
     : QWidget(parent)
     , m_registry(&registry)
-    , m_theme(std::move(theme))
+    , m_theme(theme)
     , m_text(text ? std::move(text) : makeTextRenderer(core::defaultConfig(), devicePixelRatioF()))
     , m_layout(new QVBoxLayout(this))
 {

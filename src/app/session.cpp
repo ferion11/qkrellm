@@ -27,7 +27,7 @@ namespace {
 /// The configured theme; problems (unknown name, bad keys) are logged, never fatal.
 ui::Theme themeFor(const core::Config& config)
 {
-    ui::ThemeLoad load = ui::themeNamed(config.theme);
+    const ui::ThemeLoad load = ui::themeNamed(config.theme);
     for (const std::string& warning : load.warnings) {
         qWarning("qkrellm: theme: %s", warning.c_str());
     }

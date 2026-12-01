@@ -12,9 +12,14 @@ namespace {
 
 std::u16string toU16(const QString& s)
 {
-    return {reinterpret_cast<const char16_t*>(
-                s.utf16()), // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-            static_cast<std::size_t>(s.size())};
+    return s.toStdU16String();
+}
+
+/// Field for a run of `run` (1-4+) equal letters: number, two digits, short name, long name.
+template<typename Field>
+Field byLength(qsizetype run, const std::array<Field, 4>& fields)
+{
+    return fields.at(static_cast<std::size_t>(std::clamp<qsizetype>(run, 1, 4) - 1));
 }
 
 /// Bounded writer into the caller's buffer.
@@ -35,21 +40,22 @@ struct Writer
             put(c);
         }
     }
-    void number(int value, int minDigits)
+    void number(int value, std::size_t minDigits)
     {
         value = std::max(value, 0);
         std::array<char16_t, 10> digits{};
-        int count = 0;
-        do {
-            digits.at(static_cast<std::size_t>(count++)) =
-                static_cast<char16_t>(u'0' + (value % 10));
+        std::size_t count = 0;
+        digits.at(count++) = static_cast<char16_t>(u'0' + (value % 10)); // at least one digit
+        value /= 10;
+        while (value > 0 && count < digits.size()) {
+            digits.at(count++) = static_cast<char16_t>(u'0' + (value % 10));
             value /= 10;
-        } while (value > 0 && count < static_cast<int>(digits.size()));
-        for (int i = count; i < minDigits; ++i) {
+        }
+        for (std::size_t i = count; i < minDigits; ++i) {
             put(u'0');
         }
         while (count > 0) {
-            put(digits.at(static_cast<std::size_t>(--count)));
+            put(digits.at(--count));
         }
     }
 };
@@ -71,7 +77,8 @@ ClockFormat::ClockFormat(const QString& pattern)
         m_monthLong.at(static_cast<std::size_t>(i)) =
             toU16(locale.monthName(i + 1, QLocale::LongFormat));
     }
-    m_amPm = {toU16(locale.amText()), toU16(locale.pmText())};
+    m_amPmUpper = {toU16(locale.amText().toUpper()), toU16(locale.pmText().toUpper())};
+    m_amPmLower = {toU16(locale.amText().toLower()), toU16(locale.pmText().toLower())};
 
     const qsizetype size = pattern.size();
     qsizetype i = 0;
@@ -113,16 +120,16 @@ ClockFormat::ClockFormat(const QString& pattern)
         std::optional<Field> field;
         switch (c.unicode()) {
         case u'd':
-            field = run == 1   ? Field::Day
-                    : run == 2 ? Field::Day2
-                    : run == 3 ? Field::DayShortName
-                               : Field::DayLongName;
+            field = byLength(
+                run, std::array{Field::Day, Field::Day2, Field::DayShortName, Field::DayLongName});
             break;
         case u'M':
-            field = run == 1   ? Field::Month
-                    : run == 2 ? Field::Month2
-                    : run == 3 ? Field::MonthShortName
-                               : Field::MonthLongName;
+            field = byLength(run, std::array{
+                                      Field::Month,
+                                      Field::Month2,
+                                      Field::MonthShortName,
+                                      Field::MonthLongName,
+                                  });
             break;
         case u'y':
             if (run >= 4) {
@@ -166,12 +173,12 @@ void ClockFormat::addLiteral(QStringView text)
         return;
     }
     const std::size_t offset = m_literals.size();
-    m_literals.append(reinterpret_cast<const char16_t*>(
-                          text.utf16()), // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                      static_cast<std::size_t>(text.size()));
-    m_tokens.push_back({.field = Field::Literal,
-                        .offset = offset,
-                        .length = static_cast<std::size_t>(text.size())});
+    m_literals += text.toString().toStdU16String();
+    m_tokens.push_back({
+        .field = Field::Literal,
+        .offset = offset,
+        .length = static_cast<std::size_t>(text.size()),
+    });
 }
 
 std::size_t ClockFormat::format(const std::tm& t, std::span<char16_t> out) const
@@ -242,16 +249,11 @@ std::size_t ClockFormat::format(const std::tm& t, std::span<char16_t> out) const
             w.number(t.tm_sec, 2);
             break;
         case Field::AmPmUpper:
-        case Field::AmPmLower: {
-            const std::u16string& text = m_amPm.at(t.tm_hour < 12 ? 0 : 1);
-            for (const char16_t c : text) {
-                const bool lower = token.field == Field::AmPmLower;
-                w.put(lower && c >= u'A' && c <= u'Z'    ? static_cast<char16_t>(c + 32)
-                      : !lower && c >= u'a' && c <= u'z' ? static_cast<char16_t>(c - 32)
-                                                         : c);
-            }
+            w.put(m_amPmUpper.at(t.tm_hour < 12 ? 0 : 1));
             break;
-        }
+        case Field::AmPmLower:
+            w.put(m_amPmLower.at(t.tm_hour < 12 ? 0 : 1));
+            break;
         }
     }
     return w.n;

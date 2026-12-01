@@ -37,6 +37,12 @@ enabled=false
 | Key | Default | Values |
 |---|---|---|
 | `configVersion` | `2` | Version of the file format (see below). Missing = 1. |
+| `theme` | `dark` | `dark`, `light` or a user theme (`docs/themes.md`) |
+| `font` | `bitmap` | `bitmap` (fixed 9 px atlases, light) or `system` (a system font: costs ~120 ms at start and ~10 MiB, ADR 0011) |
+| `fontFamily` | *(application font)* | `font=system`: the family, e.g. `DejaVu Sans` |
+| `fontSize` | `9` | `font=system`: pixel size, 6–32 |
+| `dateFormat` | `MM-dd` | clock row label: `d dd ddd dddd M MM MMM MMMM yy yyyy`, `'text'` literal |
+| `timeFormat` | `HH:mm` | clock row value: `H HH h hh m mm s ss AP ap`, `'text'` literal |
 | `order` | `host, clock, cpu, load, mem, swap, disk, fs, net, wifi, sensors, battery, uptime` | Panel types from top to bottom, comma-separated. Types left out keep their default relative order after the listed ones; unknown or repeated names are reported and skipped. |
 
 ## Panel types
