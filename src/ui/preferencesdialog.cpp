@@ -154,6 +154,7 @@ PreferencesDialog::PreferencesDialog(core::Config config, core::DeviceCatalog ca
              PanelKind::Disk,
              PanelKind::Fs,
              PanelKind::Net,
+             PanelKind::Wifi,
              PanelKind::Sensors,
              PanelKind::Uptime,
          }) {
@@ -412,6 +413,11 @@ QTableWidget* PreferencesDialog::deviceTable(PanelKind kind, QWidget* page)
                 .text = QString::fromStdString(m.mountPoint),
                 .tip = QString::fromStdString(m.fsType),
             });
+        }
+        break;
+    case PanelKind::Wifi:
+        for (const auto& name : m_catalog.wireless) {
+            known.push_back({.name = name, .text = QString::fromStdString(name), .tip = {}});
         }
         break;
     default:

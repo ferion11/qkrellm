@@ -9,6 +9,7 @@
 #include "core/monitors/memorymonitor.h"
 #include "core/monitors/netmonitor.h"
 #include "core/monitors/systemmonitor.h"
+#include "core/monitors/wifimonitor.h"
 #include "core/sampler.h"
 #include "sensors/cpuusage.h"
 #include "sensors/procstat.h"
@@ -38,6 +39,7 @@ using qk::core::Monitor;
 using qk::core::NetMonitor;
 using qk::core::Sampler;
 using qk::core::SystemMonitor;
+using qk::core::WifiMonitor;
 
 QString fixtureDir()
 {
@@ -55,6 +57,20 @@ bool rewrite(const QString& path, const QByteArray& content)
 {
     QFile f(path);
     return f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(content) == content.size();
+}
+
+QByteArray wireless(const QByteArray& lines)
+{
+    return QByteArrayLiteral(
+               "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n"
+               " face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | "
+               "22\n") +
+           lines;
+}
+
+float latestOr(const MetricRegistry& registry, qk::core::MetricHandle h, float none)
+{
+    return registry.history(h).empty() ? none : registry.history(h).latest();
 }
 
 /// Sets a flag when destroyed.
@@ -380,6 +396,75 @@ private slots:
         QCOMPARE(net.interfaces().size(), std::size_t{2});
         QCOMPARE(net.interfaces()[0].name, std::string("eth0"));
         QCOMPARE(net.interfaces()[1].name, std::string("wlan0"));
+    }
+
+    void wifiMonitorConfiguredInterfaces()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("wireless"));
+        QVERIFY(rewrite(path, readFile(fixtureDir() + QStringLiteral("net/wireless"))));
+        MetricRegistry registry(8);
+        WifiMonitor wifi(registry, {"wlan0", "wlan1"}, qPrintable(path));
+        QCOMPARE(wifi.rows().size(), std::size_t{2});
+        QCOMPARE(wifi.rows()[0].name, std::string("wlan0"));
+        QCOMPARE(registry.info(wifi.rows()[0].level).id, std::string("wifi.wlan0.level"));
+        wifi.sample();
+        QCOMPARE(latestOr(registry, wifi.rows()[0].level, 1.0F), -70.0F);
+        QVERIFY(std::isnan(latestOr(registry, wifi.rows()[1].level, 1.0F))); // absent: "--"
+
+        // Disconnected: listed with zeros and no '.' -> "--", not the last level.
+        QVERIFY(rewrite(path, wireless(" wlan0: 0000    0     0     0        0      0      0 "
+                                       "     0      0        0\n")));
+        wifi.sample();
+        QVERIFY(std::isnan(latestOr(registry, wifi.rows()[0].level, 1.0F)));
+
+        // A relative (non-dBm) level is not shown either.
+        QVERIFY(rewrite(path, wireless(" wlan0: 0000   40.   183.   0        0      0      0 "
+                                       "     0      0        0\n")));
+        wifi.sample();
+        QVERIFY(std::isnan(latestOr(registry, wifi.rows()[0].level, 1.0F)));
+    }
+
+    void wifiMonitorAutomaticFollowsFirstInterface()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("wireless"));
+        QVERIFY(rewrite(path, wireless("")));
+        MetricRegistry registry(8);
+        WifiMonitor wifi(registry, {}, qPrintable(path));
+        QCOMPARE(wifi.rows().size(), std::size_t{1});
+        QCOMPARE(wifi.rows()[0].name, std::string()); // none at construction
+        QCOMPARE(registry.info(wifi.rows()[0].level).id, std::string("wifi.level"));
+        wifi.sample();
+        QVERIFY(std::isnan(latestOr(registry, wifi.rows()[0].level, 1.0F)));
+        QVERIFY(rewrite(path, readFile(fixtureDir() + QStringLiteral("net/wireless"))));
+        wifi.sample();
+        QCOMPARE(latestOr(registry, wifi.rows()[0].level, 1.0F), -70.0F);
+
+        WifiMonitor named(registry, {}, qPrintable(path));
+        QCOMPARE(named.rows()[0].name, std::string("wlan0")); // listed at construction
+    }
+
+    void wifiMonitorSurvivesMissingFileAndDoesNotAllocate()
+    {
+        MetricRegistry registry(8);
+        WifiMonitor missing(registry, {}, "/nonexistent/qkrellm/wireless");
+        missing.sample();
+        QVERIFY(std::isnan(latestOr(registry, missing.rows()[0].level, 1.0F)));
+
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("wireless"));
+        QVERIFY(rewrite(path, readFile(fixtureDir() + QStringLiteral("net/wireless"))));
+        WifiMonitor wifi(registry, {"wlan0", "wlan1"}, qPrintable(path));
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        wifi.sample(); // warm-up
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 1000; ++i) {
+            wifi.sample();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
     }
 
     void netMonitorSurvivesMissingFile()
@@ -884,6 +969,7 @@ private slots:
         auto net = std::make_unique<NetMonitor>(registry); // real /proc/net/dev + sysfs
         QVERIFY(net->isValid());
         sampler.addMonitor(std::move(net));
+        sampler.addMonitor(std::make_unique<WifiMonitor>(registry)); // real /proc/net/wireless
         int observed = 0;
         connect(&sampler, &Sampler::sampled, this, [&observed] { ++observed; });
 

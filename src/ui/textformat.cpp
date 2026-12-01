@@ -124,6 +124,26 @@ QStringView formatRpm(TextBuffer& buffer, std::optional<float> rpm)
     return view(buffer, n);
 }
 
+QStringView formatDbm(TextBuffer& buffer, std::optional<float> dbm)
+{
+    constexpr float kLimit = 999.0F;
+    std::size_t n = 0;
+    if (!dbm || std::isnan(*dbm)) {
+        buffer.at(n++) = u'-';
+        buffer.at(n++) = u'-';
+    } else {
+        const long long whole = std::llround(std::clamp(*dbm, -kLimit, kLimit));
+        if (whole < 0) {
+            buffer.at(n++) = u'-';
+        }
+        appendUnsigned(buffer, n, whole < 0 ? -whole : whole);
+    }
+    for (const char16_t c : {u'd', u'B', u'm'}) {
+        buffer.at(n++) = c;
+    }
+    return view(buffer, n);
+}
+
 namespace {
 
 void appendDuration(TextBuffer& buffer, std::size_t& n, std::optional<double> seconds)

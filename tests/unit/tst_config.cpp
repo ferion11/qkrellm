@@ -332,6 +332,9 @@ private slots:
         Config c = defaultConfig();
         c.panel(PanelKind::Net).devices = {"eth0"};
         c.panel(PanelKind::Net).labels = {"My net"};
+        c.panel(PanelKind::Wifi).enabled = true;
+        c.panel(PanelKind::Wifi).devices = {"wlan0"};
+        c.panel(PanelKind::Wifi).labels = {"wifi"};
         c.panel(PanelKind::Mem).label = "R A M";
         {
             QSettings s(path, QSettings::IniFormat);
@@ -466,6 +469,7 @@ private slots:
     void devicesKeyNames()
     {
         QCOMPARE(devicesKey(PanelKind::Net), std::string_view("interfaces"));
+        QCOMPARE(devicesKey(PanelKind::Wifi), std::string_view("interfaces"));
         QCOMPARE(devicesKey(PanelKind::Fs), std::string_view("mounts"));
         QCOMPARE(devicesKey(PanelKind::Sensors), std::string_view("show"));
         QVERIFY(devicesKey(PanelKind::Cpu).empty());

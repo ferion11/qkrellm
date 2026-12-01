@@ -33,6 +33,7 @@ using qk::ui::formatBattery;
 using qk::ui::formatBytes;
 using qk::ui::formatBytesOf;
 using qk::ui::formatCelsius;
+using qk::ui::formatDbm;
 using qk::ui::formatDuration;
 using qk::ui::formatLoad;
 using qk::ui::formatNumber;
@@ -166,6 +167,12 @@ private slots:
         QCOMPARE(text(formatRpm(b, 2400.4F)), QStringLiteral("2400rpm"));
         QCOMPARE(text(formatRpm(b, -1.0F)), QStringLiteral("0rpm"));
         QCOMPARE(text(formatRpm(b, std::nullopt)), QStringLiteral("--rpm"));
+        QCOMPARE(text(formatDbm(b, -73.0F)), QStringLiteral("-73dBm"));
+        QCOMPARE(text(formatDbm(b, -100.0F)), QStringLiteral("-100dBm"));
+        QCOMPARE(text(formatDbm(b, -5000.0F)), QStringLiteral("-999dBm"));
+        QCOMPARE(text(formatDbm(b, std::numeric_limits<float>::quiet_NaN())),
+                 QStringLiteral("--dBm"));
+        QCOMPARE(text(formatDbm(b, std::nullopt)), QStringLiteral("--dBm"));
     }
 
     void formatsDurationAndBattery()
@@ -281,6 +288,8 @@ private slots:
             QVERIFY(fits(u"Load", u"12.3"));
             QVERIFY(fits(u"Up", u"365d 23:59"));
             QVERIFY(fits(u"iwlwifi_1", u"45\u00B0C"));
+            QVERIFY(fits(u"wlan0", u"-100dBm"));
+            QVERIFY(fits(u"WiFi", u"-100dBm"));
         }
     }
 

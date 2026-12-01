@@ -185,6 +185,26 @@ private slots:
         QCOMPARE(dialog.config().panel(PanelKind::Fs).devices, points);
     }
 
+    void wifiPageListsWirelessInterfaces()
+    {
+        DeviceCatalog catalog;
+        catalog.interfaces = {"eth0", "wlan0"};
+        catalog.wireless = {"wlan0"};
+        PreferencesDialog dialog(defaultConfig(), catalog);
+        QVERIFY(child<QCheckBox>(dialog, "wifi.automatic")->isChecked());
+        auto* table = child<QTableWidget>(dialog, "wifi.devices");
+        QCOMPARE(table->rowCount(), 1); // only the wireless one
+        QCOMPARE(table->item(0, 1)->text(), QStringLiteral("wlan0"));
+        child<QCheckBox>(dialog, "wifi.automatic")->setChecked(false);
+        table->item(0, 0)->setCheckState(Qt::Checked);
+        table->item(0, 2)->setText(QStringLiteral("wifi"));
+        const Config edited = dialog.config();
+        const auto& wifi = edited.panel(PanelKind::Wifi);
+        QCOMPARE(wifi.devices, std::vector<std::string>{"wlan0"});
+        QCOMPARE(wifi.deviceLabel(0), std::string_view("wifi"));
+        QCOMPARE(child<QTableWidget>(dialog, "net.devices")->rowCount(), 2);
+    }
+
     void labelsCannotBreakLists()
     {
         // ',' separates list items in qkrellm.conf: a label must not contain one.

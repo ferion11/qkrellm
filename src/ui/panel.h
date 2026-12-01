@@ -26,6 +26,7 @@ enum class ValueFormat : std::uint8_t {
     Rpm,     ///< fan speed -> "2400rpm"
     Bytes,   ///< Bytes metric -> "3.2G", or "3.2G/62G" with PanelSpec::totalMetric when it fits
     Number,  ///< rounded integer without unit -> "5300"
+    Dbm,     ///< signal level -> "-73dBm"
 };
 
 // The `{}` initializers keep GCC's -Wmissing-field-initializers quiet for designated

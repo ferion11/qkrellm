@@ -11,6 +11,7 @@
 #include "core/monitors/memorymonitor.h"
 #include "core/monitors/netmonitor.h"
 #include "core/monitors/systemmonitor.h"
+#include "core/monitors/wifimonitor.h"
 #include "core/sampler.h"
 #include "ui/mainwindow.h"
 #include "ui/textformat.h"
@@ -102,6 +103,7 @@ private:
     core::HwmonMonitor& hwmon();
     core::BatteryMonitor& battery();
     core::SystemMonitor& system();
+    core::WifiMonitor& wifi();
 
     void addHost();
     void addClock();
@@ -115,6 +117,7 @@ private:
     void addBattery();
     void addLoad();
     void addUptime();
+    void addWifi();
 
     const core::Config* m_config;
     MetricRegistry* m_registry;
@@ -130,6 +133,7 @@ private:
     std::unique_ptr<core::HwmonMonitor> m_hwmon;
     std::unique_ptr<core::BatteryMonitor> m_battery;
     std::unique_ptr<core::SystemMonitor> m_system;
+    std::unique_ptr<core::WifiMonitor> m_wifi;
 };
 
 core::CpuMonitor& Builder::cpu()
@@ -205,6 +209,17 @@ core::SystemMonitor& Builder::system()
     return *m_system;
 }
 
+core::WifiMonitor& Builder::wifi()
+{
+    if (!m_wifi) {
+        m_wifi = std::make_unique<core::WifiMonitor>(*m_registry, m_options->devices);
+        if (!m_wifi->isValid()) {
+            qWarning("qkrellm: cannot read /proc/net/wireless; WiFi shows \"--\"");
+        }
+    }
+    return *m_wifi;
+}
+
 std::size_t Builder::build(PanelKind kind, const core::PanelConfig& options)
 {
     m_options = &options;
@@ -238,7 +253,8 @@ std::size_t Builder::build(PanelKind kind, const core::PanelConfig& options)
         addNet();
         break;
     case PanelKind::Wifi:
-        break; // monitor comes in a later M3 slice
+        addWifi();
+        break;
     case PanelKind::Sensors:
         addSensors();
         break;
@@ -278,6 +294,9 @@ void Builder::handOver(core::Sampler& sampler)
     }
     if (m_system) {
         sampler.addMonitor(std::move(m_system));
+    }
+    if (m_wifi) {
+        sampler.addMonitor(std::move(m_wifi));
     }
 }
 
@@ -534,6 +553,22 @@ void Builder::addBattery()
                                          s ? std::optional<double>(*s) : std::nullopt);
             },
     });
+}
+
+/// "wlan0 -73dBm": one header-only row per configured interface, or one automatic row named
+/// after the interface listed at startup ("WiFi" if none yet).
+void Builder::addWifi()
+{
+    const auto& rows = wifi().rows();
+    for (std::size_t k = 0; k < rows.size(); ++k) {
+        const std::string& name = rows[k].name;
+        add({
+            .label = deviceLabel(k, name.empty() ? QStringLiteral("WiFi")
+                                                 : QString::fromStdString(name)),
+            .valueMetric = rows[k].level,
+            .valueFormat = ui::ValueFormat::Dbm,
+        });
+    }
 }
 
 void Builder::addUptime()

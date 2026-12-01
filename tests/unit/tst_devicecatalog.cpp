@@ -27,6 +27,7 @@ private slots:
         for (const char* d : {"lo", "wlan0", "eth0"}) {
             QVERIFY(QDir(net.path()).mkpath(QLatin1StringView(d)));
         }
+        QVERIFY(QDir(net.path()).mkpath(QStringLiteral("wlan0/wireless")));
         const auto catalog = discoverDevices(kSys, kMounts, net.path().toStdString());
 
         const auto zone = std::ranges::find_if(
@@ -50,13 +51,16 @@ private slots:
 
         const std::vector<std::string> interfaces{"eth0", "wlan0"};
         QCOMPARE(catalog.interfaces, interfaces);
+        const std::vector<std::string> wireless{"wlan0"};
+        QCOMPARE(catalog.wireless, wireless);
     }
 
     void missingSourcesGiveEmptyLists()
     {
         const auto catalog = discoverDevices("/nonexistent/qk/hwmon", "/nonexistent/qk/mounts",
                                              "/nonexistent/qk/net");
-        QVERIFY(catalog.sensors.empty() && catalog.mounts.empty() && catalog.interfaces.empty());
+        QVERIFY(catalog.sensors.empty() && catalog.mounts.empty() && catalog.interfaces.empty() &&
+                catalog.wireless.empty());
     }
 };
 

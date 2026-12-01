@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include <dirent.h>
+#include <sys/stat.h>
 
 namespace qk::core {
 
@@ -71,9 +72,14 @@ DeviceCatalog discoverDevices(const std::string& hwmonRoot, const std::string& m
     }
 
     for (std::string& name : listDir(sysClassNet)) {
-        if (name != "lo") {
-            catalog.interfaces.push_back(std::move(name));
+        if (name == "lo") {
+            continue;
         }
+        struct stat st{};
+        if (::stat((sysClassNet + '/' + name + "/wireless").c_str(), &st) == 0) {
+            catalog.wireless.push_back(name);
+        }
+        catalog.interfaces.push_back(std::move(name));
     }
     return catalog;
 }

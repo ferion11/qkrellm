@@ -187,6 +187,33 @@ private slots:
         QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{1});
     }
 
+    void wifiRows()
+    {
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = defaultConfig();
+        c.order = {PanelKind::Wifi};
+        c.panel(PanelKind::Wifi).enabled = true;
+        c.panel(PanelKind::Wifi).devices = {"wlan0", "wlan9"};
+        c.panel(PanelKind::Wifi).labels = {"wifi", ""};
+        auto result = buildLayout(c, registry, sampler, window);
+        QCOMPARE(result.built, std::vector<PanelKind>{PanelKind::Wifi});
+        QCOMPARE(result.panelCount, std::size_t{2});
+        QVERIFY(registry.find("wifi.wlan0.level"));
+        QVERIFY(registry.find("wifi.wlan9.level"));
+
+        // Automatic: a single row, whatever the machine has.
+        MetricRegistry registry2(256);
+        Sampler sampler2(std::chrono::milliseconds(1000));
+        MainWindow window2(registry2);
+        c.panel(PanelKind::Wifi).devices.clear();
+        c.panel(PanelKind::Wifi).labels.clear();
+        result = buildLayout(c, registry2, sampler2, window2);
+        QCOMPARE(result.panelCount, std::size_t{1});
+        QVERIFY(registry2.find("wifi.level"));
+    }
+
     void configBuiltLayoutDoesNotAllocate()
     {
         if constexpr (!qk::test::AllocProbe::kAvailable) {
@@ -205,6 +232,8 @@ private slots:
         };
         c.panel(PanelKind::Fs).devices = {"/", "/nonexistent-qk"};
         c.panel(PanelKind::Net).devices = {"lo", "nonexistent0"};
+        c.panel(PanelKind::Wifi).enabled = true;
+        c.panel(PanelKind::Wifi).devices = {"wlan0", "nonexistent0"};
         c.panel(PanelKind::Mem).chart = false;
         c.panel(PanelKind::Mem).showTotal = false;
         c.dateFormat = "ddd d MMM";

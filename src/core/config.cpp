@@ -319,6 +319,7 @@ std::string_view devicesKey(PanelKind kind)
 {
     switch (kind) {
     case PanelKind::Net:
+    case PanelKind::Wifi:
         return "interfaces";
     case PanelKind::Fs:
         return "mounts";

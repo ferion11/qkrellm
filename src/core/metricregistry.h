@@ -18,6 +18,7 @@ enum class MetricUnit : std::uint8_t {
     BytesPerSecond,
     Celsius,
     Rpm, ///< fan speed
+    Dbm, ///< signal level (WiFi)
 };
 
 struct MetricInfo

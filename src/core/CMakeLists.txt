@@ -28,6 +28,8 @@ add_library(qkrellm_core STATIC
     monitors/netmonitor.h
     monitors/systemmonitor.cpp
     monitors/systemmonitor.h
+    monitors/wifimonitor.cpp
+    monitors/wifimonitor.h
     ringbuffer.h
     sampler.cpp
     sampler.h
