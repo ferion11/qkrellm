@@ -25,6 +25,7 @@ constexpr auto kVersionKey = "configVersion";
 constexpr auto kOrderKey = "order";
 constexpr auto kDateFormatKey = "dateFormat";
 constexpr auto kTimeFormatKey = "timeFormat";
+constexpr auto kThemeKey = "theme";
 
 std::size_t indexOf(PanelKind kind)
 {
@@ -415,6 +416,12 @@ ConfigLoad loadConfig(const QSettings& settings)
     };
     readFormat(kDateFormatKey, load.config.dateFormat);
     readFormat(kTimeFormatKey, load.config.timeFormat);
+    if (values.contains(kThemeKey)) {
+        const QString theme = values.value(kThemeKey).toString().trimmed();
+        if (!theme.isEmpty()) {
+            load.config.theme = theme.toStdString(); // checked when loaded (ui::themeNamed)
+        }
+    }
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
         readPanel(values, kind, load.config.panel(kind), load.warnings);
@@ -439,6 +446,7 @@ bool saveConfig(const Config& config, QSettings& settings)
     settings.setValue(kOrderKey, order);
     settings.setValue(kDateFormatKey, QString::fromStdString(config.dateFormat));
     settings.setValue(kTimeFormatKey, QString::fromStdString(config.timeFormat));
+    settings.setValue(kThemeKey, QString::fromStdString(config.theme));
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
         writePanel(settings, kind, config.panel(kind));

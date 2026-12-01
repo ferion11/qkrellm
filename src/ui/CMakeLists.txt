@@ -18,13 +18,23 @@ add_library(qkrellm_ui STATIC
     textformat.cpp
     textformat.h
     textrenderer.h
-    theme.h)
+    theme.h
+    themeloader.cpp
+    themeloader.h)
 target_link_libraries(qkrellm_ui
     PUBLIC
         qkrellm_core
         Qt6::Gui
         Qt6::Widgets)
 qk_set_warnings(qkrellm_ui)
+
+# Built-in themes (ADR 0016), available as :/qkrellm/themes/<name>.ini.
+qt_add_resources(qkrellm_ui "qkrellm_themes"
+    PREFIX "/qkrellm/themes"
+    BASE themes
+    FILES
+        themes/dark.ini
+        themes/light.ini)
 
 # Bitmap glyph atlases (ADR 0011), available as :/qkrellm/fonts/<name>.{png,qkatlas}.
 qt_add_resources(qkrellm_ui "qkrellm_fonts"

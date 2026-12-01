@@ -416,6 +416,21 @@ private slots:
         QCOMPARE(loadConfig(r).config.dateFormat, std::string("yyyy-MM-dd"));
     }
 
+    void themeName()
+    {
+        QCOMPARE(defaultConfig().theme, std::string("dark"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        Config c = defaultConfig();
+        c.theme = "light";
+        {
+            QSettings s(path, QSettings::IniFormat);
+            QVERIFY(saveConfig(c, s));
+        }
+        QSettings s(path, QSettings::IniFormat);
+        QCOMPARE(loadConfig(s).config.theme, std::string("light"));
+    }
+
     void devicesKeyNames()
     {
         QCOMPARE(devicesKey(PanelKind::Net), std::string_view("interfaces"));

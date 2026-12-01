@@ -11,7 +11,7 @@ Create new ones with the `adr` skill (or copy `0000-template.md`) and add a row 
 | [0004](0004-stable-c-plugin-abi.md) | Stable versioned C plugin ABI with header-only C++ wrapper | Accepted |
 | [0005](0005-linux-only-procfs-sysfs.md) | Linux only, read /proc and /sys directly | Accepted |
 | [0006](0006-resource-budget-is-a-requirement.md) | The resource budget is a tested requirement | Accepted (CPU limit amended by 0013) |
-| [0007](0007-config-and-theme-formats.md) | INI config via QSettings; own simple theme format | Accepted |
+| [0007](0007-config-and-theme-formats.md) | INI config via QSettings; own simple theme format | Accepted (images/SVG superseded by 0016) |
 | [0008](0008-wayland-window-placement.md) | Wayland window placement is an open risk, decided in M5 | Proposed |
 | [0009](0009-no-gkrellm-compatibility.md) | No GKrellM theme or gkrellmd protocol compatibility | Accepted |
 | [0010](0010-out-of-tree-builds-in-tmp.md) | All local build/test/bench output lives in /tmp/qkrellm | Accepted |
@@ -20,3 +20,4 @@ Create new ones with the `adr` skill (or copy `0000-template.md`) and add a row 
 | [0013](0013-idle-cpu-budget-2-permille.md) | Idle CPU budget 2 ‰ with the default monitor set (amends 0006) | Accepted |
 | [0014](0014-tray-icon-outside-budget.md) | Tray icon optional, off by default, outside the budget | Accepted |
 | [0015](0015-ewmh-states-through-loaded-libxcb.md) | Request EWMH window states through the libxcb Qt already loaded | Accepted |
+| [0016](0016-themes-are-colours-and-sizes.md) | Themes are colours and sizes, without images (supersedes part of 0007) | Accepted |

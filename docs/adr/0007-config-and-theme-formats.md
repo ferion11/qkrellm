@@ -1,6 +1,6 @@
 # 0007 — INI config via QSettings; own simple theme format
 
-- **Status:** Accepted
+- **Status:** Accepted; the image/SVG part is superseded by ADR 0016
 - **Date:** 2026-11-22
 
 ## Context
