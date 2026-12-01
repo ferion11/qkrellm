@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A QK_PLUGIN_SLOW test plugin for tst_pluginhost ("slow").
  * Options: delayMs (INT 0..60000) — sample() sleeps that long first; foreignPush (BOOL) —
- * sample() also pushes from a thread of its own (the host must ignore it).
+ * sample() also pushes from a thread of its own (the host must ignore it); image (BOOL) —
+ * sample() also sends a 2x2 RGBA picture to the "picture" row.
  * Rows: "value" = the round counter, "thread" = 1 when sample() runs on another thread than
  * create(). */
 #include <qkrellm/plugin.h>
@@ -19,6 +20,8 @@ typedef struct slow_instance
     pthread_t creator;
     int64_t delay_ms;
     int32_t foreign_push;
+    int32_t send_image;
+    int32_t picture;
     int32_t value;
     int32_t thread;
     double rounds;
@@ -54,8 +57,23 @@ static int32_t slow_create(const qk_host_api* host, const qk_config* config, voi
     if (host->config_bool(config, "foreignPush", &self->foreign_push) != QK_OK) {
         self->foreign_push = 0;
     }
+    if (host->config_bool(config, "image", &self->send_image) != QK_OK) {
+        self->send_image = 0;
+    }
     self->value = slow_add(host, "value");
     self->thread = slow_add(host, "thread");
+    const qk_row_desc picture = {
+        .struct_size = sizeof(qk_row_desc),
+        .format = QK_FORMAT_IMAGE,
+        .flags = 0,
+        .reserved0 = 0,
+        .chart_max = 0.0,
+        .label = "picture",
+        .key = "picture",
+        .image_width = 2,
+        .image_height = 2,
+    };
+    self->picture = host->add_row(host->host_ctx, &picture);
     *out = self;
     return QK_OK;
 }
@@ -82,6 +100,11 @@ static int32_t slow_sample(void* instance)
         if (pthread_create(&other, NULL, slow_foreign, self) == 0) {
             pthread_join(other, NULL);
         }
+    }
+    if (self->send_image) {
+        static const unsigned char pixels[16] = {255, 0, 0,   255, 0,   255, 0,   255,
+                                                 0,   0, 255, 255, 255, 255, 255, 255};
+        self->host->set_image_rgba(self->host->host_ctx, self->picture, 2, 2, 8, pixels);
     }
     self->rounds += 1.0;
     self->host->push(self->host->host_ctx, self->value, self->rounds);
@@ -117,9 +140,21 @@ static const qk_option slow_foreign_option = {
     .reserved1 = NULL,
 };
 
+static const qk_option slow_image_option = {
+    .struct_size = sizeof(qk_option),
+    .type = QK_OPTION_BOOL,
+    .min = 0,
+    .max = 0,
+    .key = "image",
+    .label = "Send a picture",
+    .default_value = "false",
+    .reserved1 = NULL,
+};
+
 static const qk_option* const slow_options[] = {
     &slow_delay,
     &slow_foreign_option,
+    &slow_image_option,
 };
 
 static const qk_plugin_descriptor slow_descriptor = {

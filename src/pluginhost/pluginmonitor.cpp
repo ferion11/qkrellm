@@ -204,25 +204,97 @@ void hostSetText(void* ctx, std::int32_t row, const char* utf8) noexcept
     slot.set = true;
 }
 
-void hostSetImagePng(void* ctx, std::int32_t /*row*/, const void* /*data*/,
-                     std::uint32_t /*size*/) noexcept
+/// Logs `what` once per kind (`flag`).
+void warnOnce(const PluginContext& ctx, std::atomic<bool>& flag, const char* what) noexcept
 {
-    auto& self = *static_cast<PluginContext*>(ctx);
-    if (!self.imageMisuseLogged.exchange(true)) {
-        qWarning("qkrellm: plugin '%s': set_image_png() ignored: not an IMAGE row",
-                 self.name().c_str());
+    if (!flag.exchange(true)) {
+        qWarning("qkrellm: plugin '%s': %s", ctx.name().c_str(), what);
     }
 }
 
-void hostSetImageRgba(void* ctx, std::int32_t /*row*/, std::uint32_t /*width*/,
-                      std::uint32_t /*height*/, std::uint32_t /*stride*/,
-                      const void* /*pixels*/) noexcept
+/// The staged picture of IMAGE row `row`, or nullptr after a warning (`call` names the
+/// function in it).
+PluginImage* imageSlot(PluginContext& self, std::int32_t row, const char* call) noexcept
+{
+    if (row < 0 || static_cast<std::size_t>(row) >= self.rows.size() ||
+        self.rows[static_cast<std::size_t>(row)].format != QK_FORMAT_IMAGE) {
+        if (!self.notImageLogged.exchange(true)) {
+            qWarning("qkrellm: plugin '%s': %s ignored: not an IMAGE row", self.name().c_str(),
+                     call);
+        }
+        return nullptr;
+    }
+    return &self.stagedImages[static_cast<std::size_t>(row)];
+}
+
+void hostSetImagePng(void* ctx, std::int32_t row, const void* data, std::uint32_t size) noexcept
 {
     auto& self = *static_cast<PluginContext*>(ctx);
-    if (!self.imageMisuseLogged.exchange(true)) {
-        qWarning("qkrellm: plugin '%s': set_image_rgba() ignored: not an IMAGE row",
-                 self.name().c_str());
+    if (!allowed(self, Phase::Sample, self.imageMisuseLogged, "set_image_png()")) {
+        return;
     }
+    PluginImage* slot = imageSlot(self, row, "set_image_png()");
+    if (slot == nullptr) {
+        return;
+    }
+    static constexpr std::array<std::uint8_t, 8> kSignature{0x89, 'P',  'N',  'G',
+                                                            '\r', '\n', 0x1A, '\n'};
+    const auto* bytes = static_cast<const std::uint8_t*>(data);
+    if (size > PluginMonitor::kMaxPngBytes) {
+        warnOnce(self, self.pngTooBigLogged, "set_image_png() ignored: larger than 1 MiB");
+        return;
+    }
+    if (bytes == nullptr || size < kSignature.size() ||
+        !std::equal(kSignature.begin(), kSignature.end(), bytes)) {
+        warnOnce(self, self.notPngLogged, "set_image_png() ignored: not a PNG file");
+        return;
+    }
+    try {
+        slot->bytes.assign(bytes, bytes + size); // a picture change may allocate
+    } catch (...) {
+        warnOnce(self, self.imageMemoryLogged, "picture ignored: out of memory");
+        return;
+    }
+    slot->kind = PluginImage::Kind::Png;
+    slot->width = 0;
+    slot->height = 0;
+    self.imageSet[static_cast<std::size_t>(row)] = 1;
+}
+
+void hostSetImageRgba(void* ctx, std::int32_t row, std::uint32_t width, std::uint32_t height,
+                      std::uint32_t stride, const void* pixels) noexcept
+{
+    auto& self = *static_cast<PluginContext*>(ctx);
+    if (!allowed(self, Phase::Sample, self.imageMisuseLogged, "set_image_rgba()")) {
+        return;
+    }
+    PluginImage* slot = imageSlot(self, row, "set_image_rgba()");
+    if (slot == nullptr) {
+        return;
+    }
+    constexpr std::uint32_t kMax = PluginMonitor::kMaxRgbaSide;
+    if (pixels == nullptr || width < 1 || width > kMax || height < 1 || height > kMax ||
+        stride < 4 * width) {
+        warnOnce(self, self.badRgbaLogged,
+                 "set_image_rgba() ignored: size outside 1..1024 or stride below 4 * width");
+        return;
+    }
+    const std::size_t line = std::size_t{4} * width;
+    try {
+        slot->bytes.resize(line * height); // a picture change may allocate
+    } catch (...) {
+        warnOnce(self, self.imageMemoryLogged, "picture ignored: out of memory");
+        return;
+    }
+    const auto* source = static_cast<const std::uint8_t*>(pixels);
+    for (std::uint32_t y = 0; y < height; ++y) {
+        std::copy_n(source + (std::size_t{y} * stride), line,
+                    slot->bytes.begin() + static_cast<std::ptrdiff_t>(y * line));
+    }
+    slot->kind = PluginImage::Kind::Rgba;
+    slot->width = width;
+    slot->height = height;
+    self.imageSet[static_cast<std::size_t>(row)] = 1;
 }
 
 // NOLINTNEXTLINE(misc-const-correctness): the ABI fixes the signature
@@ -238,6 +310,7 @@ std::int32_t runSample(PluginContext& ctx) noexcept
     for (PluginContext::TextSlot& slot : ctx.texts) {
         slot.set = false;
     }
+    std::ranges::fill(ctx.imageSet, std::uint8_t{0});
     ctx.caller.store(std::this_thread::get_id());
     ctx.phase.store(Phase::Sample);
     void* instance = ctx.instance;
@@ -331,6 +404,9 @@ PluginMonitor::create(std::shared_ptr<const PluginLoader::Loaded> plugin,
     ctx.staged.assign(ctx.rows.size(), kNone);
     ctx.pushed.assign(ctx.rows.size(), 0);
     ctx.texts.assign(ctx.rows.size(), {});
+    ctx.stagedImages.resize(ctx.rows.size());
+    ctx.images.resize(ctx.rows.size());
+    ctx.imageSet.assign(ctx.rows.size(), 0);
     if (m.m_slow) {
         try {
             m.m_worker = std::thread(&workerLoop, &ctx);
@@ -504,6 +580,15 @@ void PluginMonitor::publish(std::int32_t status) noexcept
             slot.shown = slot.staged;
             slot.shownLength = slot.stagedLength;
         }
+        if (ctx.imageSet[i] != 0) { // so is a picture; swapping moves it without a copy
+            PluginImage& shown = ctx.images[i];
+            PluginImage& staged = ctx.stagedImages[i];
+            shown.bytes.swap(staged.bytes);
+            shown.kind = staged.kind;
+            shown.width = staged.width;
+            shown.height = staged.height;
+            ++shown.generation;
+        }
     }
     if (status == QK_OK) {
         m_errors = 0;
@@ -526,6 +611,11 @@ std::u16string_view PluginMonitor::text(std::size_t row) const
 {
     const PluginContext::TextSlot& slot = m_context->texts.at(row);
     return {slot.shown.data(), slot.shownLength};
+}
+
+const PluginImage& PluginMonitor::image(std::size_t row) const
+{
+    return m_context->images.at(row);
 }
 
 bool PluginMonitor::sampling() const

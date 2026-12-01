@@ -38,7 +38,9 @@ class PluginMonitor final : public core::Monitor
 public:
     static constexpr int kErrorsBeforeWarning = 10;
     static constexpr std::size_t kMaxRows = 64;
-    static constexpr std::uint32_t kMaxImageSide = 256; ///< IMAGE rows, logical px
+    static constexpr std::uint32_t kMaxImageSide = 256;      ///< IMAGE rows, logical px
+    static constexpr std::uint32_t kMaxPngBytes = 1U << 20U; ///< set_image_png
+    static constexpr std::uint32_t kMaxRgbaSide = 1024;      ///< set_image_rgba, px
 
     using Row = PluginContext::Row;
 
@@ -69,6 +71,8 @@ public:
     /// The text set_text() gave the row (published); empty = none (the declared label, or
     /// nothing for a TEXT row).
     [[nodiscard]] std::u16string_view text(std::size_t row) const;
+    /// The row's picture (published; kind None until the plugin sends one).
+    [[nodiscard]] const PluginImage& image(std::size_t row) const;
     /// A slow sample() is running (tests).
     [[nodiscard]] bool sampling() const;
     /// Tests: blocks until a running slow sample() returns or `timeout` passes; true if idle.

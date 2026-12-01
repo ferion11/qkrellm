@@ -692,6 +692,89 @@ private slots:
         QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
     }
 
+    void imagePngPublished()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 4);
+        QVERIFY(monitor);
+        using Kind = qk::pluginhost::PluginImage::Kind;
+        QCOMPARE(monitor->image(1).kind, Kind::None);
+        monitor->sample();
+        const auto& image = monitor->image(1);
+        QCOMPARE(image.kind, Kind::Png);
+        QCOMPARE(image.bytes.size(), std::size_t{70}); // the plugin's 1x1 PNG
+        QCOMPARE(image.bytes.front(), std::uint8_t{0x89});
+        QCOMPARE(image.bytes.back(), std::uint8_t{0x82});
+        QCOMPARE(image.generation, std::uint64_t{1});
+        monitor->sample();
+        QCOMPARE(monitor->image(1).generation, std::uint64_t{2});
+    }
+
+    void imageRgbaStrideRemoved()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 5);
+        QVERIFY(monitor);
+        monitor->sample();
+        const auto& image = monitor->image(1);
+        QCOMPARE(image.kind, qk::pluginhost::PluginImage::Kind::Rgba);
+        QCOMPARE(image.width, std::uint32_t{4});
+        QCOMPARE(image.height, std::uint32_t{2});
+        QCOMPARE(image.bytes.size(), std::size_t{32});
+        QCOMPARE(image.bytes[15], std::uint8_t{15}); // first line: bytes 0..15
+        QCOMPARE(image.bytes[16], std::uint8_t{20}); // second line starts at the stride
+        QCOMPARE(image.bytes[31], std::uint8_t{35});
+    }
+
+    void imageKeptAcrossRounds()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 6);
+        QVERIFY(monitor);
+        monitor->sample();
+        monitor->sample(); // sends nothing
+        QCOMPARE(monitor->image(1).generation, std::uint64_t{1});
+        QCOMPARE(monitor->image(1).kind, qk::pluginhost::PluginImage::Kind::Png);
+    }
+
+    void badImageCallsRejected()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = textImage(loader, registry, 7);
+        QVERIFY(monitor);
+        for (const char* message :
+             {"set_image_png() ignored: not an IMAGE row",
+              "set_image_png() ignored: not a PNG file",
+              "set_image_png() ignored: larger than 1 MiB",
+              "set_image_rgba() ignored: size outside 1..1024 or stride below 4 * width"}) {
+            QTest::ignoreMessage(QtWarningMsg,
+                                 qPrintable(QStringLiteral("qkrellm: plugin 'text-image': %1")
+                                                .arg(QLatin1StringView(message))));
+        }
+        monitor->sample();
+        monitor->sample(); // one warning per kind
+        QCOMPARE(monitor->image(1).generation, std::uint64_t{0});
+    }
+
+    void slowImageHandedOverAtTick()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = slowMonitor(loader, registry, {{"image", "true"}});
+        QVERIFY(monitor);
+        monitor->sample();
+        QVERIFY(monitor->waitIdle(5s));
+        QCOMPARE(monitor->image(2).generation, std::uint64_t{0}); // not before the next tick
+        monitor->sample();
+        QCOMPARE(monitor->image(2).generation, std::uint64_t{1});
+        QCOMPARE(monitor->image(2).bytes.size(), std::size_t{16});
+        QVERIFY(monitor->waitIdle(5s));
+    }
+
     void monitorKeepsLibraryLoaded()
     {
         // A monitor may outlive its loader (declaration order in a caller): the library

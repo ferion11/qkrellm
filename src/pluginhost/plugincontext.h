@@ -20,6 +20,18 @@
 
 namespace qk::pluginhost {
 
+/// A picture of an IMAGE row (set_image_png / set_image_rgba), as the plugin sent it: the
+/// host keeps bytes; the window decodes and scales them once per change.
+struct PluginImage
+{
+    enum class Kind : std::uint8_t { None, Png, Rgba };
+    Kind kind = Kind::None;
+    std::uint32_t width = 0; ///< Rgba only (a PNG says its own size)
+    std::uint32_t height = 0;
+    std::vector<std::uint8_t> bytes; ///< the PNG file, or tight RGBA (4 * width * height)
+    std::uint64_t generation = 0;    ///< grows on every published change
+};
+
 /// Everything a plugin instance can reach through its qk_host_api (`host_ctx` points here).
 /// Owned through a shared_ptr by its PluginMonitor; a slow instance abandoned while its
 /// sample() still runs keeps its context alive for good (the late sample() pushes into it).
@@ -68,6 +80,11 @@ struct PluginContext
     std::vector<float> staged;
     std::vector<std::uint8_t> pushed;
     std::vector<TextSlot> texts;
+    // IMAGE rows (others stay empty): staged by the sampling thread, swapped into `images`
+    // on the main thread (no copy there).
+    std::vector<PluginImage> stagedImages;
+    std::vector<PluginImage> images;
+    std::vector<std::uint8_t> imageSet; ///< during the current sample()
 
     std::atomic<Phase> phase{Phase::Idle};
     std::atomic<std::thread::id> caller; ///< the thread allowed to call the host now
@@ -75,7 +92,12 @@ struct PluginContext
     std::atomic<bool> pushMisuseLogged{false};
     std::atomic<bool> pushToTextLogged{false};
     std::atomic<bool> setTextMisuseLogged{false};
-    std::atomic<bool> imageMisuseLogged{false};
+    std::atomic<bool> imageMisuseLogged{false}; ///< wrong thread or phase
+    std::atomic<bool> notImageLogged{false};
+    std::atomic<bool> notPngLogged{false};
+    std::atomic<bool> pngTooBigLogged{false};
+    std::atomic<bool> badRgbaLogged{false};
+    std::atomic<bool> imageMemoryLogged{false};
 
     // Slow plugins: the worker thread's hand-over, all guarded by `mutex`.
     std::mutex mutex;
