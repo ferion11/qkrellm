@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-qkrellm-plugin-exception */
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-qkrellm-plugin-exception */
 /*
  * qkrellm plugin ABI — public C interface.
  *
@@ -46,7 +46,9 @@
 extern "C" {
 #endif
 
-/* Results of create() and sample(), passed as int32_t. */
+/* Results of create() and sample(), passed as int32_t. Anything other than QK_OK is a
+ * failure, and a host treats values it does not know as QK_ERROR. QK_UNSUPPORTED says the
+ * source does not exist on this system (no such device); hosts treat it like QK_ERROR. */
 typedef enum qk_status { QK_OK = 0, QK_ERROR = 1, QK_UNSUPPORTED = 2 } qk_status;
 
 /* Levels of qk_host_api.log, passed as uint32_t. */
@@ -73,6 +75,12 @@ typedef enum qk_format {
     QK_FORMAT_IMAGE = 10,           /* a picture (set_image_*), no header, image_* size */
 } qk_format;
 
+/* Flag words (qk_plugin_descriptor.flags, qk_row_desc.flags): bits 0..15 must be understood
+ * (a host refuses the plugin or row when one it does not know is set), bits 16..31 are
+ * advisory (a host ignores those it does not know). A later 1.x adds new flags to either
+ * half, by whether an older host may safely ignore them. */
+#define QK_FLAGS_REQUIRED 0x0000ffffu
+
 /* qk_row_desc.flags */
 #define QK_ROW_CHART 0x1u /* draw a chart under the header */
 
@@ -83,7 +91,7 @@ typedef struct qk_row_desc
 {
     uint32_t struct_size;
     uint32_t format;    /* qk_format */
-    uint32_t flags;     /* QK_ROW_*; unknown bits are refused */
+    uint32_t flags;     /* QK_ROW_*; unknown required bits are refused (QK_FLAGS_REQUIRED) */
     uint32_t reserved0; /* explicit padding; must be 0 */
     double chart_max;   /* full chart height in the value's unit; 0 = automatic scale */
     const char* label;  /* UTF-8, copied by the host */
@@ -123,7 +131,7 @@ typedef struct qk_option
     const char* reserved1;     /* NULL; keeps the 32-bit size a multiple of 8 */
 } qk_option;
 
-/* qk_plugin_descriptor.flags. Unknown bits are refused. */
+/* qk_plugin_descriptor.flags (see QK_FLAGS_REQUIRED). */
 /* sample() may block (network, slow devices): the host calls it on a thread of the plugin's
  * own, never while the previous call still runs (a round that comes due meanwhile is skipped
  * and shows no value), and publishes its values at the next tick. create() and destroy()
@@ -141,7 +149,9 @@ typedef struct qk_option
  * accessor fails (an option this host does not know), use your own default. */
 typedef struct qk_config qk_config;
 
-/* Services the host offers to a plugin. Owned by the host; valid until destroy().
+/* Services the host offers to a plugin. Owned by the host; valid until destroy(). Every
+ * function pointer within host->struct_size is non-NULL. A plugin never checks reserved0
+ * (a later minor may use it).
  * Call these functions only from the thread that is inside create() or sample() (for a
  * QK_PLUGIN_SLOW plugin, sample() runs on a host thread other than create()'s), never from
  * threads of your own (the host ignores such calls). */
@@ -152,7 +162,8 @@ typedef struct qk_host_api
     uint32_t abi_minor;
     uint32_t reserved0; /* explicit padding; must be 0 */
     void* host_ctx;     /* opaque, pass back to every callback */
-    /* `level`: a qk_log_level. The one function that may be called from any thread
+    /* `level`: a qk_log_level (unknown levels are logged as warnings); `message`: UTF-8,
+     * copied, NULL logs an empty line. The one function that may be called from any thread
      * (including threads of the plugin's own), until destroy(). */
     void (*log)(void* host_ctx, uint32_t level, const char* message);
     /* Only inside create(): declares the next row, top to bottom. Returns its id (>= 0),
@@ -177,10 +188,9 @@ typedef struct qk_host_api
     const char* (*config_list_label)(const qk_config* config, const char* key, int32_t index);
     /* Only inside sample(), like push(). Copied; kept until set again. Unlike push(), the
      * last call of a round wins, and it applies even when sample() returns QK_ERROR (the
-     * same holds for set_image_*). On a TEXT row it is the value; on any other row it replaces the
-     * label
-     * ("" restores the declared one). UTF-8 (invalid bytes shown as U+FFFD), cut to 31
-     * UTF-16 units; NULL counts as "". */
+     * same holds for set_image_*). On a TEXT row it is the value; on any other row it
+     * replaces the label ("" restores the declared one). UTF-8 (invalid bytes shown as
+     * U+FFFD), cut to 31 UTF-16 units; NULL counts as "". */
     void (*set_text)(void* host_ctx, int32_t row, const char* utf8);
     /* Only inside sample(), on IMAGE rows: a PNG file in memory (at most 1 MiB, 1..1024
      * pixels a side as its header says), copied;
@@ -206,7 +216,7 @@ typedef struct qk_plugin_descriptor
     const char* version;     /* plugin's own version string */
     const char* description; /* one line for the preferences, UTF-8; may be NULL */
     uint32_t period_ms;      /* wanted sampling period; the host rounds to whole ticks */
-    uint32_t flags;          /* QK_PLUGIN_*; unknown bits are refused */
+    uint32_t flags;          /* QK_PLUGIN_*; unknown required bits are refused */
     /* Creates an instance (a non-NULL *out_instance) and declares its rows (add_row);
      * returns a qk_status. `config` (may be ignored) is valid only during the call. On
      * failure the plugin frees what it made: destroy() is not called. */

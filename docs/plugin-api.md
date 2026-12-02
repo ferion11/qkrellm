@@ -19,8 +19,17 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    `create`/`sample`/`destroy`, unknown `flags` bits or non-zero reserved fields are
    refused with one warning, and startup continues without the plugin. A plugin built for
    a later minor than its host must check `QK_HAS_FIELD(host, qk_host_api, fn)` before
-   calling a host function added after 1.0 (`plugins/example-c/hello.c` shows how).
-3. `create(host, config, &instance)` returns a `qk_status` as `int32_t`: set a non-NULL
+   calling a host function added after 1.0 (`plugins/example-c/hello.c` shows how), and
+   gate on `host->abi_minor >= N` before using a row flag, format or option type added in
+   1.N: a 1.0 host refuses unknown *required* flag bits (bits 0–15 of the descriptor and
+   row flags; bits 16–31 are advisory and ignored when unknown, `QK_FLAGS_REQUIRED`), shows
+   an unknown format as a plain number (but refuses an `image_width` on it), and drops an
+   option of an unknown type with a warning. Reserved fields stay 0/NULL in all of 1.x.
+   When the same plugin name is found more than once on the search path, the first build
+   for ABI 1.x is used: a build for another major (an old 0.x copy in
+   `~/.local/share/qkrellm/plugins`, say) is skipped with a warning naming its path.
+3. `create(host, config, &instance)` returns a `qk_status` as `int32_t` (anything other
+   than `QK_OK` is a failure; `QK_UNSUPPORTED` means "not on this system"): set a non-NULL
    instance and declare the rows with `host->add_row()` (only here), top to bottom.
    `config` (see Options) is valid only during the call. A `create` that fails
    (or returns `QK_OK` with a NULL instance) must free what it made: `destroy` is not
@@ -38,6 +47,7 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    called only from the thread inside `create`/`sample`: calls from a plugin's own threads,
    `add_row` outside `create` and `push`/`set_*` outside `sample` are ignored (one warning
    each). The exception is `log`, which may be called from any thread until `destroy`.
+   Every host function pointer within `host->struct_size` is non-NULL.
 6. Threads. A plain `sample` runs on the main thread between paints: it must not block.
    A plugin whose `sample` may block (network, name resolution, slow devices) sets
    `QK_PLUGIN_SLOW`: the host then gives the instance a thread of its own and calls `sample`
@@ -148,10 +158,12 @@ and the host's 1.0 sizes in `src/pluginhost/abisizes.h`. Fields added later are 
 ## Licence
 
 `plugin.h` and `plugin.hpp` are GPL-3.0-or-later **with the qkrellm plugin exception**
-(`LICENSES/qkrellm-plugin-exception.txt`, ADR 0017): a plugin that interacts with qkrellm
-only through these headers may be distributed under any licence. qkrellm itself, modified
-versions of it, and code copied from the rest of qkrellm — the bundled plugins included —
-stay GPL-3.0-or-later. (The exception's wording is the project's own and is not legal
+(SPDX `GPL-3.0-or-later WITH AdditionRef-qkrellm-plugin-exception`,
+`LICENSES/AdditionRef-qkrellm-plugin-exception.txt`, ADR 0017): a plugin that interacts with
+qkrellm only through these headers may be distributed under any licence. qkrellm itself,
+modified versions of it, and code copied from the rest of qkrellm — the bundled plugins
+included — stay GPL-3.0-or-later. The example plugin (`plugins/example-c/`) and the
+snippets on this page are 0BSD: start a plugin from them freely. (The exception's wording is the project's own and is not legal
 advice.)
 
 ## Bundled plugins
@@ -165,7 +177,8 @@ advice.)
 ## Minimal plugin (C)
 
 See [`plugins/example-c/hello.c`](../plugins/example-c/hello.c) (one row counting its
-samples) and [`plugins/cpufreq/cpufreq.c`](../plugins/cpufreq/cpufreq.c).
+samples; 0BSD, a template for your own) and [`plugins/cpufreq/cpufreq.c`](../plugins/cpufreq/cpufreq.c)
+(GPL).
 
 ## Minimal plugin (C++)
 

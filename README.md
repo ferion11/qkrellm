@@ -49,4 +49,5 @@ workflow: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 GPL-3.0-or-later. See [LICENSE](LICENSE). The plugin headers (`include/qkrellm/`) carry an
 additional permission so that plugins may use any licence:
-[LICENSES/qkrellm-plugin-exception.txt](LICENSES/qkrellm-plugin-exception.txt).
+[LICENSES/AdditionRef-qkrellm-plugin-exception.txt](LICENSES/AdditionRef-qkrellm-plugin-exception.txt).
+The example plugin (`plugins/example-c/`) is 0BSD.

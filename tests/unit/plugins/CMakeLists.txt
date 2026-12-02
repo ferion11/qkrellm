@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Misbehaving plugins for tst_pluginhost, built from one source (see testplugin.c).
 set(variants bad-version no-entry null-sample create-fails no-rows errors newer-minor reserved
-    bad-rows null-instance rows-then-fail null-id flags thread options old-major larger small)
+    bad-rows null-instance rows-then-fail null-id flags thread options old-major larger small
+    advisory-flags tiny)
 find_package(Threads REQUIRED)
 set(index 1)
 foreach(variant IN LISTS variants)

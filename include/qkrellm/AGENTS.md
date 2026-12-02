@@ -20,7 +20,10 @@ Everything here is a **public contract** consumed by separately compiled plugins
   "since 1.N", and the host reads it only after `QK_HAS_FIELD`; keep the 1.0 sizes in
   `src/pluginhost/abisizes.h` (turn its `==` asserts into `>=` on the first append).
 - Both headers keep the SPDX line `GPL-3.0-or-later WITH
-  LicenseRef-qkrellm-plugin-exception` (`abi.headers_spdx`).
+  AdditionRef-qkrellm-plugin-exception` (`abi.headers_spdx`).
+- The 1.0 layout and values are pinned in `tests/abi/abi_layout.h` (every field, 64- and
+  32-bit; `abi.layout_32bit` compiles the 32-bit half). Never edit a 1.0 pin; add pins for
+  new fields.
 
 ## plugin.hpp (C++20 wrapper)
 

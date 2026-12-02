@@ -105,7 +105,7 @@ std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept
     const char* problem = nullptr;
     if (row == nullptr || row->struct_size < kRowDescSizeV1) {
         problem = "missing or too small";
-    } else if (row->reserved0 != 0 || (row->flags & ~QK_ROW_CHART) != 0) {
+    } else if (row->reserved0 != 0 || (row->flags & QK_FLAGS_REQUIRED & ~QK_ROW_CHART) != 0) {
         problem = "reserved0 or unknown flags set";
     } else if (row->label == nullptr || std::string_view(row->label).empty()) {
         problem = "no label";

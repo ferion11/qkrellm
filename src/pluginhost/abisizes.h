@@ -18,7 +18,8 @@ inline constexpr std::size_t kRowDescSizeV1 =
     offsetof(qk_row_desc, image_height) + sizeof(std::uint32_t);
 inline constexpr std::size_t kOptionSizeV1 = offsetof(qk_option, reserved1) + sizeof(void*);
 
-// At 1.0 the header's structs are exactly the 1.0 ones (remove these when appending).
+// At 1.0 the header's structs are exactly the 1.0 ones; when a later minor appends a field,
+// turn these into ">=" and leave the 1.0 sizes above as they are.
 static_assert(kDescriptorSizeV1 == sizeof(qk_plugin_descriptor));
 static_assert(kRowDescSizeV1 == sizeof(qk_row_desc));
 static_assert(kOptionSizeV1 == sizeof(qk_option));

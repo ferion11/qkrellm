@@ -194,7 +194,8 @@ private slots:
     {
         QTest::addColumn<QString>("name");
         QTest::addColumn<QString>("message");
-        QTest::newRow("version") << "bad-version" << "another plugin ABI version";
+        QTest::newRow("version") << "bad-version"
+                                 << "is built for plugin ABI 2.0; this qkrellm takes 1.x";
         QTest::newRow("entry") << "no-entry" << "does not export qk_plugin_entry";
         QTest::newRow("sample") << "null-sample" << "without create, sample or destroy";
         QTest::newRow("missing") << "nonexistent" << "not found";
@@ -230,9 +231,37 @@ private slots:
         PluginLoader loader;
         QTest::ignoreMessage(QtWarningMsg,
                              QRegularExpression(QStringLiteral(
-                                 "plugin 'old-major': .*built for another plugin ABI version "
-                                 "\\(0\\.x; this qkrellm takes 1\\.x\\)")));
-        QVERIFY(loader.load("old-major") == nullptr);
+                                 "^qkrellm: plugin 'old-major': /.*/old-major\\.so is built for "
+                                 "plugin ABI 0\\.0; this qkrellm takes 1\\.x: rebuild or remove "
+                                 "it$")));
+        QVERIFY(loader.load("old-major") == nullptr); // one warning, not two
+    }
+
+    void olderCopyDoesNotHideNewer()
+    {
+        // A 0.x build left in an earlier directory of the search path (e.g. the user's data
+        // directory) is skipped with a warning naming it; the 1.x build further on is used.
+        QTemporaryDir older;
+        QTemporaryDir newer;
+        PluginLoader probe; // the test plugins' directory (old-major.so lives there too)
+        const auto testPlugin = probe.load("text-image");
+        QVERIFY(testPlugin != nullptr);
+        const QString plugins = QString::fromStdString(testPlugin->dir);
+        QVERIFY(QFile::copy(plugins + QStringLiteral("/old-major.so"),
+                            older.filePath(QStringLiteral("dup.so"))));
+        QVERIFY(QFile::copy(plugins + QStringLiteral("/text-image.so"),
+                            newer.filePath(QStringLiteral("dup.so"))));
+        const QByteArray saved = qgetenv("QKRELLM_PLUGIN_PATH");
+        qputenv("QKRELLM_PLUGIN_PATH", (older.path() + u':' + newer.path()).toLocal8Bit());
+        PluginLoader loader;
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral(
+                                 "^qkrellm: plugin 'dup': .*dup\\.so is built for plugin ABI "
+                                 "0\\.0; this qkrellm takes 1\\.x: rebuild or remove it$")));
+        const auto plugin = loader.load("dup");
+        qputenv("QKRELLM_PLUGIN_PATH", saved);
+        QVERIFY(plugin != nullptr);
+        QCOMPARE(QString::fromStdString(plugin->dir), QFileInfo(newer.path()).canonicalFilePath());
     }
 
     void acceptsLargerStructs()
@@ -255,6 +284,28 @@ private slots:
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral(
                                                "plugin 'small': .*descriptor too small")));
         QVERIFY(loader.load("small") == nullptr);
+    }
+
+    void advisoryFlagsIgnored()
+    {
+        // Bits 16..31 of the descriptor and row flags are advisory: a later 1.x may define
+        // them, and a host that does not know them carries on.
+        PluginLoader loader;
+        const auto plugin = loader.load("advisory-flags");
+        QVERIFY(plugin != nullptr);
+        MetricRegistry registry(8);
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick);
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{1});
+        QVERIFY(monitor->rows()[0].chart);
+    }
+
+    void refusesTinyDescriptor()
+    {
+        PluginLoader loader;
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral(
+                                               "plugin 'tiny': .*descriptor too small")));
+        QVERIFY(loader.load("tiny") == nullptr);
     }
 
     void rejectsNonElf()

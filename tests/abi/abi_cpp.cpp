@@ -44,6 +44,9 @@ public:
     [[noreturn]] static qk_status sample() { throw std::runtime_error("boom"); }
 };
 
+// The wrapper's 1.0 host size is the 1.0 host API (exactly the header's struct at 1.0).
+static_assert(qk::plugin::kHostApiSizeV1 == sizeof(qk_host_api));
+
 // A slow plugin through the wrapper: flags reach the descriptor; sample() sets text.
 class SlowPlugin
 {

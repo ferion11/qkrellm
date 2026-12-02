@@ -31,8 +31,13 @@ were rejected in the design (a few MiB per process against the project's budget)
 2. A 1.x host loads any plugin with `abi_major == 1`, whatever its minor. It requires
    `struct_size` of the descriptor, row descriptions and options to be at least their
    **1.0 sizes** (`src/pluginhost/abisizes.h`) and ignores what follows. Unknown flag bits
-   and non-zero reserved fields stay refused. A plugin built for a later minor checks
-   `QK_HAS_FIELD(host, qk_host_api, …)` before calling host functions newer than its host.
+   and non-zero reserved fields stay refused. Flag words are split: bits 0–15 must be
+   understood (unknown ones refuse the plugin or row), bits 16–31 are advisory (ignored when
+   unknown), so a later minor can add flags an older host may safely skip. A plugin built
+   for a later minor checks `QK_HAS_FIELD(host, qk_host_api, …)` before calling host
+   functions newer than its host, and `host->abi_minor` before using newer flags, formats or
+   option types. A build for another major found first on the search path is skipped with a
+   warning naming it.
 3. The contract of 1.0 is `docs/plugin-api.md` and the comments of `plugin.h`, including:
    `create`/`destroy`/`add_row` on the main thread; `sample` there too unless
    `QK_PLUGIN_SLOW` (then on a host thread of its own, results published at the next tick,
@@ -41,12 +46,15 @@ were rejected in the design (a few MiB per process against the project's budget)
    limits (31 UTF-16 units, PNG ≤ 1 MiB and ≤ 1024 px a side, RGBA 1..1024 px, stride ≤
    64 KiB, picture rows 1..256 px, 64 rows, 64 options).
 4. The headers `include/qkrellm/plugin.h` and `plugin.hpp` are
-   `GPL-3.0-or-later WITH LicenseRef-qkrellm-plugin-exception`
-   (`LICENSES/qkrellm-plugin-exception.txt`): an additional permission under GPL-3.0
+   `GPL-3.0-or-later WITH AdditionRef-qkrellm-plugin-exception`
+   (`LICENSES/AdditionRef-qkrellm-plugin-exception.txt`, the SPDX 3 / REUSE form for a
+   custom exception; the spec's `LicenseRef-` form is not valid after `WITH`): an
+   additional permission under GPL-3.0
    section 7 to distribute a plugin that interacts with qkrellm only through those
    headers under any terms. It does not cover qkrellm itself, modified versions of it, or
    code copied from the rest of qkrellm (bundled plugins included), which stay
-   GPL-3.0-or-later. The wording is the project's own, modelled on the GCC Runtime Library
+   GPL-3.0-or-later. The example plugin (`plugins/example-c/`) is 0BSD, so that it can be a
+   template for plugins under any licence. The wording is the project's own, modelled on the GCC Runtime Library
    Exception and the Classpath exception; it is **not legal advice** and has not been
    reviewed by a lawyer.
 5. Plugins stay in-process, as in ADR 0004.
@@ -58,8 +66,9 @@ question; the rest of ADR 0004 stands.
 
 - Third-party plugins can be written now and keep working across 1.x releases; the
   bundled ones (shipped in the AppImage, disabled by default) are the reference.
-- Every later change to `include/qkrellm/` must be additive: `tests/abi/abi_c11.c` pins the
-  1.0 layout on 32- and 64-bit (keep the pins; add new ones), `tst_pluginhost` keeps
+- Every later change to `include/qkrellm/` must be additive: `tests/abi/abi_layout.h` pins
+  every 1.0 field and value on 32- and 64-bit (`abi.layout_32bit`; keep the pins, add new
+  ones), `tst_pluginhost` keeps
   loading plugins built "for a later minor" (`newer-minor`, `larger`) and refusing 0.x;
   `abi.headers_spdx` checks the licence lines; the `abi-guardian` agent reviews every diff.
 - `src/pluginhost/abisizes.h` asserts that the header's structs equal the 1.0 sizes; the

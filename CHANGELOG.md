@@ -164,8 +164,10 @@ All notable changes to this project are documented here. Format:
   newer fields checked with `QK_HAS_FIELD`); 0.x plugins must be rebuilt. `log()` may be
   called from any thread; `set_text`/`set_image_*`: the last call of a round wins, also in
   a failed round; RGBA stride at most 64 KiB, PNG at most 1024 px a side;
-  `qk::plugin::makeDescriptor` takes descriptor flags. The headers are
-  GPL-3.0-or-later with the qkrellm plugin exception.
+  `qk::plugin::makeDescriptor` takes descriptor flags; flag bits 16–31 are advisory
+  (ignored when unknown); a 0.x build found first on the search path is skipped in favour
+  of a 1.x one. The headers are `GPL-3.0-or-later WITH AdditionRef-qkrellm-plugin-exception`;
+  the example plugin is 0BSD.
 - v0.5: `QK_FORMAT_TEXT` and `QK_FORMAT_IMAGE` rows (`qk_row_desc.image_width`/
   `image_height`), `qk_host_api.set_text`, `set_image_png`, `set_image_rgba`. Every
   plugin's first round now runs on the first tick. Plugins built against 0.4 must be rebuilt.

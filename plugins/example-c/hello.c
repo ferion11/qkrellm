@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* SPDX-License-Identifier: 0BSD */
 /* Minimal plugin in plain C11: proves the public ABI is usable without C++ or Qt.
  * One row, "Hello", counting its samples in steps of the option "step" (default 1). */
 #include <qkrellm/plugin.h>

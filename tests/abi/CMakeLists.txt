@@ -38,3 +38,9 @@ add_test(NAME abi.cpp_wrapper COMMAND abi_cpp)
 # 3) The public headers are GPL-3.0-or-later with the plugin exception (ADR 0017).
 add_test(NAME abi.headers_spdx
     COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-plugin-licence.sh" "${PROJECT_SOURCE_DIR}")
+
+# 4) The 32-bit half of the layout pins, compiled for a 32-bit target (ILP32).
+add_test(NAME abi.layout_32bit
+    COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-abi-32bit.sh" "${CMAKE_C_COMPILER}"
+            "${PROJECT_SOURCE_DIR}")
+set_tests_properties(abi.layout_32bit PROPERTIES SKIP_RETURN_CODE 77)

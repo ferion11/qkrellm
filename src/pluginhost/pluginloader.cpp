@@ -45,6 +45,10 @@ const char* descriptorProblem(const qk_plugin_descriptor* d)
     if (d == nullptr) {
         return "qk_plugin_entry() returned no descriptor";
     }
+    // Nothing past struct_size is read: abi_major sits at the same offset in every version.
+    if (d->struct_size < offsetof(qk_plugin_descriptor, abi_minor)) {
+        return "descriptor too small";
+    }
     if (d->abi_major != kMajor) {
         return d->abi_major == 0 ? "built for another plugin ABI version (0.x; this qkrellm "
                                    "takes 1.x)"
@@ -60,7 +64,7 @@ const char* descriptorProblem(const qk_plugin_descriptor* d)
     if (d->create == nullptr || d->sample == nullptr || d->destroy == nullptr) {
         return "descriptor without create, sample or destroy";
     }
-    if ((d->flags & ~std::uint32_t{QK_PLUGIN_SLOW}) != 0 || d->reserved0 != 0 ||
+    if ((d->flags & QK_FLAGS_REQUIRED & ~std::uint32_t{QK_PLUGIN_SLOW}) != 0 || d->reserved0 != 0 ||
         d->reserved1 != 0) {
         return "unknown descriptor flags or reserved fields set";
     }
@@ -193,34 +197,55 @@ std::shared_ptr<const PluginLoader::Loaded> PluginLoader::load(const std::string
     if (!core::isValidPluginName(name)) {
         return failure("invalid plugin name (expected [a-z0-9-]+)");
     }
+    // First match wins, except that a build for another ABI major (a 0.x build left in the
+    // user's directory, say) is skipped with a warning naming it: a 1.x build further on
+    // the path is used instead.
     std::string dir;
+    std::shared_ptr<Library> lib;
+    const qk_plugin_descriptor* descriptor = nullptr;
+    bool skipped = false;
     for (const std::string& d : searchPath()) {
-        if (isFile(libraryPath(d, name))) {
-            dir = d;
-            break;
+        const std::string path = libraryPath(d, name);
+        if (!isFile(path)) {
+            continue;
         }
+        auto candidate = std::make_shared<Library>();
+        candidate->handle = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (candidate->handle == nullptr) {
+            const char* error = ::dlerror(); // NOLINT(concurrency-mt-unsafe): main thread
+            return failure(std::string("cannot load: ") + (error != nullptr ? error : path));
+        }
+        const void* symbol = ::dlsym(candidate->handle, QK_PLUGIN_ENTRY_NAME);
+        if (symbol == nullptr) {
+            return failure(path + " does not export " QK_PLUGIN_ENTRY_NAME);
+        }
+        qk_plugin_entry_fn entry = nullptr;
+        std::memcpy(static_cast<void*>(&entry), static_cast<const void*>(&symbol), sizeof entry);
+        const qk_plugin_descriptor* found = entry();
+        if (found != nullptr && found->struct_size >= offsetof(qk_plugin_descriptor, reserved0) &&
+            found->abi_major != kMajor) {
+            qWarning("qkrellm: plugin '%s': %s is built for plugin ABI %u.%u; this qkrellm "
+                     "takes %u.x: rebuild or remove it",
+                     name.c_str(), path.c_str(), found->abi_major, found->abi_minor, kMajor);
+            skipped = true;
+            continue; // the candidate is unloaded here
+        }
+        dir = d;
+        lib = std::move(candidate);
+        descriptor = found;
+        break;
     }
-    if (dir.empty()) {
+    if (lib == nullptr) {
+        if (skipped) { // already explained
+            m_failed.push_back(name);
+            return nullptr;
+        }
         std::string searched;
         for (const std::string& d : searchPath()) {
             searched.append(searched.empty() ? "" : ", ").append(d);
         }
         return failure("not found (searched " + searched + ")");
     }
-    const auto lib = std::make_shared<Library>();
-    const std::string path = libraryPath(dir, name);
-    lib->handle = ::dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (lib->handle == nullptr) {
-        const char* error = ::dlerror(); // NOLINT(concurrency-mt-unsafe): main thread
-        return failure(std::string("cannot load: ") + (error != nullptr ? error : path));
-    }
-    const void* symbol = ::dlsym(lib->handle, QK_PLUGIN_ENTRY_NAME);
-    if (symbol == nullptr) {
-        return failure(path + " does not export " QK_PLUGIN_ENTRY_NAME);
-    }
-    qk_plugin_entry_fn entry = nullptr;
-    std::memcpy(static_cast<void*>(&entry), static_cast<const void*>(&symbol), sizeof entry);
-    const qk_plugin_descriptor* descriptor = entry();
     if (const char* problem = descriptorProblem(descriptor); problem != nullptr) {
         return failure(problem);
     }

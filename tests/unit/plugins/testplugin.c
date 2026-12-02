@@ -19,6 +19,8 @@
  *  16 old-major       major 0 (a pre-1.0 plugin)
  *  17 larger          descriptor, its row and its option inside bigger structs (a later 1.x)
  *  18 small           descriptor struct_size 8 bytes short of 1.0
+ *  19 advisory-flags  descriptor and row set a flag bit 16..31 (advisory: ignored if unknown)
+ *  20 tiny            descriptor struct_size 4 (not even abi_major is inside)
  */
 #include <qkrellm/plugin.h>
 
@@ -103,6 +105,8 @@ static int32_t test_create(const qk_host_api* host, const qk_config* config, voi
             .future = 42,
         };
         self->row = host->add_row(host->host_ctx, &larger.base);
+    } else if (VARIANT == 19) {
+        self->row = add(host, "test", QK_ROW_CHART | 0x10000U, 0);
     } else if (VARIANT != 5) {
         self->row = add(host, "test", QK_ROW_CHART, 0);
     }
@@ -286,6 +290,7 @@ static const test_wrapped test_descriptor = {
         {
             .struct_size = VARIANT == 17   ? sizeof(test_wrapped)
                            : VARIANT == 18 ? sizeof(qk_plugin_descriptor) - 8
+                           : VARIANT == 20 ? 4
                                            : sizeof(qk_plugin_descriptor),
             .abi_major = VARIANT == 1    ? QK_ABI_VERSION_MAJOR + 1
                          : VARIANT == 16 ? 0
@@ -297,7 +302,7 @@ static const test_wrapped test_descriptor = {
             .version = "0",
             .description = "test",
             .period_ms = 2500,
-            .flags = VARIANT == 13 ? 0x2U : 0,
+            .flags = VARIANT == 13 ? 0x2U : (VARIANT == 19 ? 0x10000U : 0),
             .create = test_create,
             .sample = VARIANT == 3 ? NULL : test_sample,
             .destroy = test_destroy,

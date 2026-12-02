@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: 0BSD
 add_library(qkrellm_example_hello MODULE hello.c)
 target_include_directories(qkrellm_example_hello PRIVATE "${PROJECT_SOURCE_DIR}/include")
 set_target_properties(qkrellm_example_hello PROPERTIES
