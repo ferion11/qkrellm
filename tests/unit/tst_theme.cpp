@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QObject>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -67,6 +68,53 @@ private slots:
         QCOMPARE(load.theme.panelWidth, Theme{}.panelWidth);
         QCOMPARE(load.theme.chartHeight, 20);
         QCOMPARE(load.warnings.size(), std::size_t{2});
+    }
+
+    void unknownKeysWarn()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("theme.ini"));
+        QVERIFY(writeText(path, "[Colors]\ntext=#00ff00\nbogus=#000000\n[Nope]\na=1\nb=2\n"));
+        const auto load = loadTheme(path);
+        QCOMPARE(load.theme.text, QColor(0, 0xff, 0));
+        QCOMPARE(load.warnings.size(), std::size_t{2});
+        QCOMPARE(load.warnings.at(0), std::string("theme.ini: [Colors] unknown key bogus"));
+        QCOMPARE(load.warnings.at(1), std::string("theme.ini: unknown section [Nope]"));
+    }
+
+    void syntaxErrorWarns()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("theme.ini"));
+        QVERIFY(writeText(path, "[Colors\ntext=#00ff00\n"));
+        const auto load = loadTheme(path);
+        QVERIFY(std::ranges::find(load.warnings, std::string("theme.ini: syntax error")) !=
+                load.warnings.end());
+    }
+
+    void dotNamesRejected()
+    {
+        // "." and ".." would name the themes directory or its parent.
+        QTemporaryDir dir;
+        QVERIFY(writeText(dir.filePath(QStringLiteral("qkrellm/themes/theme.ini")),
+                          "[Colors]\ntext=#00ff00\n"));
+        QVERIFY(writeText(dir.filePath(QStringLiteral("qkrellm/theme.ini")),
+                          "[Colors]\ntext=#00ff00\n"));
+        const QByteArray saved = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_DATA_HOME", dir.path().toLocal8Bit());
+        const auto restore = qScopeGuard([&saved] {
+            if (saved.isNull()) {
+                qunsetenv("XDG_DATA_HOME");
+            } else {
+                qputenv("XDG_DATA_HOME", saved);
+            }
+        });
+        for (const char* name : {".", "..", ""}) {
+            QVERIFY2(themePath(name).isEmpty(), name);
+            const auto load = themeNamed(name);
+            QVERIFY(sameTheme(load.theme, Theme{}));
+            QCOMPARE(load.warnings.size(), std::size_t{1});
+        }
     }
 
     void unknownName()

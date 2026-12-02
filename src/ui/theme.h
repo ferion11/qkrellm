@@ -5,8 +5,8 @@
 
 namespace qk::ui {
 
-/// Visual parameters shared by panels. M1 uses the built-in dark defaults below; the theme
-/// engine (M3, ADR 0007) will load these from theme.ini.
+/// Visual parameters shared by panels: the built-in dark defaults below, replaced key by key
+/// by a theme.ini (ui/themeloader.h; colours and sizes only, ADR 0016).
 struct Theme
 {
     QColor windowBackground{0x20, 0x23, 0x26};

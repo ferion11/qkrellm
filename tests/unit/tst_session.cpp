@@ -12,12 +12,14 @@
 #include "ui/systemfonttextrenderer.h"
 
 #include <QAction>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
 #include <QObject>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSystemTrayIcon>
@@ -314,6 +316,36 @@ private slots:
         QVERIFY(session.window().isVisible());
     }
 
+    void cancelLeavesFileAndPanels()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("qkrellm.conf"));
+        AppSession session(onlyKinds({PanelKind::Cpu, PanelKind::Mem}), path);
+        QVERIFY(session.applyAndSave(onlyKinds({PanelKind::Cpu, PanelKind::Mem})));
+        QFile before(path);
+        QVERIFY(before.open(QIODevice::ReadOnly));
+        const QByteArray text = before.readAll();
+        before.close();
+        const std::size_t panels = session.window().panels().size();
+        const QColor background = session.window().theme().windowBackground;
+
+        session.openPreferences();
+        auto* theme = session.preferences()->findChild<QComboBox*>(QStringLiteral("theme"));
+        QVERIFY(theme != nullptr);
+        theme->setCurrentIndex(theme->findData(QStringLiteral("light")));
+        auto* buttons =
+            session.preferences()->findChild<QDialogButtonBox*>(QStringLiteral("buttons"));
+        buttons->button(QDialogButtonBox::Cancel)->click();
+        QCoreApplication::processEvents();
+
+        QVERIFY(session.preferences() == nullptr || !session.preferences()->isVisible());
+        QFile after(path);
+        QVERIFY(after.open(QIODevice::ReadOnly));
+        QCOMPARE(after.readAll(), text);
+        QCOMPARE(session.window().panels().size(), panels);
+        QCOMPARE(session.window().theme().windowBackground, background);
+    }
+
     void okKeepsDialogOpenWhenSaveFails()
     {
         QTemporaryDir dir;
@@ -347,7 +379,15 @@ private slots:
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("[Sizes]\npanelWidth=120\nchartHeight=20\n");
         }
+        const QByteArray saved = qgetenv("XDG_DATA_HOME");
         qputenv("XDG_DATA_HOME", data.path().toLocal8Bit());
+        const auto restore = qScopeGuard([&saved] { // also when a check below fails
+            if (saved.isNull()) {
+                qunsetenv("XDG_DATA_HOME");
+            } else {
+                qputenv("XDG_DATA_HOME", saved);
+            }
+        });
         AppSession session(onlyKinds({PanelKind::Cpu}), QString());
         QVERIFY(session.window().sizeHint().width() < 120);
         Config c = onlyKinds({PanelKind::Cpu});
@@ -356,7 +396,6 @@ private slots:
         QVERIFY(session.window().sizeHint().width() >= 120);
         QCOMPARE(session.window().theme().panelWidth, 120);
         QCOMPARE(session.window().panels().front()->chart()->sizeHint().height(), 20);
-        qunsetenv("XDG_DATA_HOME");
     }
 
     void applyFontRoundTrip()

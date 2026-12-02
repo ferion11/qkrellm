@@ -12,6 +12,7 @@ endif()
 # XDG_CONFIG_HOME/XDG_STATE_HOME point to an empty directory: the developer's own qkrellm.conf
 # must not change what is tested, nor the tests overwrite their saved window position.
 set(QK_EMPTY_XDG "${CMAKE_BINARY_DIR}/empty-xdg")
+file(MAKE_DIRECTORY "${QK_EMPTY_XDG}")
 add_test(NAME app.first_paint COMMAND qkrellm --exit-after-first-paint)
 # Every panel disabled: the window still starts, paints and exits.
 add_test(NAME app.first_paint_all_disabled

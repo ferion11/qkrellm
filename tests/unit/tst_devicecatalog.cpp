@@ -2,6 +2,8 @@
 #include "core/devicecatalog.h"
 
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QObject>
 #include <QTemporaryDir>
 #include <QTest>
@@ -53,6 +55,27 @@ private slots:
         QCOMPARE(catalog.interfaces, interfaces);
         const std::vector<std::string> wireless{"wlan0"};
         QCOMPARE(catalog.wireless, wireless);
+    }
+
+    void largeMountsListedWhole()
+    {
+        // Containers can make /proc/self/mounts far larger than the reader's first 16 KiB.
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("mounts"));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("/dev/sda1 / ext4 rw,relatime 0 0\n");
+        for (int i = 0; i < 800; ++i) { // ~48 KiB of overlay mounts
+            f.write(QByteArray("overlay /var/lib/containers/storage/overlay/") +
+                    QByteArray::number(i) + "/merged overlay rw,relatime 0 0\n");
+        }
+        f.write("/dev/sda2 /srv/last ext4 rw,relatime 0 0\n");
+        f.close();
+        QVERIFY(QFileInfo(path).size() > 40 * 1024);
+        QTemporaryDir net;
+        const auto catalog = discoverDevices(kSys, path.toStdString(), net.path().toStdString());
+        QVERIFY(std::ranges::any_of(catalog.mounts,
+                                    [](const auto& m) { return m.mountPoint == "/srv/last"; }));
     }
 
     void missingSourcesGiveEmptyLists()

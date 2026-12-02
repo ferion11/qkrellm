@@ -35,7 +35,8 @@ panelPadding=2             ; px, 0-10: around header text
 ```
 
 Colours are `#rrggbb` or `#aarrggbb`. Every key is optional: a missing or invalid one keeps
-the `dark` value (an invalid one is reported once on stderr).
+the `dark` value. An invalid value, an unknown key or section (a typo) and a syntax error are
+reported on stderr; theme names `.` and `..` are not themes.
 
 ## Example: a wider theme
 

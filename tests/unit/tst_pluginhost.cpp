@@ -16,11 +16,13 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <limits>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <unistd.h>
 
@@ -97,8 +99,18 @@ bool pingAllowed()
         return false;
     }
     const QList<QByteArray> range = f.readAll().simplified().split(' ');
-    const auto gid = static_cast<qlonglong>(getgid());
-    return range.size() == 2 && range[0].toLongLong() <= gid && gid <= range[1].toLongLong();
+    if (range.size() != 2) {
+        return false;
+    }
+    // The kernel accepts the primary group or any supplementary one.
+    std::vector<gid_t> groups(static_cast<std::size_t>(std::max(getgroups(0, nullptr), 0)) + 1);
+    const int count = getgroups(static_cast<int>(groups.size() - 1), groups.data());
+    groups.resize(static_cast<std::size_t>(std::max(count, 0)));
+    groups.push_back(getgid());
+    return std::ranges::any_of(groups, [&range](gid_t g) {
+        const auto gid = static_cast<qlonglong>(g);
+        return range[0].toLongLong() <= gid && gid <= range[1].toLongLong();
+    });
 }
 
 /// The "text-image" test plugin in `mode` (see textimageplugin.c).

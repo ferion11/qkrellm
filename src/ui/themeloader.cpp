@@ -75,6 +75,29 @@ ThemeLoad loadTheme(const QString& path, const Theme& base)
     ThemeLoad load{.theme = base, .warnings = {}};
     const QSettings ini(path, QSettings::IniFormat);
     const std::string where = QFileInfo(path).fileName().toStdString();
+    if (ini.status() == QSettings::FormatError) {
+        load.warnings.push_back(where + ": syntax error");
+    }
+    // Typos are reported: a misspelt key would otherwise be ignored without a word.
+    QStringList unknownSections;
+    const QStringList keys = ini.allKeys();
+    for (const QString& key : keys) {
+        const qsizetype slash = key.indexOf(u'/');
+        const QString section = slash < 0 ? QStringLiteral("General") : key.left(slash);
+        const QString name = key.mid(slash + 1);
+        const auto is = [&name](const auto& entry) { return name == QLatin1StringView(entry.key); };
+        if (section == u"Colors" || section == u"Sizes") {
+            const bool known = section == u"Colors" ? std::ranges::any_of(kColors, is)
+                                                    : std::ranges::any_of(kSizes, is);
+            if (!known) {
+                load.warnings.push_back(where + ": [" + section.toStdString() + "] unknown key " +
+                                        name.toStdString());
+            }
+        } else if (!unknownSections.contains(section)) {
+            unknownSections.append(section);
+            load.warnings.push_back(where + ": unknown section [" + section.toStdString() + "]");
+        }
+    }
     for (const ColorKey& c : kColors) {
         const QString key = QStringLiteral("Colors/") + QLatin1StringView(c.key);
         if (!ini.contains(key)) {
@@ -120,9 +143,12 @@ std::vector<std::string> themeNames()
 
 QString themePath(const std::string& name)
 {
+    if (name.empty() || name == "." || name == ".." || name.find('/') != std::string::npos) {
+        return {}; // not a theme directory name (".." would be the themes' parent)
+    }
     QString user =
         userThemesDir() + u'/' + QString::fromStdString(name) + QStringLiteral("/theme.ini");
-    if (!name.empty() && name.find('/') == std::string::npos && QFileInfo::exists(user)) {
+    if (QFileInfo::exists(user)) {
         return user;
     }
     if (std::ranges::find(kBuiltIn, name) != kBuiltIn.end()) {
