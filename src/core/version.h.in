@@ -8,5 +8,7 @@ inline constexpr int kVersionMajor = @PROJECT_VERSION_MAJOR@;
 inline constexpr int kVersionMinor = @PROJECT_VERSION_MINOR@;
 inline constexpr int kVersionPatch = @PROJECT_VERSION_PATCH@;
 inline constexpr const char* kVersionString = "@PROJECT_VERSION@";
+/// Short commit of a development build (QKRELLM_BUILD_COMMIT), empty for a release.
+inline constexpr const char* kBuildCommit = "@QKRELLM_BUILD_COMMIT@";
 
 } // namespace qk::core

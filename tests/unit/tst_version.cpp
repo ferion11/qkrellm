@@ -15,6 +15,13 @@ private slots:
     {
         QCOMPARE(qk::core::versionString(), QStringLiteral(QK_EXPECTED_VERSION));
     }
+
+    void withCommit()
+    {
+        QCOMPARE(qk::core::versionWithCommit("0.9.0", ""), QStringLiteral("0.9.0"));
+        QCOMPARE(qk::core::versionWithCommit("0.9.0", "abc1234"),
+                 QStringLiteral("0.9.0+git.abc1234"));
+    }
 };
 
 } // namespace

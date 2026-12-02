@@ -14,7 +14,11 @@ endfunction()
 qk_add_unit_test(tst_version
     SOURCES tst_version.cpp
     LIBS qkrellm_core)
-target_compile_definitions(tst_version PRIVATE QK_EXPECTED_VERSION="${PROJECT_VERSION}")
+set(qk_expected_version "${PROJECT_VERSION}")
+if(QKRELLM_BUILD_COMMIT)
+    string(APPEND qk_expected_version "+git.${QKRELLM_BUILD_COMMIT}")
+endif()
+target_compile_definitions(tst_version PRIVATE QK_EXPECTED_VERSION="${qk_expected_version}")
 
 qk_add_unit_test(tst_textatlas
     SOURCES tst_textatlas.cpp

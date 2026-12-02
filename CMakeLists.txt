@@ -35,6 +35,8 @@ option(QKRELLM_ENABLE_COVERAGE "Build with gcov instrumentation" OFF)
 option(QKRELLM_ENABLE_FUZZ "Build libFuzzer targets (requires clang)" OFF)
 option(QKRELLM_USE_CCACHE "Use ccache when available" ON)
 option(QKRELLM_USE_MOLD "Link with mold when available" ON)
+set(QKRELLM_BUILD_COMMIT "" CACHE STRING
+    "Short commit of a development build, shown as +git.<commit> in the version (empty: release)")
 
 include(QkToolchain)
 include(QkWarnings)
