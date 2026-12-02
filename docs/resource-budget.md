@@ -232,6 +232,13 @@ menu) is unchanged.
   (5 × 40 s): 22 ms, 2.7 MiB, 1.32 ‰ — OK.
 - All three bundled plugins (as in slice 5): 1.24 ‰, private 3.0 MiB, startup 28 ms.
 
+### v0.9.0 (2026-12-02, release, offscreen)
+
+- Default configuration, A/B against `main` (3 rounds × 2 runs × 40 s): private 2752–2756 KiB
+  vs 2748 KiB (+4–8 KiB: the About menu action; the dialog is built only when opened);
+  startup 23–24 ms vs 24–25 ms; CPU 1.21–1.25 ‰ vs 1.19–1.37 ‰ — noise.
+  `measure.sh --check` (3 × 10 s): 2.7 MiB, 1.42–1.56 ‰ — OK.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

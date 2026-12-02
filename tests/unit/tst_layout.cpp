@@ -314,7 +314,7 @@ private slots:
 
     void pluginChartHeight()
     {
-        if (!QK_HAVE_PLUGINS || !QK_HAVE_CPUFREQ) {
+        if (!QK_HAVE_CPUFREQ) { // 0 too without QKRELLM_BUILD_PLUGINS
             QSKIP("cpufreq not built (QKRELLM_BUILD_PLUGINS or QKRELLM_PLUGIN_CPUFREQ=OFF)");
         }
         qk::pluginhost::PluginInstances loader;
