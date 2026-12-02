@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-qkrellm-plugin-exception
 // Header-only C++20 convenience layer over the C ABI in plugin.h.
 // It adds no ABI of its own: everything here compiles down to plugin.h types, so a plugin
 // built with this header is binary-identical in contract to one written in plain C.

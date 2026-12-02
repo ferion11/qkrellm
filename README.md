@@ -24,8 +24,9 @@ It is a snapshot of the current state, not a stable release.
 
 - **Frugal:** ≤ 16 MiB private memory, ≈ 0 % idle CPU, fast startup
   ([resource budget](docs/resource-budget.md)); links only Qt Core/Gui/Widgets.
-- **Modern plugin API:** versioned C ABI usable from C, C++, Rust…, independent of Qt
-  versions ([plugin API](docs/plugin-api.md)).
+- **Modern plugin API:** a stable C ABI (v1.0) usable from C, C++, Rust…, independent of
+  Qt versions ([plugin API](docs/plugin-api.md)); bundled plugins: CPU frequency, ping,
+  moon phase.
 - **Simple, tested internals:** pure parsers tested against real kernel snapshots and fuzzed.
 
 ## Build
@@ -46,4 +47,6 @@ workflow: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later. See [LICENSE](LICENSE). The plugin headers (`include/qkrellm/`) carry an
+additional permission so that plugins may use any licence:
+[LICENSES/qkrellm-plugin-exception.txt](LICENSES/qkrellm-plugin-exception.txt).

@@ -1,9 +1,9 @@
 # Plugin API
 
-> **Status: v0.5 draft — unstable until M4 freezes ABI v1.** Breaking changes are still
-> allowed (noted in `CHANGELOG.md`); do not ship third-party plugins against v0.
+> **Status: v1.0 — stable** (ADR 0017). From here on the ABI only grows compatibly (minor
+> versions); a plugin built for 1.0 keeps working with every 1.x qkrellm.
 
-Design: ADR 0004 and `docs/superpowers/specs/2026-12-01-m4-plugin-abi-v1-design.md`.
+Design: ADR 0004, ADR 0017 and `docs/superpowers/specs/2026-12-01-m4-plugin-abi-v1-design.md`.
 Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
 [`include/qkrellm/plugin.hpp`](../include/qkrellm/plugin.hpp) (optional C++20).
 
@@ -12,18 +12,22 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
 1. A plugin is a shared object `<name>.so` (`name`: `[a-z0-9-]+`, how `qkrellm.conf`
    refers to it) exporting exactly one public symbol, `qk_plugin_entry`
    (`QK_PLUGIN_ENTRY_NAME`), returning a pointer to a static `qk_plugin_descriptor`.
-2. Until the freeze the host accepts exactly the ABI version it was built with (0.5); any
-   other version, a descriptor smaller than `qk_plugin_descriptor`, missing
-   `id`/`name`/`version` or `create`/`sample`/`destroy`, or unknown `flags` bits is refused with
-   one warning, and startup continues without the plugin.
+2. Versions: the descriptor says which ABI the plugin was built for. A 1.x qkrellm loads
+   any plugin with `abi_major` 1, whatever its `abi_minor`; structs may be bigger than in
+   1.0 (a later minor appended fields) but not smaller. Another major (0.x plugins
+   included), a descriptor smaller than in 1.0, missing `id`/`name`/`version` or
+   `create`/`sample`/`destroy`, unknown `flags` bits or non-zero reserved fields are
+   refused with one warning, and startup continues without the plugin. A plugin built for
+   a later minor than its host must check `QK_HAS_FIELD(host, qk_host_api, fn)` before
+   calling a host function added after 1.0 (`plugins/example-c/hello.c` shows how).
 3. `create(host, config, &instance)` returns a `qk_status` as `int32_t`: set a non-NULL
    instance and declare the rows with `host->add_row()` (only here), top to bottom.
    `config` (see Options) is valid only during the call. A `create` that fails
    (or returns `QK_OK` with a NULL instance) must free what it made: `destroy` is not
    called; a plugin without rows is dropped. Either is reported with a warning, and rows
    added before the failure leave nothing behind.
-4. `sample(instance)` (an `int32_t` `qk_status`) is called every `period_ms` (rounded to
-   whole sampling ticks, at least one): push each row's value with `host->push(row, value)`
+4. `sample(instance)` (an `int32_t` `qk_status`) is called on the first sampling tick after
+   `create`, then every `period_ms` (rounded to whole ticks, at least one): push each row's value with `host->push(row, value)`
    (only here; NaN or infinite = no value; values are kept as floats, out-of-range ones
    clamped; the first push of a row in a round wins). A row not pushed, or every row when
    `sample` returns `QK_ERROR` (or a C++ exception escapes it), shows "--" for that round;
@@ -32,7 +36,8 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    abandoned slow plugin, below). `create` and `destroy` run on the host's main thread, and
    so does `sample` unless the descriptor sets `QK_PLUGIN_SLOW`. Host functions must be
    called only from the thread inside `create`/`sample`: calls from a plugin's own threads,
-   `add_row` outside `create` and `push` outside `sample` are ignored (one warning each).
+   `add_row` outside `create` and `push`/`set_*` outside `sample` are ignored (one warning
+   each). The exception is `log`, which may be called from any thread until `destroy`.
 6. Threads. A plain `sample` runs on the main thread between paints: it must not block.
    A plugin whose `sample` may block (network, name resolution, slow devices) sets
    `QK_PLUGIN_SLOW`: the host then gives the instance a thread of its own and calls `sample`
@@ -61,9 +66,15 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    code point (invalid UTF-8 shows as U+FFFD) and kept until set again; it costs no
    allocation. Pictures come as a PNG file in memory (`set_image_png`, at most 1 MiB) or
    raw pixels (`set_image_rgba`: R, G, B, A bytes, straight alpha; both 1–1024 px a side,
-   `stride` bytes per line); they are copied, kept until replaced, and decoded and scaled
-   by the host once per change, so send one only when the picture changes. Like `push`,
-   these calls are allowed only inside `sample`.
+   `stride` bytes per line, 4 × width to 64 KiB; the host reads `stride × (height − 1) +
+   4 × width` bytes during the call); a PNG must also be at most 1024 px a side, as its
+   header says. Pictures are copied, kept until replaced, and decoded and scaled by the
+   host once per change, so send one only when the picture changes. Like `push`, these
+   calls are allowed only inside `sample`; unlike `push` (the first value of a round
+   wins), the last `set_text`/`set_image_*` of a round wins, and they apply even when
+   `sample` returns `QK_ERROR`. Every row needs a label, picture rows too (it names the
+   row in Preferences and the `labels` option). `set_text` on a row also replaces a label
+   the user set with `labels`.
 8. `host->plugin_dir()` is the absolute directory the `.so` was loaded from (for data
    files), valid until `destroy`.
 9. Every struct starts with `uint32_t struct_size`. Before reading a field added in a later
@@ -130,7 +141,18 @@ keep them free of side effects.
 | Add an enum value | MINOR | yes (readers must handle unknown values) |
 | Reorder/remove/retype a field, change semantics | MAJOR | only with an ADR |
 
-Layout of each version is pinned by `_Static_assert`s in `tests/abi/abi_c11.c`.
+The 1.0 layout is pinned by `_Static_assert`s in `tests/abi/abi_c11.c` (32- and 64-bit),
+and the host's 1.0 sizes in `src/pluginhost/abisizes.h`. Fields added later are marked
+"since 1.N" in `plugin.h`.
+
+## Licence
+
+`plugin.h` and `plugin.hpp` are GPL-3.0-or-later **with the qkrellm plugin exception**
+(`LICENSES/qkrellm-plugin-exception.txt`, ADR 0017): a plugin that interacts with qkrellm
+only through these headers may be distributed under any licence. qkrellm itself, modified
+versions of it, and code copied from the rest of qkrellm — the bundled plugins included —
+stay GPL-3.0-or-later. (The exception's wording is the project's own and is not legal
+advice.)
 
 ## Bundled plugins
 
@@ -176,6 +198,8 @@ constinit const qk_plugin_descriptor kHello = qk::plugin::makeDescriptor<Hello>(
 QK_DECLARE_PLUGIN_ENTRY(&kHello)
 ```
 
-## Still to come in M4
+## Not in 1.0
 
-The v1 freeze with the plugin licence exception (design, section 7).
+Mouse interaction with plugin rows (clicks, scroll), out-of-process plugins and drawing
+by the plugin itself are not part of the ABI; the first could come as a minor version
+(design, section 3).

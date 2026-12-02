@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* SPDX-License-Identifier: GPL-3.0-or-later WITH LicenseRef-qkrellm-plugin-exception */
 /*
  * qkrellm plugin ABI — public C interface.
  *

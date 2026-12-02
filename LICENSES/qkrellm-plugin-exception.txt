@@ -1,0 +1,46 @@
+qkrellm Plugin Exception
+Version 1.0, 2 December 2026
+
+This is an additional permission under section 7 of the GNU General Public License,
+version 3 ("GPLv3"). It applies to the files include/qkrellm/plugin.h and
+include/qkrellm/plugin.hpp of qkrellm ("the Plugin Headers"), and is granted by the
+copyright holders of those files.
+
+0. Definitions
+
+"qkrellm" means the program qkrellm as distributed by its copyright holders.
+
+The "Plugin Interface" is what the Plugin Headers declare: the qk_plugin_entry symbol,
+the types, constants, macros and inline functions they define, and the functions
+qkrellm hands to a plugin through those types.
+
+A "Plugin" is a work meant to be loaded by qkrellm at run time that interacts with
+qkrellm only through the Plugin Interface.
+
+1. Grant of Additional Permission
+
+You may create and distribute a Plugin under terms of your choice, even though the
+Plugin includes the Plugin Headers, uses the Plugin Interface, or is combined with
+qkrellm when qkrellm loads it. Including the Plugin Headers and using the Plugin
+Interface does not, by itself, make the Plugin a work based on qkrellm for the
+purposes of the GPLv3. The Plugin Headers themselves remain under the GPLv3 with this
+exception.
+
+2. Limits
+
+This permission does not extend to:
+  a) qkrellm itself, or modified versions of qkrellm, which remain under the GPLv3;
+  b) modified versions of the Plugin Headers distributed as part of a modified qkrellm;
+  c) code taken into a Plugin from parts of qkrellm other than the Plugin Headers (its
+     built-in monitors, its user interface, or the plugins shipped with it under
+     plugins/), which remains under the GPLv3.
+
+3. Modified Plugin Headers
+
+If you modify the Plugin Headers, you may extend this exception to your version, but
+you are not obligated to do so. If you do not wish to do so, delete this exception
+statement from your version.
+
+Note: this text was written for the qkrellm project, modelled on the GCC Runtime
+Library Exception and the GNU Classpath exception. It has not been reviewed by a lawyer
+and is not legal advice. Background: docs/adr/0017-plugin-abi-v1.md.

@@ -1,6 +1,6 @@
 # 0004 — Stable versioned C plugin ABI with header-only C++ wrapper
 
-- **Status:** Accepted
+- **Status:** Accepted (v0 status and the licence question superseded by 0017)
 - **Date:** 2026-11-22
 
 ## Context

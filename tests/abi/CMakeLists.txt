@@ -34,3 +34,7 @@ set_target_properties(abi_cpp PROPERTIES AUTOMOC OFF)
 target_include_directories(abi_cpp PRIVATE "${PROJECT_SOURCE_DIR}/include")
 qk_set_warnings(abi_cpp)
 add_test(NAME abi.cpp_wrapper COMMAND abi_cpp)
+
+# 3) The public headers are GPL-3.0-or-later with the plugin exception (ADR 0017).
+add_test(NAME abi.headers_spdx
+    COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-plugin-licence.sh" "${PROJECT_SOURCE_DIR}")

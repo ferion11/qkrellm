@@ -15,8 +15,12 @@ Everything here is a **public contract** consumed by separately compiled plugins
 - Adding a field / function pointer / enum value → bump `QK_ABI_VERSION_MINOR`.
   Anything incompatible → bump `QK_ABI_VERSION_MAJOR` **and write an ADR**.
 - Readers must guard new fields with `QK_HAS_FIELD`.
-- While the ABI is v0 (before M4) breaking changes are allowed but still bump MAJOR/MINOR
-  and update the layout asserts.
+- **v1.0 is frozen (ADR 0017).** Never change a 1.0 field, value, size rule or behaviour
+  described in `docs/plugin-api.md`. A new field/function is appended, commented
+  "since 1.N", and the host reads it only after `QK_HAS_FIELD`; keep the 1.0 sizes in
+  `src/pluginhost/abisizes.h` (turn its `==` asserts into `>=` on the first append).
+- Both headers keep the SPDX line `GPL-3.0-or-later WITH
+  LicenseRef-qkrellm-plugin-exception` (`abi.headers_spdx`).
 
 ## plugin.hpp (C++20 wrapper)
 

@@ -57,8 +57,9 @@ Details: [`docs/architecture.md`](docs/architecture.md).
    idle CPU ≤ 0.2 % (ADR 0013), startup ≤ 150 ms. **No heap allocation in the sampling hot path.**
 4. **Parsers are pure** (`std::string_view` → struct/`std::optional`), each with byte-exact
    fixtures and a unit test (ADR 0005, `src/sensors/AGENTS.md`).
-5. **Plugin ABI** in `include/qkrellm/` is C11, append-only, versioned; read
-   `include/qkrellm/AGENTS.md` before touching it (ADR 0004).
+5. **Plugin ABI** in `include/qkrellm/` is C11, frozen at v1.0: append-only, minor
+   versions only, the 1.0 layout pinned on 32- and 64-bit; read
+   `include/qkrellm/AGENTS.md` before touching it (ADR 0004, 0017).
 6. **No GKrellM compatibility** work (themes/gkrellmd) (ADR 0009).
 7. **Outputs outside the repo** (ADR 0010). `git status` must be clean after build/test.
 
