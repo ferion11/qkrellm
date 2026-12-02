@@ -81,10 +81,10 @@ static void ti_bad_pictures(const ti_instance* self)
     static unsigned char pixels[2000 * 4];
     h->set_image_png(h->host_ctx, self->text, ti_png, sizeof ti_png); /* not an IMAGE row */
     h->set_image_png(h->host_ctx, self->image, not_png, sizeof not_png);
-    unsigned char* big = calloc(1, 2u << 20u); /* 2 MiB, PNG signature: too big */
+    unsigned char* big = calloc(1, 2U << 20U); /* 2 MiB, PNG signature: too big */
     if (big != NULL) {
         memcpy(big, ti_png, 8);
-        h->set_image_png(h->host_ctx, self->image, big, 2u << 20u);
+        h->set_image_png(h->host_ctx, self->image, big, 2U << 20U);
         free(big);
     }
     h->set_image_rgba(h->host_ctx, self->image, 0, 0, 0, pixels);

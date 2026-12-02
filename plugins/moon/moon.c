@@ -17,9 +17,9 @@
 /* NOLINTBEGIN(readability-identifier-naming,misc-use-internal-linkage) */
 
 enum {
-    PICTURE_SIDE = 48, /* logical px of the picture row */
-    DRAWN_SIDE = 96,   /* px of the fallback disc (2x: sharp on HiDPI screens) */
-    MAX_FRAME_BYTES = 1 << 20,
+    PICTURE_SIDE = 48,         /* logical px of the picture row */
+    DRAWN_SIDE = 96,           /* px of the fallback disc (2x: sharp on HiDPI screens) */
+    MAX_FRAME_BYTES = 1048576, /* 1 MiB, the host's limit */
     PATH_SIZE = 4096,
     TEXT_SIZE = 32,
 };

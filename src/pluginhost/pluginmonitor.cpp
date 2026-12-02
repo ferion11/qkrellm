@@ -9,6 +9,7 @@
 #include <cfloat>
 #include <cmath>
 #include <limits>
+#include <span>
 #include <string_view>
 #include <system_error>
 
@@ -237,8 +238,9 @@ void hostSetImagePng(void* ctx, std::int32_t row, const void* data, std::uint32_
     if (slot == nullptr) {
         return;
     }
-    static constexpr std::array<std::uint8_t, 8> kSignature{0x89, 'P',  'N',  'G',
-                                                            '\r', '\n', 0x1A, '\n'};
+    static constexpr std::array<std::uint8_t, 8> kSignature{
+        0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n',
+    };
     const auto* bytes = static_cast<const std::uint8_t*>(data);
     if (size > PluginMonitor::kMaxPngBytes) {
         warnOnce(self, self.pngTooBigLogged, "set_image_png() ignored: larger than 1 MiB");
@@ -250,7 +252,8 @@ void hostSetImagePng(void* ctx, std::int32_t row, const void* data, std::uint32_
         return;
     }
     try {
-        slot->bytes.assign(bytes, bytes + size); // a picture change may allocate
+        const std::span<const std::uint8_t> file(bytes, size);
+        slot->bytes.assign(file.begin(), file.end()); // a picture change may allocate
     } catch (...) {
         warnOnce(self, self.imageMemoryLogged, "picture ignored: out of memory");
         return;
@@ -286,10 +289,11 @@ void hostSetImageRgba(void* ctx, std::int32_t row, std::uint32_t width, std::uin
         warnOnce(self, self.imageMemoryLogged, "picture ignored: out of memory");
         return;
     }
-    const auto* source = static_cast<const std::uint8_t*>(pixels);
+    const std::span<const std::uint8_t> source(static_cast<const std::uint8_t*>(pixels),
+                                               (std::size_t{stride} * (height - 1)) + line);
     for (std::uint32_t y = 0; y < height; ++y) {
-        std::copy_n(source + (std::size_t{y} * stride), line,
-                    slot->bytes.begin() + static_cast<std::ptrdiff_t>(y * line));
+        const auto from = source.subspan(std::size_t{y} * stride, line);
+        std::ranges::copy(from, slot->bytes.begin() + static_cast<std::ptrdiff_t>(y * line));
     }
     slot->kind = PluginImage::Kind::Rgba;
     slot->width = width;

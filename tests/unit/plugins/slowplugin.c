@@ -102,8 +102,9 @@ static int32_t slow_sample(void* instance)
         }
     }
     if (self->send_image) {
-        static const unsigned char pixels[16] = {255, 0, 0,   255, 0,   255, 0,   255,
-                                                 0,   0, 255, 255, 255, 255, 255, 255};
+        static const unsigned char pixels[16] = {
+            255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255,
+        };
         self->host->set_image_rgba(self->host->host_ctx, self->picture, 2, 2, 8, pixels);
     }
     self->rounds += 1.0;

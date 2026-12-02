@@ -44,6 +44,7 @@ struct PanelImage
     Kind kind = Kind::None;
     int width = 0; ///< Rgba
     int height = 0;
+    // NOLINTNEXTLINE(readability-redundant-member-init): GCC's designated-init warning
     std::span<const std::uint8_t> bytes{};
     std::uint64_t generation = 0;
 };

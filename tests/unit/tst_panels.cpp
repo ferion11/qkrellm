@@ -294,9 +294,12 @@ private slots:
         const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
         QVERIFY(r);
         const Theme theme;
-        qk::ui::Panel panel(
-            registry, {.image = [] { return qk::ui::PanelImage{}; }, .imageSize = QSize(48, 40)},
-            *r, theme);
+        qk::ui::Panel panel(registry,
+                            {
+                                .image = [] { return qk::ui::PanelImage{}; },
+                                .imageSize = QSize(48, 40),
+                            },
+                            *r, theme);
         QCOMPARE(panel.sizeHint(), QSize(theme.panelWidth, 40 + (2 * theme.panelPadding)));
         QVERIFY(panel.chart() == nullptr);
     }
@@ -309,8 +312,15 @@ private slots:
         const Theme theme;
         const std::vector<std::uint8_t> png = pngOf(QColor(Qt::red), 8);
         qk::ui::PanelImage image{
-            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(png), .generation = 1};
-        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+            .kind = qk::ui::PanelImage::Kind::Png,
+            .bytes = std::span(png),
+            .generation = 1,
+        };
+        qk::ui::Panel panel(registry,
+                            {
+                                .image = [&] { return image; },
+                                .imageSize = QSize(16, 16),
+                            },
                             *r, theme);
         panel.resize(panel.sizeHint());
         for (int i = 0; i < 5; ++i) {
@@ -330,18 +340,25 @@ private slots:
         const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
         QVERIFY(r);
         const Theme theme;
-        const std::vector<std::uint8_t> blue(4 * 4 * 4, 0); // 4x4, then made blue, opaque
+        const std::vector<std::uint8_t> blue(std::size_t{4} * 4 * 4,
+                                             0); // 4x4, then made blue, opaque
         std::vector<std::uint8_t> pixels = blue;
         for (std::size_t i = 0; i < pixels.size(); i += 4) {
             pixels[i + 2] = 255;
             pixels[i + 3] = 255;
         }
-        const qk::ui::PanelImage image{.kind = qk::ui::PanelImage::Kind::Rgba,
-                                       .width = 4,
-                                       .height = 4,
-                                       .bytes = std::span(pixels),
-                                       .generation = 1};
-        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+        const qk::ui::PanelImage image{
+            .kind = qk::ui::PanelImage::Kind::Rgba,
+            .width = 4,
+            .height = 4,
+            .bytes = std::span(pixels),
+            .generation = 1,
+        };
+        qk::ui::Panel panel(registry,
+                            {
+                                .image = [&] { return image; },
+                                .imageSize = QSize(16, 16),
+                            },
                             *r, theme);
         panel.resize(panel.sizeHint());
         panel.refresh();
@@ -357,11 +374,16 @@ private slots:
         const Theme theme;
         std::vector<std::uint8_t> bytes{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 1, 2, 3};
         qk::ui::PanelImage image{
-            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(bytes), .generation = 1};
+            .kind = qk::ui::PanelImage::Kind::Png,
+            .bytes = std::span(bytes),
+            .generation = 1,
+        };
         qk::ui::Panel panel(registry,
-                            {.label = QStringLiteral("Moon"),
-                             .image = [&] { return image; },
-                             .imageSize = QSize(16, 16)},
+                            {
+                                .label = QStringLiteral("Moon"),
+                                .image = [&] { return image; },
+                                .imageSize = QSize(16, 16),
+                            },
                             *r, theme);
         panel.resize(panel.sizeHint());
         QTest::ignoreMessage(QtWarningMsg, "qkrellm: picture of 'Moon' cannot be decoded");
@@ -385,8 +407,15 @@ private slots:
         const Theme theme;
         const std::vector<std::uint8_t> png = pngOf(QColor(Qt::red), 8);
         const qk::ui::PanelImage image{
-            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(png), .generation = 1};
-        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+            .kind = qk::ui::PanelImage::Kind::Png,
+            .bytes = std::span(png),
+            .generation = 1,
+        };
+        qk::ui::Panel panel(registry,
+                            {
+                                .image = [&] { return image; },
+                                .imageSize = QSize(16, 16),
+                            },
                             *r, theme);
         panel.resize(panel.sizeHint());
         panel.setDevicePixelRatioForTesting(1.0);
@@ -411,8 +440,15 @@ private slots:
         const Theme theme;
         const std::vector<std::uint8_t> png = pngOf(QColor(Qt::red), 8);
         const qk::ui::PanelImage image{
-            .kind = qk::ui::PanelImage::Kind::Png, .bytes = std::span(png), .generation = 1};
-        qk::ui::Panel panel(registry, {.image = [&] { return image; }, .imageSize = QSize(16, 16)},
+            .kind = qk::ui::PanelImage::Kind::Png,
+            .bytes = std::span(png),
+            .generation = 1,
+        };
+        qk::ui::Panel panel(registry,
+                            {
+                                .image = [&] { return image; },
+                                .imageSize = QSize(16, 16),
+                            },
                             *r, theme);
         panel.refresh();
         qk::test::AllocProbe::start();

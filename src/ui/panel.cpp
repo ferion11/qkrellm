@@ -98,10 +98,12 @@ void Panel::refreshImage()
         if (image.kind == PanelImage::Kind::Png) {
             m_source.loadFromData(image.bytes.data(), static_cast<int>(image.bytes.size()), "PNG");
         } else if (image.width > 0 && image.height > 0 &&
-                   image.bytes.size() >= static_cast<std::size_t>(4 * image.width * image.height)) {
-            m_source = QImage(image.bytes.data(), image.width, image.height, 4 * image.width,
-                              QImage::Format_RGBA8888)
-                           .copy(); // the bytes are only valid during this call
+                   image.bytes.size() >= std::size_t{4} * static_cast<std::size_t>(image.width) *
+                                             static_cast<std::size_t>(image.height)) {
+            m_source =
+                QImage(image.bytes.data(), image.width, image.height, qsizetype{4} * image.width,
+                       QImage::Format_RGBA8888)
+                    .copy(); // the bytes are only valid during this call
         }
         if (m_source.isNull() && !std::exchange(m_imageWarned, true)) {
             qWarning("qkrellm: picture of '%s' cannot be decoded", qPrintable(m_label));
