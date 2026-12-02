@@ -4,9 +4,10 @@
  * /sys/devices/cpu_atom/cpus: one row each, "P-cores" and "E-cores". Otherwise one row,
  * "CPU", over /sys/devices/system/cpu/present. Per CPU the plugin reads
  * cpufreq/cpuinfo_avg_freq (kernel >= 6.13: average over the last interval) or, without
- * it, cpufreq/scaling_cur_freq; both in kHz. The charts use a fixed scale: the highest
- * cpufreq/cpuinfo_max_freq of the group (automatic when unknown). Option "maximum": show
- * the fastest core of each group instead of the average. Files are opened once and re-read
+ * it (or when it opens but cannot be read), cpufreq/scaling_cur_freq; both in kHz. The
+ * charts use a fixed scale: the highest cpufreq/cpuinfo_max_freq of the group (automatic
+ * when unknown). Option "maximum": show the fastest core of each group instead of the
+ * average. Files are opened once and re-read
  * with pread; sample() does not allocate. The root ("/sys") can be moved with QKRELLM_CPUFREQ_SYSFS
  * (tests). */
 #include <qkrellm/plugin.h>
@@ -126,9 +127,16 @@ static int open_frequency(int cpu)
         snprintf(path, sizeof path, "%s/devices/system/cpu/cpu%d/cpufreq/%s", sysfs_root(), cpu,
                  files[i]);
         const int fd = open(path, O_RDONLY | O_CLOEXEC);
-        if (fd >= 0) {
+        if (fd < 0) {
+            continue;
+        }
+        /* Keep it only if it reads: cpuinfo_avg_freq can open and then fail (EIO on arm64
+         * CPUs in an idle domain), which would hide scaling_cur_freq for good. */
+        char probe[32];
+        if (pread(fd, probe, sizeof probe, 0) > 0) {
             return fd;
         }
+        close(fd);
     }
     return -1;
 }

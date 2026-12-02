@@ -5,7 +5,9 @@
  * for replies happen on the thread the host gives it. Every round pings all hosts at once
  * and waits at most `timeout` ms (below the host's 2 s stop wait); a host that does not
  * answer in time shows "--". Names are resolved on the first round, then every 10 minutes;
- * a name that failed is tried again after a minute. */
+ * a name that failed is tried again after a minute. A name with IPv4 and IPv6 addresses
+ * is pinged on the resolver's first one, or on the other family's when that cannot be sent
+ * to (no IPv6 route, ICMPv6 not allowed). */
 #include "pingcore.h"
 
 #include <qkrellm/plugin.h>
@@ -36,9 +38,12 @@ typedef struct ping_host
 {
     char name[NAME_SIZE];
     int32_t row;
-    int family; /* AF_INET / AF_INET6 once resolved, 0 before */
-    struct sockaddr_storage addr;
-    socklen_t addr_len;
+    /* Up to two addresses once resolved: the resolver's first, then the first of the other
+     * family (tried when the first cannot be sent to). families[k] is 0 when unused. */
+    int families[2];
+    struct sockaddr_storage addrs[2];
+    socklen_t addr_lens[2];
+    int family; /* the family pinged this round (replies are matched on it), 0 = none */
     struct timespec resolved_at; /* of the last attempt */
     int attempted;
     int resolve_failed; /* the last attempt failed: retried after RETRY_FAILED_S */
@@ -56,7 +61,7 @@ typedef struct ping
     int64_t timeout_ms;
     int sock4;
     int sock6;
-    int hint_logged;
+    int hint_logged[2]; /* the socket hint was logged: [0] AF_INET, [1] AF_INET6 */
     uint32_t round;
 } ping;
 
@@ -97,7 +102,13 @@ static int32_t ping_create(const qk_host_api* host, const qk_config* config, voi
     for (int32_t i = 0; i < wanted; ++i) {
         const char* name = host->config_list_name(config, "hosts", i);
         const char* label = host->config_list_label(config, "hosts", i);
-        if (name == NULL || name[0] == '\0' || strlen(name) >= NAME_SIZE) {
+        if (name == NULL || name[0] == '\0') {
+            continue;
+        }
+        if (strlen(name) >= NAME_SIZE) {
+            char text[96];
+            snprintf(text, sizeof text, "host name too long (256+ characters): %.32s...", name);
+            ping_log(self, QK_LOG_WARNING, text);
             continue;
         }
         ping_host* h = &self->hosts[self->count];
@@ -154,7 +165,8 @@ static void resolve(ping* self, ping_host* h, struct timespec now)
     const int error = getaddrinfo(h->name, NULL, &hints, &found);
     h->resolved_at = now;
     h->attempted = 1;
-    if (error != 0 || found == NULL || found->ai_addrlen > sizeof h->addr) {
+    const struct addrinfo* picked[2] = {NULL, NULL};
+    if (error != 0 || ping_pick_addresses(found, picked) == 0) {
         h->resolve_failed = 1; /* an earlier address, if any, stays in use */
         if (!h->failure_logged) {
             h->failure_logged = 1;
@@ -164,9 +176,13 @@ static void resolve(ping* self, ping_host* h, struct timespec now)
             ping_log(self, QK_LOG_INFO, text);
         }
     } else {
-        memcpy(&h->addr, found->ai_addr, found->ai_addrlen);
-        h->addr_len = found->ai_addrlen;
-        h->family = found->ai_family;
+        for (int k = 0; k < 2; ++k) {
+            h->families[k] = picked[k] != NULL ? picked[k]->ai_family : 0;
+            if (picked[k] != NULL) {
+                memcpy(&h->addrs[k], picked[k]->ai_addr, picked[k]->ai_addrlen);
+                h->addr_lens[k] = picked[k]->ai_addrlen;
+            }
+        }
         h->resolve_failed = 0;
         h->failure_logged = 0;
     }
@@ -183,14 +199,15 @@ static int socket_for(ping* self, int family)
     if (*fd < 0) {
         *fd = socket(family, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC,
                      family == AF_INET ? IPPROTO_ICMP : IPPROTO_ICMPV6);
+        int* logged = &self->hint_logged[family == AF_INET ? 0 : 1];
         if (*fd < 0) {
-            if (!self->hint_logged) {
-                self->hint_logged = 1;
+            if (!*logged) {
+                *logged = 1;
                 ping_log(self, QK_LOG_WARNING, ping_socket_hint(errno));
             }
             return -1;
         }
-        self->hint_logged = 0; /* explained again if it fails after a success */
+        *logged = 0; /* explained again if it fails after a success */
     }
     return *fd;
 }
@@ -259,20 +276,25 @@ static int32_t ping_sample(void* instance)
     const struct timespec start = now_monotonic();
     for (int i = 0; i < self->count; ++i) {
         ping_host* h = &self->hosts[i];
-        if (h->family == 0) {
-            continue;
-        }
-        const int fd = socket_for(self, h->family);
-        if (fd < 0) {
-            continue;
-        }
-        uint8_t packet[PING_ECHO_SIZE];
         h->seq = (uint16_t)(((self->round & 0x0fffU) << 4U) | (uint32_t)i);
-        const size_t length = ping_build_echo(packet, sizeof packet, h->family, h->seq);
-        h->sent = now_monotonic();
-        if (sendto(fd, packet, length, 0, (const struct sockaddr*)&h->addr, h->addr_len) ==
-            (ssize_t)length) {
-            h->waiting = 1;
+        /* The first address; the other family's when its socket or send fails (no route
+         * for IPv6, ICMPv6 not allowed...). */
+        for (int k = 0; k < 2 && !h->waiting; ++k) {
+            h->family = h->families[k];
+            if (h->family == 0) {
+                break;
+            }
+            const int fd = socket_for(self, h->family);
+            if (fd < 0) {
+                continue;
+            }
+            uint8_t packet[PING_ECHO_SIZE];
+            const size_t length = ping_build_echo(packet, sizeof packet, h->family, h->seq);
+            h->sent = now_monotonic();
+            if (sendto(fd, packet, length, 0, (const struct sockaddr*)&h->addrs[k],
+                       h->addr_lens[k]) == (ssize_t)length) {
+                h->waiting = 1;
+            }
         }
     }
     /* Wait for the replies until every host answered or the timeout passed. */

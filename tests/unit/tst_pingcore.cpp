@@ -11,6 +11,7 @@
 #include <cstring>
 #include <string>
 
+#include <netdb.h>
 #include <sys/socket.h>
 
 namespace {
@@ -28,6 +29,53 @@ class TestPingCore final : public QObject
     Q_OBJECT
 
 private slots:
+    void pickAddresses()
+    {
+        // The first address, then the first one of the other family; others are skipped.
+        sockaddr_in6 v6a{};
+        v6a.sin6_family = AF_INET6;
+        sockaddr_in6 v6b{};
+        v6b.sin6_family = AF_INET6;
+        sockaddr_in v4{};
+        v4.sin_family = AF_INET;
+        addrinfo last{};
+        last.ai_family = AF_INET;
+        last.ai_addrlen = sizeof v4;
+        last.ai_addr = reinterpret_cast<sockaddr*>(&v4);
+        addrinfo second{};
+        second.ai_family = AF_INET6;
+        second.ai_addrlen = sizeof v6b;
+        second.ai_addr = reinterpret_cast<sockaddr*>(&v6b);
+        second.ai_next = &last;
+        addrinfo first{};
+        first.ai_family = AF_INET6;
+        first.ai_addrlen = sizeof v6a;
+        first.ai_addr = reinterpret_cast<sockaddr*>(&v6a);
+        first.ai_next = &second;
+        std::array<const addrinfo*, 2> picked{};
+        QCOMPARE(ping_pick_addresses(&first, picked.data()), 2);
+        QCOMPARE(picked[0], &first);
+        QCOMPARE(picked[1], &last);
+        // One family only.
+        QCOMPARE(ping_pick_addresses(&second, picked.data()), 2); // second -> last
+        QCOMPARE(ping_pick_addresses(&last, picked.data()), 1);
+        QCOMPARE(picked[0], &last);
+        QVERIFY(picked[1] == nullptr);
+        // Unknown families and oversized addresses are skipped.
+        addrinfo odd{};
+        odd.ai_family = AF_UNIX;
+        odd.ai_addrlen = sizeof v4;
+        odd.ai_addr = reinterpret_cast<sockaddr*>(&v4);
+        odd.ai_next = &last;
+        QCOMPARE(ping_pick_addresses(&odd, picked.data()), 1);
+        QCOMPARE(picked[0], &last);
+        addrinfo huge = last;
+        huge.ai_addrlen = sizeof(sockaddr_storage) + 1;
+        huge.ai_next = nullptr;
+        QCOMPARE(ping_pick_addresses(&huge, picked.data()), 0);
+        QCOMPARE(ping_pick_addresses(nullptr, picked.data()), 0);
+    }
+
     void rowKeys()
     {
         QCOMPARE(key("1.1.1.1"), std::string("1-1-1-1"));

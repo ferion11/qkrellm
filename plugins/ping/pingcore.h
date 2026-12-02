@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <time.h>
 
+struct addrinfo;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -31,6 +33,11 @@ size_t ping_build_echo(uint8_t* buf, size_t size, int family, uint16_t seq);
 /* 1 and *seq when `buf` holds an echo reply (type 0 for AF_INET, 129 for AF_INET6) of at
  * least 8 bytes, else 0. */
 int ping_parse_reply(const uint8_t* buf, size_t len, int family, uint16_t* seq);
+
+/* From a getaddrinfo() list: picked[0] = the first AF_INET/AF_INET6 entry whose address fits
+ * a sockaddr_storage, picked[1] = the first such entry of the other family (NULL if none).
+ * Returns how many were picked (0..2). */
+int ping_pick_addresses(const struct addrinfo* list, const struct addrinfo* picked[2]);
 
 /* Milliseconds from `start` to `end`. */
 double ping_elapsed_ms(struct timespec start, struct timespec end);

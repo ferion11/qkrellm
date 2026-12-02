@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 
 /* C plugin naming (snake_case) and exported entry points by design. */
@@ -32,7 +33,8 @@ typedef struct moon
     int32_t southern;
     int shown_frame; /* -1: no picture sent yet */
     int drawn_logged;
-    double fixed_time; /* QKRELLM_MOON_TIME (tests), or 0 */
+    int has_fixed_time;
+    double fixed_time; /* QKRELLM_MOON_TIME (tests): unix seconds, when has_fixed_time */
     char path[PATH_SIZE];
     uint8_t drawn[DRAWN_SIDE * DRAWN_SIDE * 4];
 } moon;
@@ -69,7 +71,14 @@ static int32_t moon_create(const qk_host_api* host, const qk_config* config, voi
         self->southern = 0;
     }
     const char* fixed = getenv("QKRELLM_MOON_TIME"); /* NOLINT(concurrency-mt-unsafe) */
-    self->fixed_time = fixed != NULL ? strtod(fixed, NULL) : 0.0;
+    if (fixed != NULL && fixed[0] != '\0') {
+        char* end = NULL;
+        const double value = strtod(fixed, &end);
+        if (end != NULL && *end == '\0') {
+            self->has_fixed_time = 1;
+            self->fixed_time = value;
+        }
+    }
     self->image = moon_add(host, "image", QK_FORMAT_IMAGE, PICTURE_SIDE);
     self->phase = moon_add(host, "phase", QK_FORMAT_TEXT, 0);
     if (self->image < 0 || self->phase < 0) {
@@ -89,9 +98,14 @@ static int send_frame(moon* self, int frame)
     if (file == NULL) {
         return 0;
     }
-    uint8_t* data = malloc(MAX_FRAME_BYTES);
-    const size_t size = data != NULL ? fread(data, 1, MAX_FRAME_BYTES, file) : 0;
-    const int ok = size > 0 && size < MAX_FRAME_BYTES && ferror(file) == 0;
+    /* Exactly the file's size (a frame is a few KiB): no 1 MiB buffer per frame. */
+    struct stat info;
+    const int sized =
+        fstat(fileno(file), &info) == 0 && info.st_size > 0 && info.st_size <= MAX_FRAME_BYTES;
+    const size_t expected = sized ? (size_t)info.st_size : 0;
+    uint8_t* data = sized ? malloc(expected) : NULL;
+    const size_t size = data != NULL ? fread(data, 1, expected, file) : 0;
+    const int ok = data != NULL && size == expected && ferror(file) == 0;
     fclose(file);
     if (ok) {
         self->host->set_image_png(self->host->host_ctx, self->image, data, (uint32_t)size);
@@ -103,7 +117,7 @@ static int send_frame(moon* self, int frame)
 static int32_t moon_sample(void* instance)
 {
     moon* self = instance;
-    const double now = self->fixed_time != 0.0 ? self->fixed_time : (double)time(NULL);
+    const double now = self->has_fixed_time ? self->fixed_time : (double)time(NULL);
     const moon_phase phase = moon_phase_at(now);
     char text[TEXT_SIZE];
     moon_text(phase, text, sizeof text);

@@ -2,6 +2,7 @@
 #include "pingcore.h"
 
 #include <errno.h>
+#include <netdb.h>
 #include <string.h>
 #include <sys/socket.h>
 
@@ -58,6 +59,26 @@ int ping_parse_reply(const uint8_t* buf, size_t len, int family, uint16_t* seq)
     }
     *seq = (uint16_t)(((unsigned)buf[6] << 8U) | (unsigned)buf[7]);
     return 1;
+}
+
+int ping_pick_addresses(const struct addrinfo* list, const struct addrinfo* picked[2])
+{
+    picked[0] = NULL;
+    picked[1] = NULL;
+    for (const struct addrinfo* a = list; a != NULL; a = a->ai_next) {
+        const int usable = (a->ai_family == AF_INET || a->ai_family == AF_INET6) &&
+                           a->ai_addr != NULL && a->ai_addrlen <= sizeof(struct sockaddr_storage);
+        if (!usable) {
+            continue;
+        }
+        if (picked[0] == NULL) {
+            picked[0] = a;
+        } else if (a->ai_family != picked[0]->ai_family) {
+            picked[1] = a;
+            return 2;
+        }
+    }
+    return picked[0] != NULL ? 1 : 0;
 }
 
 double ping_elapsed_ms(struct timespec start, struct timespec end)

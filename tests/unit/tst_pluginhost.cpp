@@ -691,6 +691,21 @@ private slots:
         QVERIFY(rows[0].chart);
     }
 
+    void pingLongHostNameWarns()
+    {
+        // A name the plugin cannot keep (256+ characters) is reported, not dropped silently.
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const std::string longName(300, 'a');
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral(
+                                 "plugin 'ping': host name too long \\(256\\+ characters\\): "
+                                 "a{32}")));
+        const auto monitor = pingMonitor(loader, registry, {{"hosts", longName + ", 127.0.0.1"}});
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{1});
+    }
+
     void pingTimeoutBelowTheStopWait()
     {
         // A round must end before the host's 2 s stop wait, or Apply and quit would abandon
@@ -1018,6 +1033,19 @@ private slots:
                 monitor->text(1) == u"49%");
     }
 
+    void moonTimeZeroIsTheEpoch()
+    {
+        // QKRELLM_MOON_TIME=0 is 1970-01-01 00:00 UTC (a last quarter: 50%, frame 24), not
+        // "unset".
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = moonAt(loader, registry, 0);
+        QVERIFY(monitor);
+        monitor->sample();
+        QVERIFY(monitor->text(1) == u"50%");
+        QCOMPARE(bytesOf(monitor->image(0)), moonFrame(24));
+    }
+
     void moonPictureOnlyOnChange()
     {
         PluginLoader loader;
@@ -1131,6 +1159,25 @@ private slots:
         QCOMPARE(monitor->rows()[0].chartMax, 0.0); // no cpuinfo_max_freq: automatic
         monitor->sample();
         QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.0e9F); // (0.8 + 1.2) / 2 GHz
+    }
+
+    void cpufreqFallsBackWhenAvgUnreadable()
+    {
+        // cpuinfo_avg_freq that opens but cannot be read (arm64 idle domains: EIO; here a
+        // directory: EISDIR) must not hide scaling_cur_freq.
+        QTemporaryDir root;
+        QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0\n"));
+        QVERIFY(QDir().mkpath(
+            root.filePath(QStringLiteral("devices/system/cpu/cpu0/cpufreq/cpuinfo_avg_freq"))));
+        QVERIFY(writeFile(
+            root.filePath(QStringLiteral("devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")),
+            "1200000\n"));
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = cpufreqAt(loader, registry, root.path().toLocal8Bit());
+        QVERIFY(monitor);
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.2e9F);
     }
 
     void cpufreqPartlyUnreadable()
