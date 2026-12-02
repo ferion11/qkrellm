@@ -78,8 +78,11 @@ public:
     [[nodiscard]] std::u16string_view text(std::size_t row) const;
     /// The row's picture (published; kind None until the plugin sends one).
     [[nodiscard]] const PluginImage& image(std::size_t row) const;
-    /// A slow sample() is running (tests).
+    /// A slow sample() is running or requested (tests).
     [[nodiscard]] bool sampling() const;
+    /// The plugin's sample() has been entered and has not returned yet (tests: a stop
+    /// requested before the worker picks the round up is not a stuck sample()).
+    [[nodiscard]] bool insideSample() const;
     /// Tests: blocks until a running slow sample() returns or `timeout` passes; true if idle.
     bool waitIdle(std::chrono::milliseconds timeout);
 

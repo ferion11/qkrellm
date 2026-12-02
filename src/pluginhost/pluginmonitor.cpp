@@ -664,6 +664,11 @@ bool PluginMonitor::sampling() const
     return m_context->running;
 }
 
+bool PluginMonitor::insideSample() const
+{
+    return m_context->phase.load() == Phase::Sample;
+}
+
 bool PluginMonitor::waitIdle(std::chrono::milliseconds timeout)
 {
     PluginContext& ctx = *m_context;

@@ -583,6 +583,7 @@ private slots:
         auto monitor = slowMonitor(loader, registry, {{"delayMs", "1500"}});
         QVERIFY(monitor);
         monitor->sample();
+        QTRY_VERIFY(monitor->insideSample()); // the worker is in sample(), not just asked
         QTest::ignoreMessage(
             QtWarningMsg, QRegularExpression(QStringLiteral(
                               "plugin 'slow': sample\\(\\) did not return in 100 ms; abandoned")));
@@ -606,7 +607,7 @@ private slots:
         QVERIFY(a && b);
         a->sample();
         b->sample();
-        QTRY_VERIFY(a->sampling() && b->sampling());
+        QTRY_VERIFY(a->insideSample() && b->insideSample()); // stuck, not merely requested
         a.reset();
         b.reset();
         QTest::ignoreMessage(QtWarningMsg,
