@@ -154,12 +154,14 @@ All notable changes to this project are documented here. Format:
   `Theme`. The startup benchmark now reads the clock after the whole first frame.
 
 ### Fixed
-- A plugin row whose format changes on Apply shows the new unit (the first one was kept).
-- Quitting (or Apply) with several stuck slow plugins waits about 2 s in all, not 2 s each.
+- A plugin row whose format changes on Apply shows the new unit and starts a new history
+  (the first unit was kept).
+- Quitting, or disabling several stuck slow plugins in one Apply, waits about 2 s in all,
+  not 2 s each.
 - `ping` falls back to a name's other address family (IPv4/IPv6) when the first cannot be
   sent to, and reports host names of 256+ characters instead of dropping them silently.
-- `cpufreq` falls back to `scaling_cur_freq` when `cpuinfo_avg_freq` opens but cannot be
-  read (arm64 idle domains).
+- `cpufreq` falls back to `scaling_cur_freq` whenever `cpuinfo_avg_freq` cannot be read
+  (arm64 idle domains), instead of leaving that CPU out.
 - `moon`: `QKRELLM_MOON_TIME=0` means 1970-01-01, not "unset"; frames are read at their size.
 - The saved window position is moved fully onto the screen the window overlaps most (it
   could be restored mostly off a smaller screen); `state.ini` is no longer rewritten on

@@ -124,7 +124,8 @@ of `name[=label]` items whose names and labels cannot contain `,` or `=` — and
   `chart`, `chartHeight` (0 or 4–200) and `labels` (`row-key=label`); future host keys
   will start with `qk`;
 - builds the plugin's preferences page from the declarations; Apply creates the plugin
-  again with the new values (history kept, the rows' keys being the same).
+  again with the new values (history kept for rows whose key and format stay the same; a
+  row whose format changed starts a new history).
 
 `plugin.hpp` wraps the accessors in `qk::plugin::Config` and takes the options in
 `makeDescriptor`.

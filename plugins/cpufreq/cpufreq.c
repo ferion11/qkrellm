@@ -4,7 +4,7 @@
  * /sys/devices/cpu_atom/cpus: one row each, "P-cores" and "E-cores". Otherwise one row,
  * "CPU", over /sys/devices/system/cpu/present. Per CPU the plugin reads
  * cpufreq/cpuinfo_avg_freq (kernel >= 6.13: average over the last interval) or, without
- * it (or when it opens but cannot be read), cpufreq/scaling_cur_freq; both in kHz. The
+ * it (or whenever it cannot be read), cpufreq/scaling_cur_freq; both in kHz. The
  * charts use a fixed scale: the highest cpufreq/cpuinfo_max_freq of the group (automatic
  * when unknown). Option "maximum": show the fastest core of each group instead of the
  * average. Files are opened once and re-read
@@ -24,7 +24,8 @@ enum { MAX_CPUS = 4096, MAX_GROUPS = 2, PATH_LEN = 512 };
 typedef struct group
 {
     int32_t row;
-    int* fds; /* one per CPU of the group; -1 = no frequency file */
+    int* fds; /* two per CPU of the group: [2i] cpuinfo_avg_freq, [2i+1] scaling_cur_freq;
+                 -1 = no such file */
     int count;
 } group;
 
@@ -119,32 +120,18 @@ static int read_cpu_list(const char* relative, int* cpus, int max)
     return parse_cpu_list(text, cpus, max);
 }
 
-static int open_frequency(int cpu)
+/* cpufreq/<name> of `cpu`, opened for pread; -1 when absent. */
+static int open_frequency(int cpu, const char* name)
 {
-    static const char* const files[] = {"cpuinfo_avg_freq", "scaling_cur_freq"};
-    for (size_t i = 0; i < sizeof files / sizeof files[0]; ++i) {
-        char path[PATH_LEN];
-        snprintf(path, sizeof path, "%s/devices/system/cpu/cpu%d/cpufreq/%s", sysfs_root(), cpu,
-                 files[i]);
-        const int fd = open(path, O_RDONLY | O_CLOEXEC);
-        if (fd < 0) {
-            continue;
-        }
-        /* Keep it only if it reads: cpuinfo_avg_freq can open and then fail (EIO on arm64
-         * CPUs in an idle domain), which would hide scaling_cur_freq for good. */
-        char probe[32];
-        if (pread(fd, probe, sizeof probe, 0) > 0) {
-            return fd;
-        }
-        close(fd);
-    }
-    return -1;
+    char path[PATH_LEN];
+    snprintf(path, sizeof path, "%s/devices/system/cpu/cpu%d/cpufreq/%s", sysfs_root(), cpu, name);
+    return open(path, O_RDONLY | O_CLOEXEC);
 }
 
 static void close_groups(cpufreq* self)
 {
     for (int g = 0; g < self->group_count; ++g) {
-        for (int i = 0; i < self->groups[g].count; ++i) {
+        for (int i = 0; i < 2 * self->groups[g].count; ++i) {
             if (self->groups[g].fds[i] >= 0) {
                 close(self->groups[g].fds[i]);
             }
@@ -175,13 +162,14 @@ static double max_frequency(const int* cpus, int count)
 static int add_group(cpufreq* self, const char* key, const char* label, const int* cpus, int count)
 {
     group* g = &self->groups[self->group_count];
-    g->fds = malloc((size_t)count * sizeof *g->fds);
+    g->fds = malloc(2 * (size_t)count * sizeof *g->fds);
     if (g->fds == NULL) {
         return -1;
     }
     g->count = count;
     for (int i = 0; i < count; ++i) {
-        g->fds[i] = open_frequency(cpus[i]);
+        g->fds[2 * i] = open_frequency(cpus[i], "cpuinfo_avg_freq");
+        g->fds[2 * i + 1] = open_frequency(cpus[i], "scaling_cur_freq");
     }
     ++self->group_count;
     const qk_row_desc row = {
@@ -265,7 +253,12 @@ static int32_t cpufreq_sample(void* instance)
         double fastest = 0.0;
         int count = 0;
         for (int i = 0; i < grp->count; ++i) {
-            const long long khz = grp->fds[i] >= 0 ? read_khz(grp->fds[i]) : -1;
+            /* The average when it reads; it can fail and come back (EIO on arm64 CPUs in an
+             * idle domain), so scaling_cur_freq is tried every time it does not. */
+            long long khz = grp->fds[2 * i] >= 0 ? read_khz(grp->fds[2 * i]) : -1;
+            if (khz < 0 && grp->fds[2 * i + 1] >= 0) {
+                khz = read_khz(grp->fds[2 * i + 1]);
+            }
             if (khz >= 0) { /* offline or unreadable CPUs are left out */
                 sum += (double)khz;
                 fastest = (double)khz > fastest ? (double)khz : fastest;

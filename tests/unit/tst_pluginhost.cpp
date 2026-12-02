@@ -1192,6 +1192,26 @@ private slots:
         QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.2e9F);
     }
 
+    void cpufreqFallsBackWhenAvgStopsReading()
+    {
+        // The failure can come and go with the CPU's idle state: a read that fails later
+        // must also fall back, not drop the CPU.
+        QTemporaryDir root;
+        const QString dir = root.filePath(QStringLiteral("devices/system/cpu/cpu0/cpufreq/"));
+        QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0\n"));
+        QVERIFY(writeFile(dir + QStringLiteral("cpuinfo_avg_freq"), "800000\n"));
+        QVERIFY(writeFile(dir + QStringLiteral("scaling_cur_freq"), "1200000\n"));
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = cpufreqAt(loader, registry, root.path().toLocal8Bit());
+        QVERIFY(monitor);
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 0.8e9F);
+        QVERIFY(writeFile(dir + QStringLiteral("cpuinfo_avg_freq"), "")); // reads nothing now
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.2e9F);
+    }
+
     void cpufreqPartlyUnreadable()
     {
         QTemporaryDir root; // three CPUs, one without a frequency file (offline)

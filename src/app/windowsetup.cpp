@@ -167,6 +167,9 @@ void keepWindowPosition(QWidget& window, const QString& statePath, std::chrono::
         for (const QScreen* screen : QGuiApplication::screens()) {
             available.append(screen->availableGeometry());
         }
+        // Not shown yet: until its layout runs the window has Qt's default size (640 px wide),
+        // which would pull a window docked at the right edge to the left.
+        window.adjustSize();
         placed = placeOnScreens(*saved, window.frameGeometry().size(), available);
         if (placed) {
             window.move(*placed);

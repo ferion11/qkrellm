@@ -7,14 +7,17 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
 #include <QMenu>
 #include <QObject>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QSystemTrayIcon>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QVBoxLayout>
 #include <QWidget>
 
 #include <algorithm>
@@ -161,6 +164,26 @@ private slots:
         QVERIFY(!QFile::exists(path));
         window.move(30, 40);
         QTRY_COMPARE(loadWindowPosition(path, kAlways), std::optional(QPoint(30, 40)));
+    }
+
+    void restoredAtTheRightEdgeKeepsItsPlace()
+    {
+        // A hidden window has Qt's default size until its layout runs: the placement must use
+        // the real (fixed) size, or a window docked at the right edge jumps left on start.
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("state.ini"));
+        const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
+        const QPoint saved(screen.right() + 1 - 70, screen.top() + 10);
+        QVERIFY(saveWindowPosition(path, saved));
+        QWidget window;
+        auto* layout = new QVBoxLayout(&window);
+        layout->setSizeConstraint(QLayout::SetFixedSize);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto* content = new QWidget;
+        content->setFixedSize(70, 100);
+        layout->addWidget(content);
+        qk::app::keepWindowPosition(window, path, std::chrono::milliseconds(50));
+        QCOMPARE(window.pos(), saved);
     }
 
     void saveFailsGracefully()
