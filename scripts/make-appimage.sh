@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds, tests and packages qkrellm as an x86_64 AppImage with linuxdeploy (+ Qt plugin).
-# Used by .github/workflows/appimage.yml; runs the same way locally. Everything lands under
+# Used by .github/workflows/appimage-build.yml; runs the same way locally. Everything lands under
 # ${QKRELLM_OUT:-/tmp/qkrellm}: build/appimage, appimage/{tools,AppDir,out}.
 #
-#   scripts/make-appimage.sh            # -> /tmp/qkrellm/appimage/out/qkrellm-<ver>-x86_64.AppImage
+#   scripts/make-appimage.sh            # -> /tmp/qkrellm/appimage/out/qkrellm-git-g<sha>-x86_64.AppImage
 #
 # Environment:
 #   QMAKE                  qmake of the Qt to bundle (default: qmake6 or qmake on PATH)
-#   QK_APPIMAGE_VERSION    version in the file name (default: <project version>-g<short sha>)
+#   QK_APPIMAGE_VERSION    version in the file name (default: git-g<short sha>, a development
+#                          build reporting X.Y.Z+git.<sha>). A value not starting with "git"
+#                          (X.Y.Z from a release tag) builds a release, reporting X.Y.Z.
 #   QK_UPDATE_INFORMATION  AppImage update info; when set, a .zsync file is produced as well
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -41,10 +43,10 @@ QMAKE=${QMAKE:-$(command -v qmake6 || command -v qmake || true)}
 export QMAKE
 
 cd "$repo"
-version=${QK_APPIMAGE_VERSION:-}
-if [[ -z "$version" ]]; then
-    version=$(sed -n 's/^ *VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -n1)
-    version="$version-g$(git rev-parse --short HEAD)"
+commit=$(git rev-parse --short HEAD 2>/dev/null || true) # empty outside a git checkout
+version=${QK_APPIMAGE_VERSION:-git${commit:+-g$commit}}
+if [[ "$version" != git* ]]; then
+    commit="" # a release: the version alone
 fi
 
 # 1. Build + test. Warnings are policed by the CI build jobs, not here: the packaging
@@ -52,7 +54,8 @@ fi
 cmake --preset release -B "$build" \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DQKRELLM_WARNINGS_AS_ERRORS=OFF \
-    -DQKRELLM_BUILD_TOOLS=OFF >/dev/null
+    -DQKRELLM_BUILD_TOOLS=OFF \
+    -DQKRELLM_BUILD_COMMIT="$commit" >/dev/null
 cmake --build "$build"
 QT_QPA_PLATFORM=offscreen ctest --test-dir "$build" --output-on-failure
 

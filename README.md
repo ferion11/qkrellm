@@ -11,14 +11,19 @@ and sensors, extensible through a **stable C plugin API**. Linux only.
 
 ## Try it
 
-A development AppImage (x86_64) is rebuilt on every push to `main` and published as the
-[`continuous-master` pre-release](https://github.com/ferion11/qkrellm/releases/tag/continuous-master):
+The AppImage (x86_64, glibc 2.35+, X11 or XWayland) of the
+[latest release](https://github.com/ferion11/qkrellm/releases/latest) is
+`qkrellm-<version>-x86_64.AppImage`:
 
 ```sh
 chmod +x qkrellm-*-x86_64.AppImage && ./qkrellm-*-x86_64.AppImage
 ```
 
-It is a snapshot of the current state, not a stable release.
+A development AppImage, `qkrellm-git-g<commit>-x86_64.AppImage`, is rebuilt on every push to
+`main` and published as the
+[`continuous-master` pre-release](https://github.com/ferion11/qkrellm/releases/tag/continuous-master).
+It is a snapshot of the current state, not a stable release; `qkrellm --version` shows its
+commit (`X.Y.Z+git.<commit>`).
 
 ## Goals
 

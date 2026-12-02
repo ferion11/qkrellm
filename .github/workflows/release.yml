@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tagged release: pushing a tag vX.Y.Z builds the AppImage with version X.Y.Z
+# (qkrellm-X.Y.Z-x86_64.AppImage) and publishes it as a normal GitHub release, marked latest,
+# with the notes from the CHANGELOG section "## [X.Y.Z]". A tag that is not vX.Y.Z, does not
+# match project(VERSION) or has no CHANGELOG section fails before anything is built.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: check tag, version and notes
+    if: github.repository == 'ferion11/qkrellm'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches project(VERSION); the CHANGELOG has its section
+        id: check
+        run: |
+          version=$(scripts/release-version.sh "$GITHUB_REF_NAME")
+          scripts/release-notes.sh "$version" > notes.md
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: notes.md
+          if-no-files-found: error
+
+  appimage:
+    needs: version
+    uses: ./.github/workflows/appimage-build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      update_information: gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|qkrellm-*-x86_64.AppImage.zsync
+
+  publish:
+    name: publish release
+    needs: [version, appimage]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: qkrellm-appimage
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --latest \
+            --title "qkrellm $VERSION" \
+            --notes-file notes.md

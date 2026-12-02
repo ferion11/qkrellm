@@ -28,6 +28,10 @@ add_test(NAME budget.qt_modules
     COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
             "$<TARGET_FILE:qkrellm>" ${QKRELLM_ALLOWED_QT_MODULES})
 
+# --- Packaging: the tag release checks (release.yml) refuse a wrong tag or missing notes. ---
+add_test(NAME packaging.release_scripts
+    COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-release-scripts.sh")
+
 # --- Packaging: the "plugins" install component holds the bundled plugins (the AppImage
 #     ships it) and not the example. ---
 if(QKRELLM_BUILD_PLUGINS)
