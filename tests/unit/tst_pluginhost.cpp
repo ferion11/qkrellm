@@ -195,7 +195,6 @@ private slots:
         QTest::newRow("sample") << "null-sample" << "without create, sample or destroy";
         QTest::newRow("missing") << "nonexistent" << "not found";
         QTest::newRow("name") << "../plugins/example-hello" << "invalid plugin name";
-        QTest::newRow("minor") << "wrong-minor" << "another plugin ABI version";
         QTest::newRow("reserved") << "reserved"
                                   << "unknown descriptor flags or reserved fields set";
         QTest::newRow("flags") << "flags" << "unknown descriptor flags or reserved fields set";
@@ -208,6 +207,50 @@ private slots:
         const auto plugin = loader.load("slow");
         QVERIFY(plugin != nullptr);
         QCOMPARE(plugin->descriptor->flags, std::uint32_t{QK_PLUGIN_SLOW});
+    }
+
+    void acceptsNewerMinor()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("newer-minor"); // a plugin built for a later 1.x
+        QVERIFY(plugin != nullptr);
+        MetricRegistry registry(8);
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick);
+        QVERIFY(monitor);
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.0F);
+    }
+
+    void refusesOldMajor()
+    {
+        PluginLoader loader;
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral(
+                                 "plugin 'old-major': .*built for another plugin ABI version "
+                                 "\\(0\\.x; this qkrellm takes 1\\.x\\)")));
+        QVERIFY(loader.load("old-major") == nullptr);
+    }
+
+    void acceptsLargerStructs()
+    {
+        PluginLoader loader;
+        const auto plugin = loader.load("larger");
+        QVERIFY(plugin != nullptr);
+        MetricRegistry registry(8);
+        const auto monitor = PluginMonitor::create(plugin, registry, kTick, {{"big", "false"}});
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{1});
+        QCOMPARE(monitor->rows()[0].label, std::string("Larger"));
+        monitor->sample();
+        QCOMPARE(latest(registry, monitor->rows()[0].metric), 1.0F);
+    }
+
+    void refusesSmallerThanV10()
+    {
+        PluginLoader loader;
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral(
+                                               "plugin 'small': .*descriptor too small")));
+        QVERIFY(loader.load("small") == nullptr);
     }
 
     void rejectsNonElf()

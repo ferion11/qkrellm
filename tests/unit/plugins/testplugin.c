@@ -7,7 +7,7 @@
  *   4 create-fails    create returns QK_ERROR
  *   5 no-rows         create declares no row
  *   6 errors          sample: add_row (outside create), push to row 99, returns QK_ERROR
- *   7 wrong-minor     minor + 1
+ *   7 newer-minor     minor + 1 (a later 1.x: accepted)
  *   8 reserved        descriptor reserved0 = 1
  *   9 bad-rows        invalid rows (key, flags, reserved0, repeat) + push in create; 1 good
  *  10 null-instance   create returns QK_OK with a NULL instance
@@ -16,6 +16,9 @@
  *  13 flags           descriptor flags = 0x2 (unknown)
  *  14 thread          sample pushes from another thread, then pushes 1e300 / inf rows
  *  15 options         a broken option schema around one valid INT option "good"
+ *  16 old-major       major 0 (a pre-1.0 plugin)
+ *  17 larger          descriptor, its row and its option inside bigger structs (a later 1.x)
+ *  18 small           descriptor struct_size 8 bytes short of 1.0
  */
 #include <qkrellm/plugin.h>
 
@@ -78,6 +81,28 @@ static int32_t test_create(const qk_host_api* host, const qk_config* config, voi
         self->row = add(host, "test", 0, 0);
         self->big = add(host, "big", 0, 0);
         self->inf = add(host, "inf", 0, 0);
+    } else if (VARIANT == 17) {
+        /* A row description from a later 1.x: bigger, with a field this host does not know. */
+        struct
+        {
+            qk_row_desc base;
+            uint64_t future;
+        } const larger = {
+            .base =
+                {
+                    .struct_size = sizeof larger,
+                    .format = QK_FORMAT_NUMBER,
+                    .flags = 0,
+                    .reserved0 = 0,
+                    .chart_max = 0.0,
+                    .label = "Larger",
+                    .key = "larger",
+                    .image_width = 0,
+                    .image_height = 0,
+                },
+            .future = 42,
+        };
+        self->row = host->add_row(host->host_ctx, &larger.base);
     } else if (VARIANT != 5) {
         self->row = add(host, "test", QK_ROW_CHART, 0);
     }
@@ -245,33 +270,55 @@ static const qk_option* const test_option_list[] = {
     &test_options[5], &test_more[0],    &test_more[1],    &test_more[2],    &test_big.base,
 };
 
-static const qk_plugin_descriptor test_descriptor = {
-    .struct_size = sizeof(qk_plugin_descriptor),
-    .abi_major = VARIANT == 1 ? QK_ABI_VERSION_MAJOR + 1 : QK_ABI_VERSION_MAJOR,
-    .abi_minor = VARIANT == 7 ? QK_ABI_VERSION_MINOR + 1 : QK_ABI_VERSION_MINOR,
-    .reserved0 = VARIANT == 8 ? 1 : 0,
-    .id = VARIANT == 12 ? NULL : "test.plugin",
-    .name = "Test",
-    .version = "0",
-    .description = "test",
-    .period_ms = 2500,
-    .flags = VARIANT == 13 ? 0x2U : 0,
-    .create = test_create,
-    .sample = VARIANT == 3 ? NULL : test_sample,
-    .destroy = test_destroy,
-    .options = VARIANT == 15 ? test_option_list : NULL,
-    .option_count = VARIANT == 15 ? sizeof test_option_list / sizeof test_option_list[0] : 0,
-    .reserved1 = 0,
+static const qk_option* const test_larger_options[] = {
+    &test_big.base,
+};
+
+/* The descriptor inside a bigger struct: variant 17 says so in struct_size (a later 1.x). */
+typedef struct test_wrapped
+{
+    qk_plugin_descriptor base;
+    uint64_t future;
+} test_wrapped;
+
+static const test_wrapped test_descriptor = {
+    .base =
+        {
+            .struct_size = VARIANT == 17   ? sizeof(test_wrapped)
+                           : VARIANT == 18 ? sizeof(qk_plugin_descriptor) - 8
+                                           : sizeof(qk_plugin_descriptor),
+            .abi_major = VARIANT == 1    ? QK_ABI_VERSION_MAJOR + 1
+                         : VARIANT == 16 ? 0
+                                         : QK_ABI_VERSION_MAJOR,
+            .abi_minor = VARIANT == 7 ? QK_ABI_VERSION_MINOR + 1 : QK_ABI_VERSION_MINOR,
+            .reserved0 = VARIANT == 8 ? 1 : 0,
+            .id = VARIANT == 12 ? NULL : "test.plugin",
+            .name = "Test",
+            .version = "0",
+            .description = "test",
+            .period_ms = 2500,
+            .flags = VARIANT == 13 ? 0x2U : 0,
+            .create = test_create,
+            .sample = VARIANT == 3 ? NULL : test_sample,
+            .destroy = test_destroy,
+            .options =
+                VARIANT == 15 ? test_option_list : (VARIANT == 17 ? test_larger_options : NULL),
+            .option_count = VARIANT == 15   ? sizeof test_option_list / sizeof test_option_list[0]
+                            : VARIANT == 17 ? 1
+                                            : 0,
+            .reserved1 = 0,
+        },
+    .future = 0,
 };
 
 #if VARIANT != 2
-QK_DECLARE_PLUGIN_ENTRY(&test_descriptor)
+QK_DECLARE_PLUGIN_ENTRY(&test_descriptor.base)
 #else
 /* No entry point; keep the descriptor referenced so the compiler does not complain. */
 QK_PLUGIN_EXPORT const qk_plugin_descriptor* not_the_entry(void);
 QK_PLUGIN_EXPORT const qk_plugin_descriptor* not_the_entry(void)
 {
-    return &test_descriptor;
+    return &test_descriptor.base;
 }
 #endif
 

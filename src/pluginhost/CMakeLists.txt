@@ -2,6 +2,7 @@
 # qkrellm_pluginhost: finds, loads and samples plugins through the public C ABI
 # (include/qkrellm, ADR 0004). QtCore only; drawing stays in ui/app.
 add_library(qkrellm_pluginhost STATIC
+    abisizes.h
     plugincontext.h
     plugininstances.cpp
     plugininstances.h

@@ -2,6 +2,7 @@
 #include "pluginhost/pluginloader.h"
 
 #include "core/config.h"
+#include "pluginhost/abisizes.h"
 #include "pluginhost/pluginoptions.h"
 
 #include <QCoreApplication>
@@ -21,9 +22,8 @@ namespace qk::pluginhost {
 
 namespace {
 
-/// Accepted until the M4 freeze: exactly the version this host was built with.
+/// ABI 1.x: this major, any minor (later minors only append to the structs).
 constexpr std::uint32_t kMajor = QK_ABI_VERSION_MAJOR;
-constexpr std::uint32_t kMinor = QK_ABI_VERSION_MINOR;
 
 /// <dir>/<name>.so
 std::string libraryPath(const std::string& dir, const std::string& name)
@@ -45,10 +45,13 @@ const char* descriptorProblem(const qk_plugin_descriptor* d)
     if (d == nullptr) {
         return "qk_plugin_entry() returned no descriptor";
     }
-    if (d->abi_major != kMajor || d->abi_minor != kMinor) {
-        return "built for another plugin ABI version";
+    if (d->abi_major != kMajor) {
+        return d->abi_major == 0 ? "built for another plugin ABI version (0.x; this qkrellm "
+                                   "takes 1.x)"
+                                 : "built for another plugin ABI version (a later major; this "
+                                   "qkrellm takes 1.x)";
     }
-    if (d->struct_size < sizeof(qk_plugin_descriptor)) {
+    if (d->struct_size < kDescriptorSizeV1) {
         return "descriptor too small";
     }
     if (d->id == nullptr || d->name == nullptr || d->version == nullptr) {

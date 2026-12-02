@@ -2,6 +2,7 @@
 #include "pluginhost/pluginmonitor.h"
 
 #include "core/config.h"
+#include "pluginhost/abisizes.h"
 
 #include <QtGlobal>
 
@@ -102,7 +103,7 @@ std::int32_t hostAddRow(void* ctx, const qk_row_desc* row) noexcept
         return -1;
     }
     const char* problem = nullptr;
-    if (row == nullptr || row->struct_size < sizeof(qk_row_desc)) {
+    if (row == nullptr || row->struct_size < kRowDescSizeV1) {
         problem = "missing or too small";
     } else if (row->reserved0 != 0 || (row->flags & ~QK_ROW_CHART) != 0) {
         problem = "reserved0 or unknown flags set";

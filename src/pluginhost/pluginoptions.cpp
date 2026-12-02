@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pluginhost/pluginoptions.h"
 
+#include "pluginhost/abisizes.h"
+
 #include <QtGlobal>
 
 #include <algorithm>
@@ -113,7 +115,7 @@ PluginOptions::PluginOptions(std::string plugin, const qk_plugin_descriptor& des
         v.min = o.min;
         v.max = o.max;
         v.defaultValue = def;
-        if (o.struct_size < sizeof(qk_option) || o.reserved1 != nullptr) {
+        if (o.struct_size < kOptionSizeV1 || o.reserved1 != nullptr) {
             problem = "declaration too small or reserved1 set";
         } else if (!isOptionKey(o.key)) {
             problem = "key missing or not [a-zA-Z0-9]+";

@@ -2,16 +2,19 @@
 /*
  * qkrellm plugin ABI — public C interface.
  *
- * STATUS: v0.5 DRAFT. Unstable until milestone M4 freezes ABI v1 (breaking changes are
- * allowed until then and noted in CHANGELOG.md).
+ * STATUS: v1.0 — stable. From here on the ABI only grows compatibly (minor versions);
+ * an incompatible change would be major 2, with an ADR. See docs/plugin-api.md.
  *
  * Rules (enforced by tests/abi and include/qkrellm/AGENTS.md):
  *  - Pure C11, no Qt, no C++ types. Plugins never link Qt; the host does all drawing.
  *  - Every struct starts with `uint32_t struct_size` and is append-only: never reorder,
  *    remove or change the type of an existing field. Readers must check QK_HAS_FIELD
  *    before touching a field added in a later minor version.
- *  - Adding a field/function  -> bump QK_ABI_VERSION_MINOR.
+ *  - Adding a field/function  -> bump QK_ABI_VERSION_MINOR; mark it "since 1.N".
  *  - Any incompatible change  -> bump QK_ABI_VERSION_MAJOR (the host refuses other majors).
+ *  - A 1.x host loads any 1.x plugin: it needs struct_size >= the 1.0 size and ignores
+ *    what follows. A plugin built for a later minor checks QK_HAS_FIELD(host, qk_host_api,
+ *    ...) before calling host functions added after the host it runs in.
  *  - Exceptions, longjmp and Qt objects must never cross this boundary.
  *  - Enums name values only: struct fields and function signatures use fixed-width integers
  *    (an enum's size depends on compiler flags such as -fshort-enums).
@@ -27,8 +30,8 @@
 /* NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-macro-to-enum,modernize-macro-to-enum,cppcoreguidelines-use-enum-class,readability-identifier-naming,modernize-redundant-void-arg,modernize-use-using)
  */
 
-#define QK_ABI_VERSION_MAJOR 0u
-#define QK_ABI_VERSION_MINOR 5u
+#define QK_ABI_VERSION_MAJOR 1u
+#define QK_ABI_VERSION_MINOR 0u
 
 /* Name of the single symbol a plugin shared object must export. */
 #define QK_PLUGIN_ENTRY_NAME "qk_plugin_entry"
