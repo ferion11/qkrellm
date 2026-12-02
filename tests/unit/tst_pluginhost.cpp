@@ -126,8 +126,9 @@ QByteArray moonFrame(int index)
 
 QByteArray bytesOf(const qk::pluginhost::PluginImage& image)
 {
-    return {reinterpret_cast<const char*>(image.bytes.data()),
-            static_cast<qsizetype>(image.bytes.size())};
+    QByteArray bytes(static_cast<qsizetype>(image.bytes.size()), Qt::Uninitialized);
+    std::ranges::copy(image.bytes, bytes.begin());
+    return bytes;
 }
 
 constexpr qint64 kFullMoon = 1706205600;     // 2024-01-25 18:00 UTC
@@ -590,7 +591,8 @@ private slots:
         QVERIFY(monitor->waitIdle(5s));
         monitor->sample();
         const float ms = latest(registry, monitor->rows()[0].metric);
-        QVERIFY2(std::isfinite(ms) && ms >= 0.0F && ms < 1000.0F, qPrintable(QString::number(ms)));
+        QVERIFY2(std::isfinite(ms) && ms >= 0.0F && ms < 1000.0F,
+                 qPrintable(QString::number(static_cast<double>(ms))));
         QVERIFY(monitor->waitIdle(5s));
     }
 
@@ -667,10 +669,13 @@ private slots:
     {
         PluginLoader loader;
         MetricRegistry registry(8);
-        for (const char* problem :
-             {"chart on a text or picture row", "picture size missing or above 256",
-              "picture size missing or above 256", "picture size on a non-picture row",
-              "chart on a text or picture row"}) {
+        for (const char* problem : {
+                 "chart on a text or picture row",
+                 "picture size missing or above 256",
+                 "picture size missing or above 256",
+                 "picture size on a non-picture row",
+                 "chart on a text or picture row",
+             }) {
             QTest::ignoreMessage(QtWarningMsg,
                                  qPrintable(QStringLiteral("qkrellm: plugin 'text-image': "
                                                            "add_row() rejected: %1")
@@ -775,11 +780,12 @@ private slots:
         MetricRegistry registry(8);
         const auto monitor = textImage(loader, registry, 7);
         QVERIFY(monitor);
-        for (const char* message :
-             {"set_image_png() ignored: not an IMAGE row",
-              "set_image_png() ignored: not a PNG file",
-              "set_image_png() ignored: larger than 1 MiB",
-              "set_image_rgba() ignored: size outside 1..1024 or stride below 4 * width"}) {
+        for (const char* message : {
+                 "set_image_png() ignored: not an IMAGE row",
+                 "set_image_png() ignored: not a PNG file",
+                 "set_image_png() ignored: larger than 1 MiB",
+                 "set_image_rgba() ignored: size outside 1..1024 or stride below 4 * width",
+             }) {
             QTest::ignoreMessage(QtWarningMsg,
                                  qPrintable(QStringLiteral("qkrellm: plugin 'text-image': %1")
                                                 .arg(QLatin1StringView(message))));

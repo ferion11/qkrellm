@@ -47,7 +47,7 @@ moon_phase moon_phase_at(double unix_seconds)
     phase.waxing = d < 180.0;
     const double elongation = 180.0 - i; /* 0 new .. 180 full */
     const double cycle = phase.waxing ? elongation / 360.0 : 1.0 - (elongation / 360.0);
-    phase.frame = (int)lround(cycle * MOON_FRAMES) % MOON_FRAMES;
+    phase.frame = (int)lround(cycle * (double)MOON_FRAMES) % MOON_FRAMES;
     return phase;
 }
 
@@ -69,7 +69,10 @@ int moon_southern_frame(int frame)
 
 static double clamp01(double v)
 {
-    return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
+    if (v < 0.0) {
+        return 0.0;
+    }
+    return v > 1.0 ? 1.0 : v;
 }
 
 void moon_draw(moon_phase phase, int size, uint8_t* rgba)
