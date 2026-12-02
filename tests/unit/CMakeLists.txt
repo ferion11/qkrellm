@@ -136,6 +136,9 @@ if(QKRELLM_BUILD_PLUGINS)
     qk_add_unit_test(tst_pluginhost
         SOURCES tst_pluginhost.cpp
         LIBS qkrellm_pluginhost)
+    qk_add_unit_test(tst_mooncore
+        SOURCES tst_mooncore.cpp
+        LIBS qkrellm_moon_core)
     qk_add_unit_test(tst_pingcore
         SOURCES tst_pingcore.cpp
         LIBS qkrellm_ping_core)
