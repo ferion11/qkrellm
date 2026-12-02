@@ -84,6 +84,10 @@ std::unique_ptr<PluginMonitor> cpufreqAt(PluginLoader& loader, MetricRegistry& r
 
 using namespace std::chrono_literals;
 
+/// The host's warning for a bad set_image_rgba() call.
+constexpr const char* kRgbaWarning =
+    "set_image_rgba() ignored: size outside 1..1024, or stride below 4 * width or above 64 KiB";
+
 /// True when net.ipv4.ping_group_range lets this process open unprivileged ICMP sockets.
 bool pingAllowed()
 {
@@ -828,8 +832,7 @@ private slots:
                  "set_image_png() ignored: not a PNG file",
                  "set_image_png() ignored: larger than 1 MiB",
                  "set_image_png() ignored: picture size outside 1..1024",
-                 "set_image_rgba() ignored: size outside 1..1024, or stride below 4 * width or "
-                 "above 64 KiB",
+                 kRgbaWarning,
              }) {
             QTest::ignoreMessage(QtWarningMsg,
                                  qPrintable(QStringLiteral("qkrellm: plugin 'text-image': %1")
@@ -861,8 +864,8 @@ private slots:
         const auto monitor = textImage(loader, registry, 11);
         QVERIFY(monitor);
         QTest::ignoreMessage(QtWarningMsg,
-                             "qkrellm: plugin 'text-image': set_image_rgba() ignored: size "
-                             "outside 1..1024, or stride below 4 * width or above 64 KiB");
+                             qPrintable(QStringLiteral("qkrellm: plugin 'text-image': %1")
+                                            .arg(QLatin1StringView(kRgbaWarning))));
         monitor->sample();
         QCOMPARE(monitor->image(1).generation, std::uint64_t{0});
     }
