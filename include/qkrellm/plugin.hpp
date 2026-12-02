@@ -17,11 +17,15 @@ namespace qk::plugin {
 inline constexpr std::uint32_t kAbiMajor = QK_ABI_VERSION_MAJOR;
 inline constexpr std::uint32_t kAbiMinor = QK_ABI_VERSION_MINOR;
 
-/// True when `host` speaks the ABI major version this plugin was built against and offers
-/// every host function of this header.
+/// Size of the 1.0 host API: every 1.x host offers at least these functions.
+inline constexpr std::size_t kHostApiSizeV1 =
+    offsetof(qk_host_api, set_image_rgba) + sizeof(qk_host_api::set_image_rgba);
+
+/// True when `host` speaks the ABI major version this plugin was built against (any 1.x
+/// host). Host functions added after 1.0 must be checked with QK_HAS_FIELD before use.
 [[nodiscard]] constexpr bool isCompatible(const qk_host_api& host) noexcept
 {
-    return host.struct_size >= sizeof(qk_host_api) && host.abi_major == kAbiMajor;
+    return host.struct_size >= kHostApiSizeV1 && host.abi_major == kAbiMajor;
 }
 
 /// Thin RAII-free logger bound to the host callbacks.
@@ -139,7 +143,7 @@ template<typename Impl>
 [[nodiscard]] constexpr qk_plugin_descriptor
 makeDescriptor(const char* id, const char* name, const char* version, const char* description,
                std::uint32_t periodMs = 1000, const qk_option* const* options = nullptr,
-               std::uint32_t optionCount = 0) noexcept
+               std::uint32_t optionCount = 0, std::uint32_t flags = 0) noexcept
 {
     return qk_plugin_descriptor{
         .struct_size = sizeof(qk_plugin_descriptor),
@@ -151,7 +155,7 @@ makeDescriptor(const char* id, const char* name, const char* version, const char
         .version = version,
         .description = description,
         .period_ms = periodMs,
-        .flags = 0,
+        .flags = flags, // e.g. QK_PLUGIN_SLOW
         .create = &detail::create<Impl>,
         .sample = &detail::sample<Impl>,
         .destroy = &detail::destroy<Impl>,

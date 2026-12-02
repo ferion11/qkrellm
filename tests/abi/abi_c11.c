@@ -139,6 +139,16 @@ static int32_t test_config_bool(const qk_config* config, const char* key,
     return QK_ERROR;
 }
 
+static char g_label[32];
+
+static void test_set_text(void* ctx, int32_t row, const char* utf8)
+{
+    (void)ctx;
+    if (row == 0 && utf8 != NULL) {
+        snprintf(g_label, sizeof g_label, "%s", utf8);
+    }
+}
+
 static int32_t test_config_int(const qk_config* config, const char* key, int64_t* out)
 {
     (void)config;
@@ -237,7 +247,7 @@ int main(int argc, char** argv)
         .config_list_count = test_config_list_count,
         .config_list_name = test_config_list_item,
         .config_list_label = test_config_list_item,
-        .set_text = NULL,
+        .set_text = test_set_text,
         .set_image_png = NULL,
         .set_image_rgba = NULL,
     };
@@ -252,6 +262,9 @@ int main(int argc, char** argv)
         if (desc->sample(instance) != QK_OK) {
             return fail("sample");
         }
+    }
+    if (strcmp(g_label, "Hello +5") != 0) {
+        return fail("set_text: the example labels its row with its step");
     }
     desc->destroy(instance);
     if (g_log_calls != 1) {

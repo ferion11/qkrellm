@@ -77,7 +77,8 @@ typedef enum qk_format {
 #define QK_ROW_CHART 0x1u /* draw a chart under the header */
 
 /* One row of a plugin's panel: a header "label  value" and an optional chart, or a picture
- * (QK_FORMAT_IMAGE). TEXT and IMAGE rows take no chart and no push(). */
+ * (QK_FORMAT_IMAGE). TEXT and IMAGE rows take no chart and no push(). Every row needs a
+ * label, IMAGE rows too (shown in Preferences and the labels option, not drawn). */
 typedef struct qk_row_desc
 {
     uint32_t struct_size;
@@ -151,7 +152,8 @@ typedef struct qk_host_api
     uint32_t abi_minor;
     uint32_t reserved0; /* explicit padding; must be 0 */
     void* host_ctx;     /* opaque, pass back to every callback */
-    /* `level`: a qk_log_level. */
+    /* `level`: a qk_log_level. The one function that may be called from any thread
+     * (including threads of the plugin's own), until destroy(). */
     void (*log)(void* host_ctx, uint32_t level, const char* message);
     /* Only inside create(): declares the next row, top to bottom. Returns its id (>= 0),
      * or -1 if the description is invalid (bad key or label, unknown flags, ...). */
@@ -173,8 +175,10 @@ typedef struct qk_host_api
     const char* (*config_list_name)(const qk_config* config, const char* key, int32_t index);
     /* "" when the item has no label. */
     const char* (*config_list_label)(const qk_config* config, const char* key, int32_t index);
-    /* Only inside sample(), like push(). Copied; kept until set again (a failed round does
-     * not clear it). On a TEXT row it is the value; on any other row it replaces the label
+    /* Only inside sample(), like push(). Copied; kept until set again. Unlike push(), the
+     * last call of a round wins, and it applies even when sample() returns QK_ERROR (the
+     * same holds for set_image_*). On a TEXT row it is the value; on any other row it replaces the
+     * label
      * ("" restores the declared one). UTF-8 (invalid bytes shown as U+FFFD), cut to 31
      * UTF-16 units; NULL counts as "". */
     void (*set_text)(void* host_ctx, int32_t row, const char* utf8);
@@ -184,7 +188,8 @@ typedef struct qk_host_api
      * decodes each one it gets). */
     void (*set_image_png)(void* host_ctx, int32_t row, const void* data, uint32_t size);
     /* Like set_image_png, with raw pixels: R, G, B, A bytes (straight alpha), `stride`
-     * bytes per line (>= 4 * width), width and height 1..1024. */
+     * bytes per line (4 * width .. 65536), width and height 1..1024. The host reads
+     * stride * (height - 1) + 4 * width bytes from `pixels`, during the call only. */
     void (*set_image_rgba)(void* host_ctx, int32_t row, uint32_t width, uint32_t height,
                            uint32_t stride, const void* pixels);
 } qk_host_api;

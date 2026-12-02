@@ -194,7 +194,7 @@ void hostSetText(void* ctx, std::int32_t row, const char* utf8) noexcept
         return;
     }
     if (row < 0 || static_cast<std::size_t>(row) >= self.rows.size()) {
-        if (!self.setTextMisuseLogged.exchange(true)) {
+        if (!self.setTextRowLogged.exchange(true)) {
             qWarning("qkrellm: plugin '%s': set_text() to an unknown row ignored",
                      self.name().c_str());
         }
@@ -296,9 +296,10 @@ void hostSetImageRgba(void* ctx, std::int32_t row, std::uint32_t width, std::uin
     }
     constexpr std::uint32_t kMax = PluginMonitor::kMaxRgbaSide;
     if (pixels == nullptr || width < 1 || width > kMax || height < 1 || height > kMax ||
-        stride < 4 * width) {
+        stride < 4 * width || stride > PluginMonitor::kMaxRgbaStride) {
         warnOnce(self, self.badRgbaLogged,
-                 "set_image_rgba() ignored: size outside 1..1024 or stride below 4 * width");
+                 "set_image_rgba() ignored: size outside 1..1024, or stride below 4 * width or "
+                 "above 64 KiB");
         return;
     }
     const std::size_t line = std::size_t{4} * width;

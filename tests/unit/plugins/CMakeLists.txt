@@ -25,6 +25,7 @@ set(QK_TEST_PLUGINS ${QK_TEST_PLUGINS} PARENT_SCOPE)
 # Text and picture rows (text-image.so).
 add_library(qkrellm_testplugin_text_image MODULE textimageplugin.c)
 target_include_directories(qkrellm_testplugin_text_image PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(qkrellm_testplugin_text_image PRIVATE Threads::Threads)
 qk_set_warnings(qkrellm_testplugin_text_image)
 set_target_properties(qkrellm_testplugin_text_image PROPERTIES
     AUTOMOC OFF

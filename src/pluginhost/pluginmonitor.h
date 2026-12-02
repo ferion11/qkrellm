@@ -38,9 +38,10 @@ class PluginMonitor final : public core::Monitor
 public:
     static constexpr int kErrorsBeforeWarning = 10;
     static constexpr std::size_t kMaxRows = 64;
-    static constexpr std::uint32_t kMaxImageSide = 256;      ///< IMAGE rows, logical px
-    static constexpr std::uint32_t kMaxPngBytes = 1U << 20U; ///< set_image_png
-    static constexpr std::uint32_t kMaxRgbaSide = 1024;      ///< pictures (PNG or RGBA), px a side
+    static constexpr std::uint32_t kMaxImageSide = 256;          ///< IMAGE rows, logical px
+    static constexpr std::uint32_t kMaxPngBytes = 1U << 20U;     ///< set_image_png
+    static constexpr std::uint32_t kMaxRgbaStride = 64U * 1024U; ///< set_image_rgba, bytes
+    static constexpr std::uint32_t kMaxRgbaSide = 1024; ///< pictures (PNG or RGBA), px a side
 
     using Row = PluginContext::Row;
 

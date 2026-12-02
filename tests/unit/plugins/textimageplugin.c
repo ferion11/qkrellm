@@ -6,9 +6,11 @@
  *   1 set_text(text, "hello") in round 1 only 6 set_image_png in round 1 only
  *   2 set_text(count, "Ticks") every round    7 bad picture calls (one of each kind)
  *   3 round 1 count "Ticks", round 2 ""       8 push to the text row
- *   4 set_image_png (a 1x1 PNG) every round   9 create also declares invalid rows */
+ *   4 set_image_png (a 1x1 PNG) every round   9 create also declares invalid rows
+ *  10 set_text to row 99, then from a thread  11 set_image_rgba with stride 0x7fffffff */
 #include <qkrellm/plugin.h>
 
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -99,6 +101,13 @@ static void ti_bad_pictures(const ti_instance* self)
     h->set_image_rgba(h->host_ctx, self->image, 1, 1, 3, pixels);
 }
 
+static void* ti_text_from_thread(void* arg)
+{
+    const ti_instance* self = arg;
+    self->host->set_text(self->host->host_ctx, self->text, "from a thread");
+    return NULL;
+}
+
 static int32_t ti_sample(void* instance)
 {
     ti_instance* self = instance;
@@ -142,6 +151,19 @@ static int32_t ti_sample(void* instance)
     case 8:
         h->push(h->host_ctx, self->text, 1.0);
         break;
+    case 10: {
+        h->set_text(h->host_ctx, 99, "nowhere");
+        pthread_t other = 0;
+        if (pthread_create(&other, NULL, ti_text_from_thread, self) == 0) {
+            pthread_join(other, NULL);
+        }
+        break;
+    }
+    case 11: {
+        static const unsigned char pixel[4] = {1, 2, 3, 4};
+        h->set_image_rgba(h->host_ctx, self->image, 1, 1, 0x7fffffffU, pixel);
+        break;
+    }
     default:
         break;
     }
@@ -157,7 +179,7 @@ static const qk_option ti_mode = {
     .struct_size = sizeof(qk_option),
     .type = QK_OPTION_INT,
     .min = 0,
-    .max = 9,
+    .max = 11,
     .key = "mode",
     .label = "What sample() does",
     .default_value = "0",

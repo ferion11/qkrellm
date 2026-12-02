@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace {
@@ -43,12 +44,41 @@ public:
     [[noreturn]] static qk_status sample() { throw std::runtime_error("boom"); }
 };
 
+// A slow plugin through the wrapper: flags reach the descriptor; sample() sets text.
+class SlowPlugin
+{
+public:
+    SlowPlugin(const qk_host_api& host, const qk_config* /*config*/)
+        : m_host(&host)
+    {}
+    qk_status sample()
+    {
+        m_host->set_text(m_host->host_ctx, 0, "slow");
+        return QK_OK;
+    }
+
+private:
+    const qk_host_api* m_host;
+};
+
+constinit const qk_plugin_descriptor kSlow = qk::plugin::makeDescriptor<SlowPlugin>(
+    "test.slow", "Slow", "1.0", "blocks", 5000, nullptr, 0, QK_PLUGIN_SLOW);
+
 constinit const qk_plugin_descriptor kGood =
     qk::plugin::makeDescriptor<GoodPlugin>("test.good", "Good", "1.0", "good", 2000);
 constinit const qk_plugin_descriptor kThrowing =
     qk::plugin::makeDescriptor<ThrowingPlugin>("test.throwing", "Throwing", "1.0", "throws");
 constinit const qk_plugin_descriptor kThrowingSample =
     qk::plugin::makeDescriptor<ThrowingSample>("test.sample", "Sample", "1.0", "throws later");
+
+std::string g_text;
+
+void fakeSetText(void* /*ctx*/, std::int32_t row, const char* utf8)
+{
+    if (row == 0 && utf8 != nullptr) {
+        g_text = utf8;
+    }
+}
 
 // A fake config: "on" is true, "n" is 42, "s" is "text", "l" has one item "a" labelled "b".
 std::int32_t fakeBool(const qk_config* /*config*/, const char* key, std::int32_t* out)
@@ -106,7 +136,7 @@ int main()
         .config_list_count = &fakeCount,
         .config_list_name = &fakeItem,
         .config_list_label = &fakeItem,
-        .set_text = nullptr,
+        .set_text = &fakeSetText,
         .set_image_png = nullptr,
         .set_image_rgba = nullptr,
     };
@@ -134,6 +164,15 @@ int main()
     if (kThrowing.create(&host, nullptr, &instance) != QK_ERROR || instance != nullptr) {
         return fail("exception leaked or status wrong");
     }
+
+    if (kSlow.flags != QK_PLUGIN_SLOW || kGood.flags != 0) {
+        return fail("makeDescriptor flags");
+    }
+    if (kSlow.create(&host, nullptr, &instance) != QK_OK || kSlow.sample(instance) != QK_OK ||
+        g_text != "slow") {
+        return fail("slow plugin set_text");
+    }
+    kSlow.destroy(instance);
 
     qk_host_api wrongMajor = host;
     wrongMajor.abi_major = QK_ABI_VERSION_MAJOR + 1;

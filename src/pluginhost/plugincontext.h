@@ -91,8 +91,9 @@ struct PluginContext
     std::atomic<bool> addRowMisuseLogged{false};
     std::atomic<bool> pushMisuseLogged{false};
     std::atomic<bool> pushToTextLogged{false};
-    std::atomic<bool> setTextMisuseLogged{false};
-    std::atomic<bool> imageMisuseLogged{false}; ///< wrong thread or phase
+    std::atomic<bool> setTextMisuseLogged{false}; ///< wrong thread or phase
+    std::atomic<bool> setTextRowLogged{false};    ///< unknown row
+    std::atomic<bool> imageMisuseLogged{false};   ///< wrong thread or phase
     std::atomic<bool> notImageLogged{false};
     std::atomic<bool> notPngLogged{false};
     std::atomic<bool> pngTooBigLogged{false};

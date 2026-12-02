@@ -3,6 +3,7 @@
  * One row, "Hello", counting its samples in steps of the option "step" (default 1). */
 #include <qkrellm/plugin.h>
 
+#include <stdio.h>
 #include <stdlib.h>
 
 typedef struct hello_instance
@@ -65,6 +66,15 @@ static int32_t hello_create(const qk_host_api* host, const qk_config* config, vo
 static int32_t hello_sample(void* instance)
 {
     hello_instance* self = instance;
+    if (self->count == 0.0 && self->step != 1.0 &&
+        QK_HAS_FIELD(self->host, qk_host_api, set_text)) {
+        /* How to use a host function: check it is there first. set_text came with 1.0, so
+         * every 1.x host has it; a function from a later 1.N needs this check on older
+         * hosts. The label shows the step ("Hello +5"); the host keeps it. */
+        char label[16];
+        snprintf(label, sizeof label, "Hello +%d", (int)self->step);
+        self->host->set_text(self->host->host_ctx, self->row, label);
+    }
     self->count += self->step;
     self->host->push(self->host->host_ctx, self->row, self->count);
     return QK_OK;
