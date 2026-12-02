@@ -22,8 +22,8 @@ longer exists falls back to `dark`, with a warning on stderr, and Preferences sh
 windowBackground=#202326   ; frame and gaps between panels, header background
 chartBackground=#101214
 chartGrid=#2a2e33          ; also the window frame
-text=#d8dee9               ; values
-dimText=#8a93a0            ; labels, chart scale
+text=#eef1f5               ; values
+dimText=#b4bcc8            ; labels, chart scale
 seriesPrimary=#4fb3ff      ; CPU user, memory used, rx, read
 seriesSecondary=#ff8a3d    ; CPU system, swap, tx, write, temperature chart
 seriesMuted=#3a5a78        ; memory cache

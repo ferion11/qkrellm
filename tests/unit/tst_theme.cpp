@@ -11,6 +11,8 @@
 #include <QTest>
 
 #include <algorithm>
+#include <cmath>
+#include <string>
 
 using qk::ui::loadTheme;
 using qk::ui::Theme;
@@ -36,6 +38,24 @@ bool writeText(const QString& path, const QByteArray& text)
     return f.open(QIODevice::WriteOnly) && f.write(text) == text.size();
 }
 
+/// WCAG 2 relative luminance of an sRGB colour.
+double luminance(const QColor& c)
+{
+    const auto channel = [](double v) {
+        return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    };
+    return (0.2126 * channel(c.redF())) + (0.7152 * channel(c.greenF())) +
+           (0.0722 * channel(c.blueF()));
+}
+
+/// WCAG 2 contrast ratio between two colours (1 to 21).
+double contrast(const QColor& a, const QColor& b)
+{
+    const double la = luminance(a);
+    const double lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
 class TestTheme final : public QObject
 {
     Q_OBJECT
@@ -52,8 +72,35 @@ private slots:
     {
         const auto load = themeNamed("light");
         QVERIFY(load.warnings.empty());
-        QCOMPARE(load.theme.text, QColor(0x21, 0x25, 0x29));
+        QCOMPARE(load.theme.text, QColor(0x11, 0x14, 0x17));
         QCOMPARE(load.theme.panelWidth, Theme{}.panelWidth);
+    }
+
+    void builtInContrast_data()
+    {
+        QTest::addColumn<std::string>("name");
+        QTest::newRow("dark") << std::string("dark");
+        QTest::newRow("light") << std::string("light");
+    }
+
+    // Labels (dimText) at >= 8:1 and values (text) at >= 13:1 against both backgrounds, so
+    // the thin bitmap font stays readable (WCAG contrast ratio).
+    void builtInContrast()
+    {
+        QFETCH(std::string, name);
+        const auto load = themeNamed(name);
+        QVERIFY(load.warnings.empty());
+        const Theme& t = load.theme;
+        for (const QColor& background : {t.windowBackground, t.chartBackground}) {
+            QVERIFY2(contrast(t.dimText, background) >= 8.0,
+                     qPrintable(QStringLiteral("dimText %1 on %2: %3")
+                                    .arg(t.dimText.name(), background.name())
+                                    .arg(contrast(t.dimText, background))));
+            QVERIFY2(contrast(t.text, background) >= 13.0,
+                     qPrintable(QStringLiteral("text %1 on %2: %3")
+                                    .arg(t.text.name(), background.name())
+                                    .arg(contrast(t.text, background))));
+        }
     }
 
     void partialAndBadKeys()
