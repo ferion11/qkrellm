@@ -27,7 +27,12 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 option(QKRELLM_BUILD_TESTS "Build unit and ABI tests" ON)
-option(QKRELLM_BUILD_PLUGINS "Build the example plugins" ON)
+option(QKRELLM_BUILD_PLUGINS "Build the bundled and example plugins (plugins/)" ON)
+# With QKRELLM_BUILD_PLUGINS: each bundled plugin can be left out (the Gentoo USE flags).
+option(QKRELLM_PLUGIN_CPUFREQ "Build and install the cpufreq plugin" ON)
+option(QKRELLM_PLUGIN_MOON "Build and install the moon plugin" ON)
+option(QKRELLM_PLUGIN_PING "Build and install the ping plugin" ON)
+option(QKRELLM_INSTALL_EXAMPLES "Install the example plugin (always built: the ABI tests load it)" ON)
 option(QKRELLM_BUILD_TOOLS "Build developer tools (tools/, never installed)" ON)
 option(QKRELLM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(QKRELLM_ENABLE_SANITIZERS "Build with AddressSanitizer + UBSan" OFF)

@@ -175,6 +175,12 @@ advice.)
 | `ping` | round-trip time to the hosts of option `hosts` (`name=label` items), ICMP echo without privileges, `QK_PLUGIN_SLOW`; option `timeout` (ms) |
 | `cpufreq` | average CPU frequency, "P-cores" and "E-cores" on hybrid CPUs (else "CPU"), with charts scaled to `cpuinfo_max_freq`; option `maximum`: the fastest core instead |
 
+They are built and installed into `<libdir>/qkrellm/plugins` by default. Packagers can leave
+any of them out with `-DQKRELLM_PLUGIN_CPUFREQ=OFF`, `-DQKRELLM_PLUGIN_MOON=OFF` or
+`-DQKRELLM_PLUGIN_PING=OFF` (the live Gentoo ebuild maps them to the `cpufreq`, `moon` and
+`ping` USE flags). `-DQKRELLM_INSTALL_EXAMPLES=OFF` (USE `-examples`) keeps `example-hello.so`
+out of the install; it is still built, because the ABI tests load it.
+
 ## Minimal plugin (C)
 
 See [`plugins/example-c/hello.c`](../plugins/example-c/hello.c) (one row counting its

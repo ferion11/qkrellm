@@ -126,9 +126,9 @@ qk_add_unit_test(tst_utf8
     SOURCES tst_utf8.cpp
     LIBS qkrellm_pluginhost)
 
-# QK_HAVE_PLUGINS: the example plugin is built (QKRELLM_BUILD_PLUGINS), else tests skip it.
+# QK_HAVE_PLUGINS: the example and cpufreq plugins are built, else tests skip them.
 foreach(test tst_layout tst_session)
-    if(NOT QKRELLM_BUILD_PLUGINS)
+    if(NOT QKRELLM_BUILD_PLUGINS OR NOT QKRELLM_PLUGIN_CPUFREQ)
         target_compile_definitions(${test} PRIVATE QK_HAVE_PLUGINS=0)
     endif()
 endforeach()
@@ -137,21 +137,31 @@ endforeach()
 # plugins (tests/unit/plugins).
 if(QKRELLM_BUILD_PLUGINS)
     add_subdirectory(plugins)
+    if(QKRELLM_PLUGIN_MOON)
+        qk_add_unit_test(tst_mooncore
+            SOURCES tst_mooncore.cpp
+            LIBS qkrellm_moon_core)
+    endif()
+    if(QKRELLM_PLUGIN_PING)
+        qk_add_unit_test(tst_pingcore
+            SOURCES tst_pingcore.cpp
+            LIBS qkrellm_ping_core)
+    endif()
+endif()
+# tst_pluginhost exercises every bundled plugin: only when all of them are built.
+if(QKRELLM_BUILD_PLUGINS AND QKRELLM_PLUGIN_CPUFREQ AND QKRELLM_PLUGIN_PING
+   AND QKRELLM_PLUGIN_MOON)
     qk_add_unit_test(tst_pluginhost
         SOURCES tst_pluginhost.cpp
         LIBS qkrellm_pluginhost)
-    qk_add_unit_test(tst_mooncore
-        SOURCES tst_mooncore.cpp
-        LIBS qkrellm_moon_core)
-    qk_add_unit_test(tst_pingcore
-        SOURCES tst_pingcore.cpp
-        LIBS qkrellm_ping_core)
     set_target_properties(tst_pluginhost PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
     add_dependencies(tst_pluginhost qkrellm_example_hello qkrellm_plugin_cpufreq qkrellm_plugin_ping
         qkrellm_plugin_moon
         ${QK_TEST_PLUGINS})
     set_tests_properties(unit.tst_pluginhost PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
+endif()
+if(QKRELLM_BUILD_PLUGINS AND QKRELLM_PLUGIN_CPUFREQ)
     foreach(test tst_layout tst_session)
         add_dependencies(${test} qkrellm_example_hello qkrellm_plugin_cpufreq
             qkrellm_testplugin_text_image)

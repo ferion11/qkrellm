@@ -11,7 +11,7 @@ EGIT_REPO_URI="https://github.com/ferion11/qkrellm.git"
 
 LICENSE="GPL-3+"
 SLOT="0"
-IUSE="test"
+IUSE="+cpufreq examples +moon +ping test"
 RESTRICT="!test? ( test )"
 
 DEPEND="dev-qt/qtbase:6[gui,widgets]"
@@ -23,6 +23,13 @@ src_configure() {
 		-DQKRELLM_BUILD_TOOLS=OFF
 		-DQKRELLM_USE_CCACHE=OFF
 		-DQKRELLM_USE_MOLD=OFF
+		# Plugins land in /usr/$(get_libdir)/qkrellm/plugins; none is loaded until it is
+		# enabled in the configuration ([plugins] enabled=, or Preferences).
+		-DQKRELLM_BUILD_PLUGINS=ON
+		-DQKRELLM_PLUGIN_CPUFREQ=$(usex cpufreq)
+		-DQKRELLM_PLUGIN_MOON=$(usex moon)
+		-DQKRELLM_PLUGIN_PING=$(usex ping)
+		-DQKRELLM_INSTALL_EXAMPLES=$(usex examples)
 	)
 	cmake_src_configure
 }

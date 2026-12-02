@@ -17,15 +17,13 @@ if(QKRELLM_BUILD_PLUGINS)
     add_test(NAME abi.c_plugin_has_no_cxx_or_qt
         COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
                 "$<TARGET_FILE:qkrellm_example_hello>" --forbid-cxx)
-    add_test(NAME abi.cpufreq_has_no_cxx_or_qt
-        COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
-                "$<TARGET_FILE:qkrellm_plugin_cpufreq>" --forbid-cxx)
-    add_test(NAME abi.ping_has_no_cxx_or_qt
-        COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
-                "$<TARGET_FILE:qkrellm_plugin_ping>" --forbid-cxx)
-    add_test(NAME abi.moon_has_no_cxx_or_qt
-        COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
-                "$<TARGET_FILE:qkrellm_plugin_moon>" --forbid-cxx)
+    foreach(plugin cpufreq ping moon) # the bundled plugins that are built
+        if(TARGET qkrellm_plugin_${plugin})
+            add_test(NAME abi.${plugin}_has_no_cxx_or_qt
+                COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
+                        "$<TARGET_FILE:qkrellm_plugin_${plugin}>" --forbid-cxx)
+        endif()
+    endforeach()
 endif()
 
 # 2) C++ wrapper (plugin.hpp) compiles and behaves under C++20 with all warnings.

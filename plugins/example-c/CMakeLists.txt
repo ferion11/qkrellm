@@ -8,6 +8,8 @@ set_target_properties(qkrellm_example_hello PROPERTIES
     C_VISIBILITY_PRESET hidden)
 qk_set_warnings(qkrellm_example_hello)
 
-install(TARGETS qkrellm_example_hello
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/qkrellm/plugins
-    COMPONENT examples) # an example: not shipped in the AppImage
+if(QKRELLM_INSTALL_EXAMPLES)
+    install(TARGETS qkrellm_example_hello
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/qkrellm/plugins
+        COMPONENT examples) # an example: not shipped in the AppImage
+endif()

@@ -32,10 +32,17 @@ add_test(NAME budget.qt_modules
 add_test(NAME packaging.release_scripts
     COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-release-scripts.sh")
 
-# --- Packaging: the "plugins" install component holds the bundled plugins (the AppImage
-#     ships it) and not the example. ---
+# --- Packaging: the "plugins" install component holds the selected bundled plugins
+#     (QKRELLM_PLUGIN_*; the AppImage ships it) and not the example. ---
 if(QKRELLM_BUILD_PLUGINS)
+    set(qk_installed_plugins "")
+    foreach(plugin cpufreq moon ping)
+        string(TOUPPER "${plugin}" option)
+        if(QKRELLM_PLUGIN_${option})
+            list(APPEND qk_installed_plugins "${plugin}")
+        endif()
+    endforeach()
     add_test(NAME packaging.plugins_install
         COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-plugin-install.sh" "${CMAKE_BINARY_DIR}"
-                "${CMAKE_INSTALL_LIBDIR}")
+                "${CMAKE_INSTALL_LIBDIR}" ${qk_installed_plugins})
 endif()
