@@ -311,6 +311,24 @@ private slots:
         QVERIFY(load.warnings.empty());
     }
 
+    void cpuBothOffWarns()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\n[cpu]\naggregate=false\n"
+                                "perCpu=false\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QCOMPARE(load.warnings.size(), std::size_t{1});
+        QCOMPARE(load.warnings.front(),
+                 std::string("[cpu] aggregate and perCpu are both false: no CPU chart"));
+        // Not when the CPU panel is off anyway.
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\n[cpu]\nenabled=false\n"
+                                "aggregate=false\nperCpu=false\n"));
+        QSettings off(path, QSettings::IniFormat);
+        QVERIFY(loadConfig(off).warnings.empty());
+    }
+
     void panelOptionsRoundTrip()
     {
         QTemporaryDir dir;

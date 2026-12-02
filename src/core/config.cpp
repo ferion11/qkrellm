@@ -540,6 +540,10 @@ ConfigLoad loadConfig(const QSettings& settings)
         readPanel(values, kind, load.config.panel(kind), load.warnings);
     }
     readWindow(values, load.config.window, load.warnings);
+    const PanelConfig& cpu = load.config.panel(PanelKind::Cpu);
+    if (cpu.enabled && !cpu.aggregate && !cpu.perCpu) {
+        load.warnings.emplace_back("[cpu] aggregate and perCpu are both false: no CPU chart");
+    }
     return load;
 }
 

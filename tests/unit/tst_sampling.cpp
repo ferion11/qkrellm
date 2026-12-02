@@ -189,6 +189,25 @@ private slots:
         QCOMPARE(registry.history(cpu.cpuBusy(7)).latest(), cpu7.busy);
     }
 
+    void cpuMonitorWithoutPerCpu()
+    {
+        // Per-CPU histories (~56 KiB on 20 CPUs) only when the per-CPU charts are shown.
+        const QByteArray t0 = readFile(fixtureDir() + QStringLiteral("stat"));
+        const QByteArray t1 = readFile(fixtureDir() + QStringLiteral("stat.1s"));
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("stat"));
+        QVERIFY(rewrite(path, t0));
+        MetricRegistry registry(8);
+        CpuMonitor cpu(registry, qPrintable(path), false);
+        QVERIFY(cpu.isValid());
+        QCOMPARE(cpu.cpuCount(), std::size_t{0});
+        QVERIFY(!registry.find("cpu0.busy"));
+        QCOMPARE(registry.size(), std::size_t{3});
+        QVERIFY(rewrite(path, t1));
+        cpu.sample();
+        QVERIFY(!registry.history(cpu.busy()).empty());
+    }
+
     void cpuMonitorPerCpuUserSystem()
     {
         const QByteArray t0 = readFile(fixtureDir() + QStringLiteral("stat"));

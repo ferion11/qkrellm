@@ -164,6 +164,38 @@ private slots:
         }
     }
 
+    void perCpuOffRegistersNoPerCpuMetrics()
+    {
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({PanelKind::Cpu});
+        c.panel(PanelKind::Cpu).perCpu = false;
+        QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{1});
+        QVERIFY(!registry.find("cpu0.busy"));
+    }
+
+    void perCpuToggledOnByApply()
+    {
+        // Off, then on (Apply rebuilds with the same registry): the per-CPU charts appear and
+        // are sampled.
+        MetricRegistry registry(256);
+        Sampler sampler(std::chrono::milliseconds(1000));
+        MainWindow window(registry);
+        Config c = onlyKinds({PanelKind::Cpu});
+        c.panel(PanelKind::Cpu).aggregate = false;
+        c.panel(PanelKind::Cpu).perCpu = false;
+        QCOMPARE(buildLayout(c, registry, sampler, window).panelCount, std::size_t{0});
+        sampler.clearMonitors();
+        c.panel(PanelKind::Cpu).perCpu = true;
+        const auto result = buildLayout(c, registry, sampler, window);
+        QVERIFY(result.panelCount > 0);
+        const auto handle = registry.find("cpu0.busy");
+        QVERIFY(handle);
+        sampler.tick();
+        QVERIFY(!registry.history(*handle).empty());
+    }
+
     void sensorOptions()
     {
         {

@@ -8,7 +8,7 @@
 
 namespace qk::core {
 
-CpuMonitor::CpuMonitor(MetricRegistry& registry, const char* path)
+CpuMonitor::CpuMonitor(MetricRegistry& registry, const char* path, bool perCpu)
     : m_registry(&registry)
     , m_file(path)
     , m_previous(std::make_unique<sensors::ProcStat>())
@@ -19,7 +19,7 @@ CpuMonitor::CpuMonitor(MetricRegistry& registry, const char* path)
     // The first read is the baseline: the first sample() can already compute usage.
     , m_valid(readInto(*m_previous))
 {
-    if (!m_valid) {
+    if (!m_valid || !perCpu) {
         return;
     }
     for (int i = 0; i < m_previous->cpuSlots; ++i) {

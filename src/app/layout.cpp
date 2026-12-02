@@ -141,7 +141,8 @@ private:
 core::CpuMonitor& Builder::cpu()
 {
     if (!m_cpu) {
-        m_cpu = std::make_unique<core::CpuMonitor>(*m_registry);
+        m_cpu = std::make_unique<core::CpuMonitor>(*m_registry, "/proc/stat",
+                                                   m_config->panel(core::PanelKind::Cpu).perCpu);
         if (!m_cpu->isValid()) {
             qWarning("qkrellm: cannot read /proc/stat; CPU monitor disabled");
         }

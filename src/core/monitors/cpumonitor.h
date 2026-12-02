@@ -12,13 +12,15 @@
 namespace qk::core {
 
 /// CPU usage from /proc/stat. Registers, for the aggregate line, "cpu.busy", "cpu.user",
-/// "cpu.system" and, for every CPU present at construction, "cpu<N>.busy", "cpu<N>.user" and
-/// "cpu<N>.system" (Fraction).
+/// "cpu.system" and (with perCpu) for every CPU present at construction, "cpu<N>.busy",
+/// "cpu<N>.user" and "cpu<N>.system" (Fraction).
 /// CPUs hot-plugged later are not added (they read as 0 if they go away).
 class CpuMonitor final : public Monitor
 {
 public:
-    explicit CpuMonitor(MetricRegistry& registry, const char* path = "/proc/stat");
+    /// `perCpu` false: only the all-CPU metrics (no per-CPU histories, cpuCount() 0).
+    explicit CpuMonitor(MetricRegistry& registry, const char* path = "/proc/stat",
+                        bool perCpu = true);
     ~CpuMonitor() override;
     CpuMonitor(const CpuMonitor&) = delete;
     CpuMonitor& operator=(const CpuMonitor&) = delete;
