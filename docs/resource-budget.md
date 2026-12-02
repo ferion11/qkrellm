@@ -224,6 +224,14 @@ menu) is unchanged.
   1.31 ‰, private 3.1 MiB (+~320 KiB), startup 26 ms. Enabling plugins is the user's
   choice and outside the 2 ‰ requirement (spec §6.7), but even all three stay within it.
 
+### Follow-ups before M5 (2026-12-02, release, offscreen)
+
+- Default configuration, A/B against `main` (same preset, 3 rounds × 2 runs × 40 s):
+  private 2746–2748 KiB vs 2808–2812 KiB (−62 KiB: no per-CPU histories while `perCpu`
+  is off, the default); CPU 1.30 ‰ vs 1.32 ‰ mean — noise. `measure.sh --check`
+  (5 × 40 s): 22 ms, 2.7 MiB, 1.32 ‰ — OK.
+- All three bundled plugins (as in slice 5): 1.24 ‰, private 3.0 MiB, startup 28 ms.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

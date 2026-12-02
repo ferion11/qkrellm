@@ -40,7 +40,6 @@ public:
         window.installEventFilter(this);
     }
 
-protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         if (event->type() == QEvent::Move) {
@@ -164,7 +163,8 @@ void keepWindowPosition(QWidget& window, const QString& statePath, std::chrono::
     std::optional<QPoint> placed;
     if (saved) {
         QList<QRect> available;
-        for (const QScreen* screen : QGuiApplication::screens()) {
+        const QList<QScreen*> screens = QGuiApplication::screens();
+        for (const QScreen* screen : screens) {
             available.append(screen->availableGeometry());
         }
         // Not shown yet: until its layout runs the window has Qt's default size (640 px wide),

@@ -99,8 +99,8 @@ private:
     std::unique_ptr<PluginOptions> m_options;
     core::MetricRegistry* m_registry;
     PluginLimits m_limits;
-    std::thread m_worker;                                    ///< slow plugins only
-    std::chrono::steady_clock::time_point m_stopRequested{}; ///< epoch = not requested
+    std::thread m_worker;                                  ///< slow plugins only
+    std::chrono::steady_clock::time_point m_stopRequested; ///< epoch = not requested
     bool m_slow = false;
     bool m_longWarned = false;
     int m_periodTicks = 1;

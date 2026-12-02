@@ -21,11 +21,17 @@
 
 enum { MAX_CPUS = 4096, MAX_GROUPS = 2, PATH_LEN = 512 };
 
+/* A CPU's frequency files, opened once; -1 = no such file. */
+typedef struct cpu_files
+{
+    int avg; /* cpuinfo_avg_freq */
+    int cur; /* scaling_cur_freq */
+} cpu_files;
+
 typedef struct group
 {
     int32_t row;
-    int* fds; /* two per CPU of the group: [2i] cpuinfo_avg_freq, [2i+1] scaling_cur_freq;
-                 -1 = no such file */
+    cpu_files* cpus; /* one per CPU of the group */
     int count;
 } group;
 
@@ -131,12 +137,16 @@ static int open_frequency(int cpu, const char* name)
 static void close_groups(cpufreq* self)
 {
     for (int g = 0; g < self->group_count; ++g) {
-        for (int i = 0; i < 2 * self->groups[g].count; ++i) {
-            if (self->groups[g].fds[i] >= 0) {
-                close(self->groups[g].fds[i]);
+        for (int i = 0; i < self->groups[g].count; ++i) {
+            const cpu_files* f = &self->groups[g].cpus[i];
+            if (f->avg >= 0) {
+                close(f->avg);
+            }
+            if (f->cur >= 0) {
+                close(f->cur);
             }
         }
-        free(self->groups[g].fds);
+        free(self->groups[g].cpus);
     }
     self->group_count = 0;
 }
@@ -162,14 +172,14 @@ static double max_frequency(const int* cpus, int count)
 static int add_group(cpufreq* self, const char* key, const char* label, const int* cpus, int count)
 {
     group* g = &self->groups[self->group_count];
-    g->fds = malloc(2 * (size_t)count * sizeof *g->fds);
-    if (g->fds == NULL) {
+    g->cpus = malloc((size_t)count * sizeof *g->cpus);
+    if (g->cpus == NULL) {
         return -1;
     }
     g->count = count;
     for (int i = 0; i < count; ++i) {
-        g->fds[2 * i] = open_frequency(cpus[i], "cpuinfo_avg_freq");
-        g->fds[2 * i + 1] = open_frequency(cpus[i], "scaling_cur_freq");
+        g->cpus[i].avg = open_frequency(cpus[i], "cpuinfo_avg_freq");
+        g->cpus[i].cur = open_frequency(cpus[i], "scaling_cur_freq");
     }
     ++self->group_count;
     const qk_row_desc row = {
@@ -255,9 +265,10 @@ static int32_t cpufreq_sample(void* instance)
         for (int i = 0; i < grp->count; ++i) {
             /* The average when it reads; it can fail and come back (EIO on arm64 CPUs in an
              * idle domain), so scaling_cur_freq is tried every time it does not. */
-            long long khz = grp->fds[2 * i] >= 0 ? read_khz(grp->fds[2 * i]) : -1;
-            if (khz < 0 && grp->fds[2 * i + 1] >= 0) {
-                khz = read_khz(grp->fds[2 * i + 1]);
+            const cpu_files* f = &grp->cpus[i];
+            long long khz = f->avg >= 0 ? read_khz(f->avg) : -1;
+            if (khz < 0 && f->cur >= 0) {
+                khz = read_khz(f->cur);
             }
             if (khz >= 0) { /* offline or unreadable CPUs are left out */
                 sum += (double)khz;

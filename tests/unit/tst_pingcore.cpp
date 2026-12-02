@@ -24,6 +24,13 @@ std::string key(const char* name)
     return text.size() == length ? text : std::string("<length mismatch>");
 }
 
+/// A sockaddr_in/in6 as the generic sockaddr getaddrinfo() lists hold.
+template<typename T>
+sockaddr* asSockaddr(T* address)
+{
+    return reinterpret_cast<sockaddr*>(address); // NOLINT(*-pro-type-reinterpret-cast)
+}
+
 class TestPingCore final : public QObject
 {
     Q_OBJECT
@@ -41,16 +48,16 @@ private slots:
         addrinfo last{};
         last.ai_family = AF_INET;
         last.ai_addrlen = sizeof v4;
-        last.ai_addr = reinterpret_cast<sockaddr*>(&v4);
+        last.ai_addr = asSockaddr(&v4);
         addrinfo second{};
         second.ai_family = AF_INET6;
         second.ai_addrlen = sizeof v6b;
-        second.ai_addr = reinterpret_cast<sockaddr*>(&v6b);
+        second.ai_addr = asSockaddr(&v6b);
         second.ai_next = &last;
         addrinfo first{};
         first.ai_family = AF_INET6;
         first.ai_addrlen = sizeof v6a;
-        first.ai_addr = reinterpret_cast<sockaddr*>(&v6a);
+        first.ai_addr = asSockaddr(&v6a);
         first.ai_next = &second;
         std::array<const addrinfo*, 2> picked{};
         QCOMPARE(ping_pick_addresses(&first, picked.data()), 2);
@@ -65,7 +72,7 @@ private slots:
         addrinfo odd{};
         odd.ai_family = AF_UNIX;
         odd.ai_addrlen = sizeof v4;
-        odd.ai_addr = reinterpret_cast<sockaddr*>(&v4);
+        odd.ai_addr = asSockaddr(&v4);
         odd.ai_next = &last;
         QCOMPARE(ping_pick_addresses(&odd, picked.data()), 1);
         QCOMPARE(picked[0], &last);

@@ -71,7 +71,7 @@ private slots:
         }
         f.write("/dev/sda2 /srv/last ext4 rw,relatime 0 0\n");
         f.close();
-        QVERIFY(QFileInfo(path).size() > 40 * 1024);
+        QVERIFY(QFileInfo(path).size() > qint64{40} * 1024);
         QTemporaryDir net;
         const auto catalog = discoverDevices(kSys, path.toStdString(), net.path().toStdString());
         QVERIFY(std::ranges::any_of(catalog.mounts,
