@@ -4,18 +4,68 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QKeySequence>
 #include <QMenu>
 #include <QScreen>
 #include <QSettings>
 #include <QSystemTrayIcon>
+#include <QTimer>
 #include <QWidget>
+
+#include <algorithm>
 
 namespace qk::app {
 
 namespace {
 constexpr auto kPositionKey = "Window/position";
+
+/// Saves the window position `delay` after Move events, and at quit, unless unchanged.
+class PositionKeeper final : public QObject
+{
+public:
+    PositionKeeper(QWidget& window, QString statePath, std::optional<QPoint> saved,
+                   std::chrono::milliseconds delay)
+        : QObject(&window)
+        , m_window(window)
+        , m_path(std::move(statePath))
+        , m_saved(saved)
+    {
+        m_timer.setSingleShot(true);
+        m_timer.setInterval(delay);
+        connect(&m_timer, &QTimer::timeout, this, &PositionKeeper::save);
+        connect(qApp, &QCoreApplication::aboutToQuit, this, &PositionKeeper::save);
+        window.installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (event->type() == QEvent::Move) {
+            m_timer.start();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    void save()
+    {
+        const QPoint position = m_window.pos();
+        if (m_saved == position) {
+            return;
+        }
+        if (saveWindowPosition(m_path, position)) {
+            m_saved = position;
+        }
+    }
+
+    QWidget& m_window;
+    QString m_path;
+    std::optional<QPoint> m_saved;
+    QTimer m_timer;
+};
 } // namespace
 
 Qt::WindowFlags windowFlagsFor(const core::WindowConfig& config, Qt::WindowFlags base)
@@ -80,6 +130,53 @@ bool saveWindowPosition(const QString& statePath, QPoint position)
     return true;
 }
 
+std::optional<QPoint> placeOnScreens(QPoint saved, QSize frame, const QList<QRect>& available)
+{
+    const QRect window(saved, frame);
+    const QRect* best = nullptr;
+    long long bestArea = 0;
+    for (const QRect& screen : available) {
+        const QRect overlap = screen.intersected(window);
+        const long long area =
+            overlap.isEmpty() ? 0 : static_cast<long long>(overlap.width()) * overlap.height();
+        if (area > bestArea) {
+            best = &screen;
+            bestArea = area;
+        }
+    }
+    if (best == nullptr) {
+        return std::nullopt;
+    }
+    // Clamp so the frame fits; a frame larger than the screen keeps the top-left corner in.
+    const int x = std::max(best->left(), std::min(saved.x(), best->right() + 1 - frame.width()));
+    const int y = std::max(best->top(), std::min(saved.y(), best->bottom() + 1 - frame.height()));
+    return QPoint(x, y);
+}
+
+bool isWayland()
+{
+    return QGuiApplication::platformName().startsWith(u"wayland");
+}
+
+void keepWindowPosition(QWidget& window, const QString& statePath, std::chrono::milliseconds delay)
+{
+    const auto saved = loadWindowPosition(statePath, [](QPoint) { return true; });
+    std::optional<QPoint> placed;
+    if (saved) {
+        QList<QRect> available;
+        for (const QScreen* screen : QGuiApplication::screens()) {
+            available.append(screen->availableGeometry());
+        }
+        placed = placeOnScreens(*saved, window.frameGeometry().size(), available);
+        if (placed) {
+            window.move(*placed);
+        }
+    }
+    // Only a position that differs from the file's is written; a placement that moved the
+    // window (another screen layout) counts as different, so it is saved after the delay.
+    new PositionKeeper(window, statePath, saved, delay);
+}
+
 QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences)
 {
     auto* menu = new QMenu(parent);
@@ -88,8 +185,13 @@ QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences)
             menu->addAction(QCoreApplication::translate("qkrellm", "Preferences\u2026"));
         QObject::connect(prefs, &QAction::triggered, menu, std::move(onPreferences));
     }
-    const QAction* quit = menu->addAction(QCoreApplication::translate("qkrellm", "Quit"));
+    QAction* quit = menu->addAction(QCoreApplication::translate("qkrellm", "Quit"));
+    quit->setShortcut(QKeySequence::Quit);
+    quit->setShortcutContext(Qt::WindowShortcut);
     QObject::connect(quit, &QAction::triggered, qApp, &QCoreApplication::quit);
+    if (parent != nullptr) {
+        parent->addAction(quit); // Ctrl+Q without opening the menu
+    }
     return menu;
 }
 

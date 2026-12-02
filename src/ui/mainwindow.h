@@ -60,8 +60,6 @@ public slots:
     void refresh();
 
 signals:
-    /// The window moved (by the user or the window manager).
-    void moved();
     /// Painted for the first time since it was shown: mapped and managed by the window
     /// manager (the moment to send it _NET_WM_STATE requests).
     void exposedAfterShow();
@@ -75,7 +73,6 @@ protected:
     /// Left button anywhere (panels pass presses up): the window manager moves the window,
     /// which is how a window without decorations is moved.
     void mousePressEvent(QMouseEvent* event) override;
-    void moveEvent(QMoveEvent* event) override;
     void showEvent(QShowEvent* event) override;
 
 private:

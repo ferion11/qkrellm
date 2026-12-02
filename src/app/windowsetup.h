@@ -4,10 +4,14 @@
 #include "core/config.h"
 
 #include <QIcon>
+#include <QList>
 #include <QPoint>
+#include <QRect>
+#include <QSize>
 #include <QString>
 #include <Qt>
 
+#include <chrono>
 #include <functional>
 #include <optional>
 
@@ -40,8 +44,26 @@ loadWindowPosition(const QString& statePath, const std::function<bool(QPoint)>& 
 /// Saves [Window] position (creating the directory); false and a warning on failure.
 bool saveWindowPosition(const QString& statePath, QPoint position);
 
+/// Where a window of `frame` size saved at `saved` goes on screens with `available`
+/// geometries: std::nullopt when it overlaps none (a monitor that is gone), otherwise moved
+/// the least so that it lies inside the screen it overlaps most (top-left aligned when larger
+/// than that screen).
+[[nodiscard]] std::optional<QPoint> placeOnScreens(QPoint saved, QSize frame,
+                                                   const QList<QRect>& available);
+
+/// The platform is Wayland ("wayland", "wayland-egl", ...): the compositor places windows.
+[[nodiscard]] bool isWayland();
+
+/// Moves `window` to its position saved in `statePath` (placed on the current screens) and
+/// saves it again at quit and `delay` after the window moves (one write per drag, also when
+/// the session ends without aboutToQuit); nothing is written while the position is the one
+/// last saved or restored.
+void keepWindowPosition(QWidget& window, const QString& statePath,
+                        std::chrono::milliseconds delay = std::chrono::seconds(2));
+
 /// The menu shared by the window's right click and the tray icon: "Preferences…" (when
-/// `onPreferences` is set) and "Quit". Owned by `parent`.
+/// `onPreferences` is set) and "Quit" (Ctrl+Q, also added to `parent` so that the shortcut
+/// works without the menu). Owned by `parent`.
 [[nodiscard]] QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences = {});
 
 /// The application icon (:/qkrellm/icons/qkrellm-64.png, rendered once from the SVG in

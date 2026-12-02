@@ -8,11 +8,9 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
-#include <QGuiApplication>
 #include <QSettings>
 #include <QTimer>
 
-#include <chrono>
 #include <cstdio>
 #include <string>
 
@@ -63,23 +61,8 @@ int main(int argc, char* argv[])
     qk::app::AppSession session(config, parser.value(configOption));
     qk::ui::MainWindow& window = session.window();
     // The compositor places windows on Wayland: nothing to restore or save there.
-    if (QGuiApplication::platformName() != u"wayland") {
-        const QString statePath = qk::app::defaultStatePath();
-        if (const auto position = qk::app::loadWindowPosition(statePath)) {
-            window.move(*position);
-        }
-        const auto save = [&window, statePath] {
-            qk::app::saveWindowPosition(statePath, window.pos());
-        };
-        QObject::connect(&app, &QCoreApplication::aboutToQuit, &window, save);
-        // Also shortly after a move: a session that ends (X server gone, SIGTERM) does not
-        // run aboutToQuit. One write per drag, not per pixel.
-        auto* saveSoon = new QTimer(&window);
-        saveSoon->setSingleShot(true);
-        saveSoon->setInterval(std::chrono::seconds(2));
-        QObject::connect(saveSoon, &QTimer::timeout, &window, save);
-        QObject::connect(&window, &qk::ui::MainWindow::moved, saveSoon,
-                         qOverload<>(&QTimer::start));
+    if (!qk::app::isWayland()) {
+        qk::app::keepWindowPosition(window, qk::app::defaultStatePath());
     }
 
     if (parser.isSet(exitAfterFirstPaint)) {

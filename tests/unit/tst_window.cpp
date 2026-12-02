@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QIcon>
+#include <QKeySequence>
 #include <QMenu>
 #include <QObject>
 #include <QRegularExpression>
@@ -116,6 +117,52 @@ private slots:
         QVERIFY(!loadWindowPosition(path, kAlways));
     }
 
+    void placeOnScreens_data()
+    {
+        QTest::addColumn<QPoint>("saved");
+        QTest::addColumn<std::optional<QPoint>>("placed");
+        QTest::newRow("inside") << QPoint(10, 10) << std::optional(QPoint(10, 10));
+        // Overlaps the first screen by 70 px and the second by 30: kept on the first.
+        QTest::newRow("across the edge") << QPoint(1850, 10) << std::optional(QPoint(1820, 10));
+        QTest::newRow("past the corner") << QPoint(3150, 900) << std::optional(QPoint(3100, 624));
+        QTest::newRow("on no screen") << QPoint(5000, 5000) << std::optional<QPoint>();
+        QTest::newRow("above and left") << QPoint(-50, -50) << std::optional(QPoint(0, 0));
+    }
+
+    void placeOnScreens()
+    {
+        QFETCH(QPoint, saved);
+        QFETCH(std::optional<QPoint>, placed);
+        const QList<QRect> screens{QRect(0, 0, 1920, 1080), QRect(1920, 0, 1280, 1024)};
+        QCOMPARE(qk::app::placeOnScreens(saved, QSize(100, 400), screens), placed);
+    }
+
+    void placeLargerThanTheScreen()
+    {
+        const QList<QRect> screens{QRect(0, 0, 800, 600)};
+        QCOMPARE(qk::app::placeOnScreens(QPoint(100, 100), QSize(100, 900), screens),
+                 std::optional(QPoint(100, 0)));
+    }
+
+    void stateNotWrittenWhenUnchanged()
+    {
+        // The initial move to the saved place is not a move worth a write; a real one is.
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("state.ini"));
+        QVERIFY(saveWindowPosition(path, QPoint(10, 10)));
+        QWidget window;
+        window.resize(50, 50);
+        qk::app::keepWindowPosition(window, path, std::chrono::milliseconds(50));
+        QCOMPARE(window.pos(), QPoint(10, 10));
+        QVERIFY(QFile::remove(path));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTest::qWait(200);
+        QVERIFY(!QFile::exists(path));
+        window.move(30, 40);
+        QTRY_COMPARE(loadWindowPosition(path, kAlways), std::optional(QPoint(30, 40)));
+    }
+
     void saveFailsGracefully()
     {
         QTemporaryDir dir;
@@ -137,6 +184,9 @@ private slots:
             actions, [](const QAction* a) { return a->text().contains(QStringLiteral("Quit")); });
         QVERIFY(quit != actions.end());
         QVERIFY((*quit)->isEnabled());
+        // Ctrl+Q works on the window itself, without opening the menu.
+        QCOMPARE((*quit)->shortcut(), QKeySequence(QKeySequence::Quit));
+        QVERIFY(parent.actions().contains(*quit));
         // Triggering it would quit the test runner; the connection is checked by hand.
     }
 

@@ -108,12 +108,6 @@ void MainWindow::showEvent(QShowEvent* event)
     m_justShown = true;
 }
 
-void MainWindow::moveEvent(QMoveEvent* event)
-{
-    QWidget::moveEvent(event);
-    emit moved();
-}
-
 void MainWindow::paintEvent(QPaintEvent* event)
 {
     QPainter painter(this);
