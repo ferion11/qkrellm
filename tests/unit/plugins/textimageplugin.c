@@ -87,6 +87,13 @@ static void ti_bad_pictures(const ti_instance* self)
         h->set_image_png(h->host_ctx, self->image, big, 2U << 20U);
         free(big);
     }
+    /* A tiny PNG declaring 4000 x 4000 pixels (signature + IHDR): decoding would cost
+     * 64 MiB, so the host refuses it from the header. */
+    static const unsigned char huge_png[33] = {
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x0f, 0xa0, 0x00, 0x00, 0x0f, 0xa0, 0x08, 0x06, 0x00, 0x00, 0x00,
+    };
+    h->set_image_png(h->host_ctx, self->image, huge_png, sizeof huge_png);
     h->set_image_rgba(h->host_ctx, self->image, 0, 0, 0, pixels);
     h->set_image_rgba(h->host_ctx, self->image, 2000, 1, 8000, pixels);
     h->set_image_rgba(h->host_ctx, self->image, 1, 1, 3, pixels);

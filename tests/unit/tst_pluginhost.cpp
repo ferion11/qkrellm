@@ -784,6 +784,7 @@ private slots:
                  "set_image_png() ignored: not an IMAGE row",
                  "set_image_png() ignored: not a PNG file",
                  "set_image_png() ignored: larger than 1 MiB",
+                 "set_image_png() ignored: picture size outside 1..1024",
                  "set_image_rgba() ignored: size outside 1..1024 or stride below 4 * width",
              }) {
             QTest::ignoreMessage(QtWarningMsg,

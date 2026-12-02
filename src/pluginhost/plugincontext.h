@@ -96,6 +96,7 @@ struct PluginContext
     std::atomic<bool> notImageLogged{false};
     std::atomic<bool> notPngLogged{false};
     std::atomic<bool> pngTooBigLogged{false};
+    std::atomic<bool> pngSizeLogged{false};
     std::atomic<bool> badRgbaLogged{false};
     std::atomic<bool> imageMemoryLogged{false};
 

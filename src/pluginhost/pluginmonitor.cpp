@@ -251,6 +251,24 @@ void hostSetImagePng(void* ctx, std::int32_t row, const void* data, std::uint32_
         warnOnce(self, self.notPngLogged, "set_image_png() ignored: not a PNG file");
         return;
     }
+    // The pixel size from the IHDR chunk (always first): a small file may declare a huge
+    // picture, and decoding it in the window would cost width * height * 4 bytes.
+    const std::span<const std::uint8_t> head(bytes, size);
+    const auto be32 = [&head](std::size_t at) {
+        return (std::uint32_t{head[at]} << 24U) | (std::uint32_t{head[at + 1]} << 16U) |
+               (std::uint32_t{head[at + 2]} << 8U) | std::uint32_t{head[at + 3]};
+    };
+    if (size < 24 || head[12] != 'I' || head[13] != 'H' || head[14] != 'D' || head[15] != 'R') {
+        warnOnce(self, self.notPngLogged, "set_image_png() ignored: not a PNG file");
+        return;
+    }
+    const std::uint32_t width = be32(16);
+    const std::uint32_t height = be32(20);
+    if (width < 1 || width > PluginMonitor::kMaxRgbaSide || height < 1 ||
+        height > PluginMonitor::kMaxRgbaSide) {
+        warnOnce(self, self.pngSizeLogged, "set_image_png() ignored: picture size outside 1..1024");
+        return;
+    }
     try {
         const std::span<const std::uint8_t> file(bytes, size);
         slot->bytes.assign(file.begin(), file.end()); // a picture change may allocate

@@ -60,7 +60,7 @@ Headers: [`include/qkrellm/plugin.h`](../include/qkrellm/plugin.h) (C11) and
    its label ("" restores the declared one). Text is copied, cut to 31 UTF-16 units on a
    code point (invalid UTF-8 shows as U+FFFD) and kept until set again; it costs no
    allocation. Pictures come as a PNG file in memory (`set_image_png`, at most 1 MiB) or
-   raw pixels (`set_image_rgba`: R, G, B, A bytes, straight alpha, 1–1024 px each,
+   raw pixels (`set_image_rgba`: R, G, B, A bytes, straight alpha; both 1–1024 px a side,
    `stride` bytes per line); they are copied, kept until replaced, and decoded and scaled
    by the host once per change, so send one only when the picture changes. Like `push`,
    these calls are allowed only inside `sample`.

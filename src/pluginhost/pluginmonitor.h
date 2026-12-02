@@ -40,7 +40,7 @@ public:
     static constexpr std::size_t kMaxRows = 64;
     static constexpr std::uint32_t kMaxImageSide = 256;      ///< IMAGE rows, logical px
     static constexpr std::uint32_t kMaxPngBytes = 1U << 20U; ///< set_image_png
-    static constexpr std::uint32_t kMaxRgbaSide = 1024;      ///< set_image_rgba, px
+    static constexpr std::uint32_t kMaxRgbaSide = 1024;      ///< pictures (PNG or RGBA), px a side
 
     using Row = PluginContext::Row;
 

@@ -175,7 +175,8 @@ typedef struct qk_host_api
      * ("" restores the declared one). UTF-8 (invalid bytes shown as U+FFFD), cut to 31
      * UTF-16 units; NULL counts as "". */
     void (*set_text)(void* host_ctx, int32_t row, const char* utf8);
-    /* Only inside sample(), on IMAGE rows: a PNG file in memory (at most 1 MiB), copied;
+    /* Only inside sample(), on IMAGE rows: a PNG file in memory (at most 1 MiB, 1..1024
+     * pixels a side as its header says), copied;
      * shown until replaced. Send it when the picture changes, not every round (the host
      * decodes each one it gets). */
     void (*set_image_png)(void* host_ctx, int32_t row, const void* data, uint32_t size);
