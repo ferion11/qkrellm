@@ -41,7 +41,8 @@ bool writeText(const QString& path, const QByteArray& text)
 /// WCAG 2 relative luminance of an sRGB colour.
 double luminance(const QColor& c)
 {
-    const auto channel = [](double v) {
+    const auto channel = [](float component) {
+        const auto v = static_cast<double>(component);
         return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
     };
     return (0.2126 * channel(c.redF())) + (0.7152 * channel(c.greenF())) +

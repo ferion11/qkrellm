@@ -126,9 +126,10 @@ qk_add_unit_test(tst_utf8
     SOURCES tst_utf8.cpp
     LIBS qkrellm_pluginhost)
 
-# QK_HAVE_PLUGINS: the example and cpufreq plugins are built, else tests skip them.
+# QK_HAVE_PLUGINS: the example and test plugins are built (QKRELLM_BUILD_PLUGINS), else tests
+# skip them; QK_HAVE_CPUFREQ: so is cpufreq (QKRELLM_PLUGIN_CPUFREQ).
 foreach(test tst_layout tst_session)
-    if(NOT QKRELLM_BUILD_PLUGINS OR NOT QKRELLM_PLUGIN_CPUFREQ)
+    if(NOT QKRELLM_BUILD_PLUGINS)
         target_compile_definitions(${test} PRIVATE QK_HAVE_PLUGINS=0)
     endif()
 endforeach()
@@ -148,24 +149,32 @@ if(QKRELLM_BUILD_PLUGINS)
             LIBS qkrellm_ping_core)
     endif()
 endif()
-# tst_pluginhost exercises every bundled plugin: only when all of them are built.
-if(QKRELLM_BUILD_PLUGINS AND QKRELLM_PLUGIN_CPUFREQ AND QKRELLM_PLUGIN_PING
-   AND QKRELLM_PLUGIN_MOON)
+if(QKRELLM_BUILD_PLUGINS)
+    # The bundled plugins that are built (QKRELLM_PLUGIN_*): tests of the others are skipped
+    # (QK_HAVE_CPUFREQ/MOON/PING = 0), the host's own tests always run.
+    set(qk_bundled_plugins "")
+    set(qk_have_bundled "")
+    foreach(plugin cpufreq moon ping)
+        string(TOUPPER "${plugin}" option)
+        if(QKRELLM_PLUGIN_${option})
+            list(APPEND qk_bundled_plugins qkrellm_plugin_${plugin})
+            list(APPEND qk_have_bundled QK_HAVE_${option}=1)
+        else()
+            list(APPEND qk_have_bundled QK_HAVE_${option}=0)
+        endif()
+    endforeach()
     qk_add_unit_test(tst_pluginhost
         SOURCES tst_pluginhost.cpp
         LIBS qkrellm_pluginhost)
     set_target_properties(tst_pluginhost PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
-    add_dependencies(tst_pluginhost qkrellm_example_hello qkrellm_plugin_cpufreq qkrellm_plugin_ping
-        qkrellm_plugin_moon
-        ${QK_TEST_PLUGINS})
+    target_compile_definitions(tst_pluginhost PRIVATE ${qk_have_bundled})
+    add_dependencies(tst_pluginhost qkrellm_example_hello ${qk_bundled_plugins} ${QK_TEST_PLUGINS})
     set_tests_properties(unit.tst_pluginhost PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
-endif()
-if(QKRELLM_BUILD_PLUGINS AND QKRELLM_PLUGIN_CPUFREQ)
     foreach(test tst_layout tst_session)
-        add_dependencies(${test} qkrellm_example_hello qkrellm_plugin_cpufreq
+        add_dependencies(${test} qkrellm_example_hello ${qk_bundled_plugins}
             qkrellm_testplugin_text_image)
-        target_compile_definitions(${test} PRIVATE QK_HAVE_PLUGINS=1)
+        target_compile_definitions(${test} PRIVATE QK_HAVE_PLUGINS=1 ${qk_have_bundled})
         set_tests_properties(unit.${test} PROPERTIES ENVIRONMENT
             "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")
     endforeach()

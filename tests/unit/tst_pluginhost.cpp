@@ -31,6 +31,24 @@ using qk::pluginhost::PluginLoader;
 using qk::pluginhost::PluginMonitor;
 using qk::pluginhost::PluginOptions;
 
+// The bundled plugins that are built (QKRELLM_PLUGIN_*, tests/unit/CMakeLists.txt); the
+// tests of a plugin that is not built are skipped, the host's own tests always run.
+#ifndef QK_HAVE_CPUFREQ
+#define QK_HAVE_CPUFREQ 1
+#endif
+#ifndef QK_HAVE_MOON
+#define QK_HAVE_MOON 1
+#endif
+#ifndef QK_HAVE_PING
+#define QK_HAVE_PING 1
+#endif
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): QSKIP returns from the test function
+#define QK_REQUIRE_PLUGIN(name)                                                                    \
+    do {                                                                                           \
+        if (!QK_HAVE_##name) {                                                                     \
+            QSKIP(#name " plugin not built (QKRELLM_PLUGIN_" #name "=OFF)");                       \
+        }                                                                                          \
+    } while (false)
 namespace {
 
 constexpr std::chrono::milliseconds kTick{1000};
@@ -674,6 +692,7 @@ private slots:
 
     void pingNeedsHosts()
     {
+        QK_REQUIRE_PLUGIN(PING);
         PluginLoader loader;
         MetricRegistry registry(8);
         QTest::ignoreMessage(QtWarningMsg,
@@ -685,6 +704,7 @@ private slots:
 
     void pingRowsFromHosts()
     {
+        QK_REQUIRE_PLUGIN(PING);
         PluginLoader loader;
         MetricRegistry registry(8);
         const auto monitor =
@@ -706,6 +726,7 @@ private slots:
 
     void pingLongHostNameWarns()
     {
+        QK_REQUIRE_PLUGIN(PING);
         // A name the plugin cannot keep (256+ characters) is reported, not dropped silently.
         PluginLoader loader;
         MetricRegistry registry(8);
@@ -721,6 +742,7 @@ private slots:
 
     void pingTimeoutBelowTheStopWait()
     {
+        QK_REQUIRE_PLUGIN(PING);
         // A round must end before the host's 2 s stop wait, or Apply and quit would abandon
         // the instance: the timeout option stops at 1500 ms.
         PluginLoader loader;
@@ -735,6 +757,7 @@ private slots:
 
     void pingLoopback()
     {
+        QK_REQUIRE_PLUGIN(PING);
         if (!pingAllowed()) {
             QSKIP("net.ipv4.ping_group_range does not include this group");
         }
@@ -753,6 +776,7 @@ private slots:
 
     void pingUnreachable()
     {
+        QK_REQUIRE_PLUGIN(PING);
         if (!pingAllowed()) {
             QSKIP("net.ipv4.ping_group_range does not include this group");
         }
@@ -1016,6 +1040,7 @@ private slots:
 
     void moonFullMoon()
     {
+        QK_REQUIRE_PLUGIN(MOON);
         PluginLoader loader;
         MetricRegistry registry(8);
         const auto monitor = moonAt(loader, registry, kFullMoon);
@@ -1036,6 +1061,7 @@ private slots:
 
     void moonSouthernMirrors()
     {
+        QK_REQUIRE_PLUGIN(MOON);
         PluginLoader loader;
         MetricRegistry registry(8);
         const auto monitor = moonAt(loader, registry, kFirstQuarter, {{"southern", "true"}});
@@ -1048,6 +1074,7 @@ private slots:
 
     void moonTimeZeroIsTheEpoch()
     {
+        QK_REQUIRE_PLUGIN(MOON);
         // QKRELLM_MOON_TIME=0 is 1970-01-01 00:00 UTC (a last quarter: 50%, frame 24), not
         // "unset".
         PluginLoader loader;
@@ -1061,6 +1088,7 @@ private slots:
 
     void moonPictureOnlyOnChange()
     {
+        QK_REQUIRE_PLUGIN(MOON);
         PluginLoader loader;
         MetricRegistry registry(8);
         const auto monitor =
@@ -1073,6 +1101,7 @@ private slots:
 
     void moonWithoutFramesDrawsTheDisc()
     {
+        QK_REQUIRE_PLUGIN(MOON);
         QTemporaryDir dir;
         PluginLoader probe;
         const auto installed = probe.load("moon");
@@ -1098,6 +1127,7 @@ private slots:
 
     void moonDoesNotAllocate()
     {
+        QK_REQUIRE_PLUGIN(MOON);
         if constexpr (!qk::test::AllocProbe::kAvailable) {
             QSKIP("allocation probe needs glibc and no AddressSanitizer");
         }
@@ -1134,6 +1164,7 @@ private slots:
 
     void cpufreqHybridFixture()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         PluginLoader loader;
         MetricRegistry registry(8);
         const auto monitor = cpufreqAt(loader, registry, kSysFixture);
@@ -1155,6 +1186,7 @@ private slots:
 
     void cpufreqNonHybrid()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         QTemporaryDir root;
         QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0-1\n"));
         QVERIFY(writeFile(
@@ -1176,6 +1208,7 @@ private slots:
 
     void cpufreqFallsBackWhenAvgUnreadable()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         // cpuinfo_avg_freq that opens but cannot be read (arm64 idle domains: EIO; here a
         // directory: EISDIR) must not hide scaling_cur_freq.
         QTemporaryDir root;
@@ -1195,6 +1228,7 @@ private slots:
 
     void cpufreqFallsBackWhenAvgStopsReading()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         // The failure can come and go with the CPU's idle state: a read that fails later
         // must also fall back, not drop the CPU.
         QTemporaryDir root;
@@ -1215,6 +1249,7 @@ private slots:
 
     void cpufreqPartlyUnreadable()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         QTemporaryDir root; // three CPUs, one without a frequency file (offline)
         QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0-2\n"));
         QVERIFY(writeFile(
@@ -1233,6 +1268,7 @@ private slots:
 
     void cpufreqUnreadable()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         QTemporaryDir root; // CPU list, but no frequency files at all
         QVERIFY(writeFile(root.filePath(QStringLiteral("devices/system/cpu/present")), "0-3\n"));
         PluginLoader loader;
@@ -1251,6 +1287,7 @@ private slots:
 
     void cpufreqDoesNotAllocate()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         if constexpr (!qk::test::AllocProbe::kAvailable) {
             QSKIP("allocation probe needs glibc and no AddressSanitizer");
         }
@@ -1410,6 +1447,7 @@ private slots:
 
     void chartAndLabels()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         PluginLoader loader;
         MetricRegistry registry(8);
         const auto monitor =
@@ -1424,6 +1462,7 @@ private slots:
 
     void cpufreqMaximum()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         PluginLoader loader;
         MetricRegistry registry(8);
         const auto monitor = cpufreqAt(loader, registry, kSysFixture, {{"maximum", "true"}});
@@ -1437,6 +1476,7 @@ private slots:
 
     void discoverListsBuiltPlugins()
     {
+        QK_REQUIRE_PLUGIN(CPUFREQ);
         const auto plugins = PluginLoader::discover();
         const auto cpufreq = std::ranges::find(plugins, std::string("cpufreq"),
                                                &qk::core::DeviceCatalog::Plugin::name);

@@ -29,6 +29,9 @@ using qk::core::PanelKind;
 using qk::core::Sampler;
 using qk::ui::MainWindow;
 
+#ifndef QK_HAVE_CPUFREQ
+#define QK_HAVE_CPUFREQ 0 // set by tests/unit/CMakeLists.txt with the plugins
+#endif
 namespace {
 
 /// Only `kinds` enabled, placed first in that order (real /proc and /sys underneath).
@@ -311,8 +314,8 @@ private slots:
 
     void pluginChartHeight()
     {
-        if (!QK_HAVE_PLUGINS) {
-            QSKIP("plugins not built (QKRELLM_BUILD_PLUGINS=OFF)");
+        if (!QK_HAVE_PLUGINS || !QK_HAVE_CPUFREQ) {
+            QSKIP("cpufreq not built (QKRELLM_BUILD_PLUGINS or QKRELLM_PLUGIN_CPUFREQ=OFF)");
         }
         qk::pluginhost::PluginInstances loader;
         MetricRegistry registry(256);
