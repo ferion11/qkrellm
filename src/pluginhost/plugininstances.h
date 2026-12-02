@@ -22,8 +22,10 @@ namespace qk::pluginhost {
 class PluginInstances
 {
 public:
-    PluginInstances() = default;
-    ~PluginInstances() = default;
+    explicit PluginInstances(PluginLimits limits = {})
+        : m_limits(limits)
+    {}
+    ~PluginInstances();
     PluginInstances(const PluginInstances&) = delete;
     PluginInstances& operator=(const PluginInstances&) = delete;
     PluginInstances(PluginInstances&&) = delete;
@@ -58,6 +60,7 @@ private:
     };
 
     PluginLoader m_loader; ///< first: the libraries outlive the instances
+    PluginLimits m_limits;
     std::vector<Entry> m_entries;
     std::size_t m_creations = 0;
 };

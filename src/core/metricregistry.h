@@ -40,7 +40,9 @@ class MetricRegistry
 public:
     explicit MetricRegistry(std::size_t historyLength);
 
-    /// Registers a metric; ids must be unique (a duplicate returns the existing handle).
+    /// Registers a metric. An id already registered keeps its handle and takes the new
+    /// label and unit; a new unit also empties its history (a plugin row whose format
+    /// changed on Apply).
     MetricHandle add(MetricInfo info);
     [[nodiscard]] std::optional<MetricHandle> find(std::string_view id) const;
 

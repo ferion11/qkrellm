@@ -7,7 +7,8 @@
  *   2 set_text(count, "Ticks") every round    7 bad picture calls (one of each kind)
  *   3 round 1 count "Ticks", round 2 ""       8 push to the text row
  *   4 set_image_png (a 1x1 PNG) every round   9 create also declares invalid rows
- *  10 set_text to row 99, then from a thread  11 set_image_rgba with stride 0x7fffffff */
+ *  10 set_text to row 99, then from a thread  11 set_image_rgba with stride 0x7fffffff
+ *  12 the PNG on odd rounds, a 1x1 RGBA on even ones */
 #include <qkrellm/plugin.h>
 
 #include <pthread.h>
@@ -164,6 +165,15 @@ static int32_t ti_sample(void* instance)
         h->set_image_rgba(h->host_ctx, self->image, 1, 1, 0x7fffffffU, pixel);
         break;
     }
+    case 12: {
+        static const unsigned char pixel[4] = {1, 2, 3, 4};
+        if (self->rounds % 2 == 1) {
+            h->set_image_png(h->host_ctx, self->image, ti_png, sizeof ti_png);
+        } else {
+            h->set_image_rgba(h->host_ctx, self->image, 1, 1, 4, pixel);
+        }
+        break;
+    }
     default:
         break;
     }
@@ -179,7 +189,7 @@ static const qk_option ti_mode = {
     .struct_size = sizeof(qk_option),
     .type = QK_OPTION_INT,
     .min = 0,
-    .max = 11,
+    .max = 12,
     .key = "mode",
     .label = "What sample() does",
     .default_value = "0",

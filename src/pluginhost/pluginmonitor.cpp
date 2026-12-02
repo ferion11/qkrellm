@@ -497,13 +497,13 @@ PluginMonitor::~PluginMonitor()
         destroyInstance();
         return;
     }
+    requestStop();
     PluginContext& ctx = *m_context;
     bool idle = false;
     {
         std::unique_lock lock(ctx.mutex);
-        ctx.stop = true;
-        ctx.wake.notify_all();
-        idle = ctx.wake.wait_for(lock, m_limits.stopWait, [&ctx] { return !ctx.running; });
+        idle = ctx.wake.wait_until(lock, m_stopRequested + m_limits.stopWait,
+                                   [&ctx] { return !ctx.running; });
     }
     if (idle) {
         m_worker.join();
@@ -517,6 +517,18 @@ PluginMonitor::~PluginMonitor()
              "destroyed)",
              name().c_str(), static_cast<long long>(m_limits.stopWait.count()));
     keepForever(m_context);
+}
+
+void PluginMonitor::requestStop() noexcept
+{
+    if (!m_worker.joinable() || m_stopRequested != std::chrono::steady_clock::time_point{}) {
+        return;
+    }
+    m_stopRequested = std::chrono::steady_clock::now();
+    PluginContext& ctx = *m_context;
+    const std::scoped_lock lock(ctx.mutex);
+    ctx.stop = true;
+    ctx.wake.notify_all();
 }
 
 void PluginMonitor::destroyInstance() noexcept
@@ -577,8 +589,8 @@ void PluginMonitor::sampleSlow()
         return;
     }
     m_countdown = m_periodTicks - 1;
-    if (running) {
-        pushNone(); // the round is skipped: no queue
+    if (running || m_stopRequested != std::chrono::steady_clock::time_point{}) {
+        pushNone(); // the round is skipped: no queue (or the worker was told to stop)
         return;
     }
     {
@@ -607,6 +619,10 @@ void PluginMonitor::publish(std::int32_t status) noexcept
         if (ctx.imageSet[i] != 0) { // so is a picture; swapping moves it without a copy
             PluginImage& shown = ctx.images[i];
             PluginImage& staged = ctx.stagedImages[i];
+            if (staged.kind == shown.kind && staged.width == shown.width &&
+                staged.height == shown.height && staged.bytes == shown.bytes) {
+                continue; // the same picture again: nothing to decode
+            }
             shown.bytes.swap(staged.bytes);
             shown.kind = staged.kind;
             shown.width = staged.width;

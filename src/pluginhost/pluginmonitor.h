@@ -60,6 +60,10 @@ public:
     PluginMonitor& operator=(PluginMonitor&&) = delete;
 
     void sample() override;
+    /// Slow plugins: asks the worker to stop without waiting (idempotent; nothing for other
+    /// plugins). The destructor's stopWait counts from the first request, so stopping
+    /// several instances first and then destroying them waits about one stopWait in all.
+    void requestStop() noexcept;
     /// 1: the monitor counts its own period, so the first round runs on the first tick
     /// (and a slow plugin's results are published at the next one).
     [[nodiscard]] int periodTicks() const override { return 1; }
@@ -95,7 +99,8 @@ private:
     std::unique_ptr<PluginOptions> m_options;
     core::MetricRegistry* m_registry;
     PluginLimits m_limits;
-    std::thread m_worker; ///< slow plugins only
+    std::thread m_worker;                                    ///< slow plugins only
+    std::chrono::steady_clock::time_point m_stopRequested{}; ///< epoch = not requested
     bool m_slow = false;
     bool m_longWarned = false;
     int m_periodTicks = 1;

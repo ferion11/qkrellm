@@ -3,6 +3,7 @@
 // tests/unit/plugins (QKRELLM_PLUGIN_PATH points at both build directories).
 #include "allocprobe.h"
 #include "core/metricregistry.h"
+#include "pluginhost/plugininstances.h"
 #include "pluginhost/pluginloader.h"
 #include "pluginhost/pluginmonitor.h"
 #include "pluginhost/pluginoptions.h"
@@ -579,6 +580,34 @@ private slots:
         std::this_thread::sleep_for(2s); // the late sample() returns into the kept context
     }
 
+    void quitStopsStuckPluginsTogether()
+    {
+        // Quitting with several stuck slow plugins waits one stopWait in all, not one each.
+        MetricRegistry registry(8);
+        auto instances = std::make_unique<qk::pluginhost::PluginInstances>(
+            qk::pluginhost::PluginLimits{.stopWait = 300ms, .longSample = 30s});
+        const qk::core::PluginSettings stuck{{"delayMs", "1500"}};
+        instances->beginBuild();
+        auto a = instances->acquire("slow", stuck, registry, kTick);
+        auto b = instances->acquire("slow2", stuck, registry, kTick);
+        instances->endBuild();
+        QVERIFY(a && b);
+        a->sample();
+        b->sample();
+        QTRY_VERIFY(a->sampling() && b->sampling());
+        a.reset();
+        b.reset();
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral("plugin 'slow': .* abandoned")));
+        QTest::ignoreMessage(QtWarningMsg,
+                             QRegularExpression(QStringLiteral("plugin 'slow2': .* abandoned")));
+        const auto before = std::chrono::steady_clock::now();
+        instances.reset();
+        const auto elapsed = std::chrono::steady_clock::now() - before;
+        QVERIFY2(elapsed < 550ms, "the stuck plugins were waited for one after another");
+        std::this_thread::sleep_for(2s); // the late sample()s return into the kept contexts
+    }
+
     void stopBeforeTheWorkerStartsIsNotAbandoned()
     {
         // A round requested but not yet picked up by the worker must not count as a stuck
@@ -839,8 +868,29 @@ private slots:
         QCOMPARE(image.bytes.front(), std::uint8_t{0x89});
         QCOMPARE(image.bytes.back(), std::uint8_t{0x82});
         QCOMPARE(image.generation, std::uint64_t{1});
-        monitor->sample();
-        QCOMPARE(monitor->image(1).generation, std::uint64_t{2});
+    }
+
+    void samePictureNotRepublished()
+    {
+        // Mode 4 sends the same PNG every round: the window must not decode it again.
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto same = textImage(loader, registry, 4);
+        QVERIFY(same);
+        for (int round = 0; round < 3; ++round) {
+            same->sample();
+        }
+        QCOMPARE(same->image(1).generation, std::uint64_t{1});
+        QCOMPARE(same->image(1).bytes.size(), std::size_t{70});
+        // Mode 12 alternates a PNG and an RGBA picture: every change is published.
+        MetricRegistry registry2(8);
+        const auto changing = textImage(loader, registry2, 12);
+        QVERIFY(changing);
+        for (int round = 1; round <= 3; ++round) {
+            changing->sample();
+            QCOMPARE(changing->image(1).generation, static_cast<std::uint64_t>(round));
+        }
+        QCOMPARE(changing->image(1).kind, qk::pluginhost::PluginImage::Kind::Png);
     }
 
     void imageRgbaStrideRemoved()

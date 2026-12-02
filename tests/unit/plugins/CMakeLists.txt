@@ -49,4 +49,18 @@ set_target_properties(qkrellm_testplugin_slow PROPERTIES
     C_VISIBILITY_PRESET hidden
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/unit/plugins")
 list(APPEND QK_TEST_PLUGINS qkrellm_testplugin_slow)
+
+# The same plugin as slow2.so: two slow instances side by side (PluginInstances).
+add_library(qkrellm_testplugin_slow2 MODULE slowplugin.c)
+target_include_directories(qkrellm_testplugin_slow2 PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_compile_definitions(qkrellm_testplugin_slow2 PRIVATE _POSIX_C_SOURCE=200809L)
+target_link_libraries(qkrellm_testplugin_slow2 PRIVATE Threads::Threads)
+qk_set_warnings(qkrellm_testplugin_slow2)
+set_target_properties(qkrellm_testplugin_slow2 PROPERTIES
+    AUTOMOC OFF
+    PREFIX ""
+    OUTPUT_NAME "slow2"
+    C_VISIBILITY_PRESET hidden
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/unit/plugins")
+list(APPEND QK_TEST_PLUGINS qkrellm_testplugin_slow2)
 set(QK_TEST_PLUGINS ${QK_TEST_PLUGINS} PARENT_SCOPE)

@@ -12,6 +12,11 @@ MetricRegistry::MetricRegistry(std::size_t historyLength)
 MetricHandle MetricRegistry::add(MetricInfo info)
 {
     if (const auto existing = find(info.id)) {
+        Entry& entry = m_metrics[*existing];
+        if (entry.info.unit != info.unit) {
+            entry.history.clear(); // samples in the old unit would be misread
+        }
+        entry.info = std::move(info);
         return *existing;
     }
     m_metrics.push_back(

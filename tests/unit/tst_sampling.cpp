@@ -116,7 +116,7 @@ private slots:
         MetricRegistry registry(4);
         const auto a = registry.add({.id = "a.busy", .label = "A", .unit = MetricUnit::Fraction});
         const auto b = registry.add({.id = "b.count", .label = "B", .unit = MetricUnit::Count});
-        QCOMPARE(registry.add({.id = "a.busy", .label = "dup", .unit = MetricUnit::Count}),
+        QCOMPARE(registry.add({.id = "a.busy", .label = "A", .unit = MetricUnit::Fraction}),
                  a); // duplicate id
         QCOMPARE(registry.size(), std::size_t{2});
         QCOMPARE(registry.find("b.count").value_or(99), b);
@@ -126,6 +126,24 @@ private slots:
         QCOMPARE(registry.history(a).latest(), 0.5F);
         QCOMPARE(registry.history(a).capacity(), std::size_t{4});
         QVERIFY(registry.history(b).empty());
+    }
+
+    /// A metric registered again with another unit (a plugin row whose format changed on
+    /// Apply) takes the new description and starts a new history; a new label alone keeps it.
+    void reAddWithOtherUnitReplacesInfo()
+    {
+        MetricRegistry registry(4);
+        const auto h = registry.add({.id = "x", .label = "X", .unit = MetricUnit::Fraction});
+        registry.push(h, 0.1F);
+        registry.push(h, 0.2F);
+        registry.push(h, 0.3F);
+        QCOMPARE(registry.add({.id = "x", .label = "Y", .unit = MetricUnit::Fraction}), h);
+        QCOMPARE(registry.info(h).label, std::string("Y"));
+        QCOMPARE(registry.history(h).size(), std::size_t{3});
+        QCOMPARE(registry.add({.id = "x", .label = "Y", .unit = MetricUnit::Hertz}), h);
+        QCOMPARE(registry.info(h).unit, MetricUnit::Hertz);
+        QVERIFY(registry.history(h).empty());
+        QCOMPARE(registry.size(), std::size_t{1});
     }
 
     void clearMonitorsDestroysThem()

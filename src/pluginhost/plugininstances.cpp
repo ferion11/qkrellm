@@ -6,6 +6,14 @@
 
 namespace qk::pluginhost {
 
+PluginInstances::~PluginInstances()
+{
+    // Stop every slow worker first: stuck ones are then waited for together.
+    for (const Entry& entry : m_entries) {
+        entry.monitor->requestStop();
+    }
+}
+
 void PluginInstances::beginBuild()
 {
     m_loader.forgetFailures();
@@ -33,7 +41,7 @@ std::shared_ptr<PluginMonitor> PluginInstances::acquire(const std::string& name,
         return nullptr;
     }
     std::shared_ptr<PluginMonitor> monitor =
-        PluginMonitor::create(plugin, registry, tick, settings);
+        PluginMonitor::create(plugin, registry, tick, settings, m_limits);
     if (!monitor) {
         return nullptr;
     }
@@ -44,6 +52,11 @@ std::shared_ptr<PluginMonitor> PluginInstances::acquire(const std::string& name,
 
 void PluginInstances::endBuild()
 {
+    for (const Entry& entry : m_entries) {
+        if (!entry.used) {
+            entry.monitor->requestStop();
+        }
+    }
     std::erase_if(m_entries, [](const Entry& e) { return !e.used; });
 }
 
