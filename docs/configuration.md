@@ -203,6 +203,7 @@ disabled or not installed, and keys the plugin does not know are kept too.
 | Plugin | Key | Default | Meaning |
 |---|---|---|---|
 | `cpufreq` | `maximum` | `false` | the fastest core of each group instead of the average |
+| `moon` | `southern` | `false` | the moon as seen from the southern hemisphere (mirrored: the waxing moon lit on the left) |
 | `ping` | `hosts` | (none) | hosts to ping, names or addresses, each optionally `host=label` (at most 16); without hosts the plugin does not start |
 | `ping` | `timeout` | `1000` | ms to wait for the replies of a round, 100–1500 (below the 2 s qkrellm waits for a round when it stops the plugin) |
 

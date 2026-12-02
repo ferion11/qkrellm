@@ -144,6 +144,7 @@ if(QKRELLM_BUILD_PLUGINS)
         LIBS qkrellm_ping_core)
     set_target_properties(tst_pluginhost PROPERTIES ENABLE_EXPORTS ON) # allocprobe.h
     add_dependencies(tst_pluginhost qkrellm_example_hello qkrellm_plugin_cpufreq qkrellm_plugin_ping
+        qkrellm_plugin_moon
         ${QK_TEST_PLUGINS})
     set_tests_properties(unit.tst_pluginhost PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QKRELLM_PLUGIN_PATH=${CMAKE_BINARY_DIR}/plugins:${CMAKE_BINARY_DIR}/tests/unit/plugins")

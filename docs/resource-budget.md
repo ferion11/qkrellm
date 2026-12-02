@@ -205,6 +205,15 @@ menu) is unchanged.
   (the plugin, its idle thread and the resolver): one wake-up of its thread per round, the
   window's tick unchanged.
 
+### M4 slice 4: pictures, text rows, moon (2026-12-01, release, offscreen)
+
+- Default configuration, A/B against `main` (3 rounds × 2 runs × 40 s): 0.96 ‰ vs 1.01 ‰
+  mean (rounds 0.93/1.04, 1.07/0.97, 0.89/1.04) — noise; private +~16 KiB (code).
+  `measure.sh --check` (5 × 40 s): 25 ms, 2.7 MiB, 1.00 ‰ — OK.
+- `moon` enabled (3 × 40 s): 0.95 ‰, private +~210 KiB: the decoded 96 px frame kept for
+  rescaling, its 48 px pixmap and the PNG bytes. One round per hour, a picture only when
+  the frame changes (about once a day); text rows and `set_text` allocate nothing.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

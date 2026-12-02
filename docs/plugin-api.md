@@ -136,6 +136,7 @@ Layout of each version is pinned by `_Static_assert`s in `tests/abi/abi_c11.c`.
 
 | Name | Shows |
 |---|---|
+| `moon` | the moon's phase computed from the date: a 48 px picture (32 frames in `<plugins>/moon/`, drawn by the plugin when missing) and "Moon  64%" ("New", "Full"); option `southern` (mirrored view); every hour |
 | `ping` | round-trip time to the hosts of option `hosts` (`name=label` items), ICMP echo without privileges, `QK_PLUGIN_SLOW`; option `timeout` (ms) |
 | `cpufreq` | average CPU frequency, "P-cores" and "E-cores" on hybrid CPUs (else "CPU"), with charts scaled to `cpuinfo_max_freq`; option `maximum`: the fastest core instead |
 
@@ -177,4 +178,4 @@ QK_DECLARE_PLUGIN_ENTRY(&kHello)
 
 ## Still to come in M4
 
-Images, then the v1 freeze with the plugin licence exception (design, section 7).
+The v1 freeze with the plugin licence exception (design, section 7).

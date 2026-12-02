@@ -104,6 +104,35 @@ std::unique_ptr<PluginMonitor> textImage(PluginLoader& loader, MetricRegistry& r
                   : nullptr;
 }
 
+/// The moon plugin at `unixSeconds` (QKRELLM_MOON_TIME) with `settings`.
+std::unique_ptr<PluginMonitor> moonAt(PluginLoader& loader, MetricRegistry& registry,
+                                      qint64 unixSeconds,
+                                      const qk::core::PluginSettings& settings = {})
+{
+    qputenv("QKRELLM_MOON_TIME", QByteArray::number(unixSeconds));
+    const auto plugin = loader.load("moon");
+    auto monitor = plugin ? PluginMonitor::create(plugin, registry, kTick, settings) : nullptr;
+    qunsetenv("QKRELLM_MOON_TIME");
+    return monitor;
+}
+
+/// The bytes of a committed moon frame.
+QByteArray moonFrame(int index)
+{
+    QFile f(QStringLiteral(QK_FIXTURES_DIR "/../../plugins/moon/frames/moon-%1.png")
+                .arg(index, 2, 10, QLatin1Char('0')));
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+QByteArray bytesOf(const qk::pluginhost::PluginImage& image)
+{
+    return {reinterpret_cast<const char*>(image.bytes.data()),
+            static_cast<qsizetype>(image.bytes.size())};
+}
+
+constexpr qint64 kFullMoon = 1706205600;     // 2024-01-25 18:00 UTC
+constexpr qint64 kFirstQuarter = 1705549980; // 2024-01-18 03:53 UTC
+
 /// The ping plugin with `settings`.
 std::unique_ptr<PluginMonitor> pingMonitor(PluginLoader& loader, MetricRegistry& registry,
                                            const qk::core::PluginSettings& settings)
@@ -773,6 +802,92 @@ private slots:
         QCOMPARE(monitor->image(2).generation, std::uint64_t{1});
         QCOMPARE(monitor->image(2).bytes.size(), std::size_t{16});
         QVERIFY(monitor->waitIdle(5s));
+    }
+
+    void moonFullMoon()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = moonAt(loader, registry, kFullMoon);
+        QVERIFY(monitor);
+        QCOMPARE(monitor->rows().size(), std::size_t{2});
+        QCOMPARE(monitor->rows()[0].format, std::uint32_t{QK_FORMAT_IMAGE});
+        QCOMPARE(monitor->rows()[0].imageWidth, std::uint32_t{48});
+        QCOMPARE(monitor->rows()[1].format, std::uint32_t{QK_FORMAT_TEXT});
+        QCOMPARE(monitor->rows()[1].label, std::string("Moon"));
+        QCOMPARE(monitor->samplePeriodTicks(), 3600);
+        monitor->sample();
+        QVERIFY(monitor->text(1) == u"Full");
+        const auto& image = monitor->image(0);
+        QCOMPARE(image.kind, qk::pluginhost::PluginImage::Kind::Png);
+        QVERIFY(!moonFrame(16).isEmpty());
+        QCOMPARE(bytesOf(image), moonFrame(16));
+    }
+
+    void moonSouthernMirrors()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = moonAt(loader, registry, kFirstQuarter, {{"southern", "true"}});
+        QVERIFY(monitor);
+        monitor->sample();
+        QCOMPARE(bytesOf(monitor->image(0)), moonFrame(24));
+        QVERIFY(monitor->text(1) == u"50%" || monitor->text(1) == u"51%" ||
+                monitor->text(1) == u"49%");
+    }
+
+    void moonPictureOnlyOnChange()
+    {
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor =
+            moonAt(loader, registry, kFullMoon, {{"interval", "1"}}); // a round every tick
+        QVERIFY(monitor);
+        monitor->sample();
+        monitor->sample();
+        QCOMPARE(monitor->image(0).generation, std::uint64_t{1});
+    }
+
+    void moonWithoutFramesDrawsTheDisc()
+    {
+        QTemporaryDir dir;
+        PluginLoader probe;
+        const auto installed = probe.load("moon");
+        QVERIFY(installed != nullptr);
+        QVERIFY(QFile::copy(QString::fromStdString(installed->dir + "/moon.so"),
+                            dir.filePath(QStringLiteral("moon.so"))));
+        const QByteArray saved = qgetenv("QKRELLM_PLUGIN_PATH");
+        qputenv("QKRELLM_PLUGIN_PATH", dir.path().toLocal8Bit());
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = moonAt(loader, registry, kFullMoon);
+        qputenv("QKRELLM_PLUGIN_PATH", saved);
+        QVERIFY(monitor);
+        QTest::ignoreMessage(QtInfoMsg,
+                             "qkrellm: plugin 'moon': picture frames not found; drawing the moon");
+        monitor->sample();
+        const auto& image = monitor->image(0);
+        QCOMPARE(image.kind, qk::pluginhost::PluginImage::Kind::Rgba);
+        QCOMPARE(image.width, std::uint32_t{96});
+        QCOMPARE(image.height, std::uint32_t{96});
+        QVERIFY(monitor->text(1) == u"Full");
+    }
+
+    void moonDoesNotAllocate()
+    {
+        if constexpr (!qk::test::AllocProbe::kAvailable) {
+            QSKIP("allocation probe needs glibc and no AddressSanitizer");
+        }
+        PluginLoader loader;
+        MetricRegistry registry(8);
+        const auto monitor = moonAt(loader, registry, kFullMoon, {{"interval", "1"}});
+        QVERIFY(monitor);
+        monitor->sample(); // the picture: allowed to allocate
+        qk::test::AllocProbe::start();
+        for (int i = 0; i < 10; ++i) {
+            monitor->sample();
+        }
+        QCOMPARE(qk::test::AllocProbe::stop().calls, 0L);
     }
 
     void monitorKeepsLibraryLoaded()

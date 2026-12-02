@@ -58,8 +58,7 @@ void moon_text(moon_phase phase, char* out, size_t size)
     } else if (phase.illuminated > 0.98) {
         snprintf(out, size, "Full");
     } else {
-        snprintf(out, size, "%s %d%%", phase.waxing ? "Wax" : "Wane",
-                 (int)lround(phase.illuminated * 100.0));
+        snprintf(out, size, "%d%%", (int)lround(phase.illuminated * 100.0));
     }
 }
 

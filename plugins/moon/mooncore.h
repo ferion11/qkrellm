@@ -28,7 +28,8 @@ typedef struct moon_phase
  * the lit fraction is good to about 0.5 %). */
 moon_phase moon_phase_at(double unix_seconds);
 
-/* "New" (below 2 %), "Full" (above 98 %), else "Wax 64%" / "Wane 30%". */
+/* "New" (below 2 %), "Full" (above 98 %), else the lit part, "64%" (whether it waxes or
+ * wanes shows in the picture; a longer text would not fit beside the label). */
 void moon_text(moon_phase phase, char* out, size_t size);
 
 /* The frame for the southern hemisphere view (mirrored): (MOON_FRAMES - frame) % FRAMES. */

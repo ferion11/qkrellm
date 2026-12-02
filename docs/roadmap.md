@@ -108,7 +108,7 @@ exception). Plans in `docs/superpowers/plans/`.
 - [x] 2. Plugin options (`qk_option`, `qk_config`, `[plugin.<name>]`, host keys interval/
       chart/chartHeight/labels), plugins in the Preferences order list + generated pages
 - [x] 3. Slow plugins (own thread, staging), instances kept across Apply, **ping**
-- [ ] 4. Images (`set_image_png`/`rgba`), **moon**
+- [x] 4. Images (`set_image_png`/`rgba`), text rows (`set_text`), **moon**
 - [ ] 5. Freeze v1: docs, ADR, plugin licence exception, reviews, AppImage ships the plugins
 
 ## M5 — Polish and 1.0
@@ -120,9 +120,9 @@ exception). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M4 slices 1–3 are done (plugin core, cpufreq, options, Preferences, slow plugins, instances
-kept across Apply, ping). Next: plan and implement M4 slice 4 (images, `TEXT` rows and
-`set_text`, moon).
+M4 slices 1–4 are done (plugin core, cpufreq, options, Preferences, slow plugins, instances
+kept across Apply, ping, pictures and text rows, moon). Next: plan and implement M4 slice 5
+(freeze ABI v1: docs, ADR, plugin licence exception, reviews, AppImage ships the plugins).
 
 Left from the reviews (minor):
 - M4 slice 2 reviews: STRING option values with commas are re-joined with ", " by QSettings

@@ -15,6 +15,9 @@ All notable changes to this project are documented here. Format:
   declares; every plugin also takes `interval`, `chart`, `chartHeight` and `labels`. In
   Preferences, plugins sit in the panel list (checked = enabled) and get a generated page.
   `cpufreq` option `maximum` (the fastest core instead of the average).
+- `moon` plugin: the moon's phase as a picture and its lit part ("Moon  64%"), computed from the
+  date; option `southern` for the southern hemisphere view.
+- Plugin rows can show pictures (PNG or raw pixels) and text the plugin sets.
 - `ping` plugin: round-trip time to configurable hosts (option `hosts`, `timeout`), with
   unprivileged ICMP echo on a thread of its own.
 - Slow plugins (`QK_PLUGIN_SLOW`) sample on a thread of their own; Apply keeps a plugin

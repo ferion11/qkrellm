@@ -58,8 +58,8 @@ private slots:
     {
         QCOMPARE(text(0.005, 1), std::string("New"));
         QCOMPARE(text(0.995, 0), std::string("Full"));
-        QCOMPARE(text(0.64, 1), std::string("Wax 64%"));
-        QCOMPARE(text(0.30, 0), std::string("Wane 30%"));
+        QCOMPARE(text(0.64, 1), std::string("64%"));
+        QCOMPARE(text(0.30, 0), std::string("30%"));
     }
 
     void southernMirrors()
