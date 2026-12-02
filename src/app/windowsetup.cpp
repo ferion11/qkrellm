@@ -180,13 +180,19 @@ void keepWindowPosition(QWidget& window, const QString& statePath, std::chrono::
     new PositionKeeper(window, statePath, saved, delay);
 }
 
-QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences)
+QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences,
+                     std::function<void()> onAbout)
 {
     auto* menu = new QMenu(parent);
     if (onPreferences) {
         const QAction* prefs =
             menu->addAction(QCoreApplication::translate("qkrellm", "Preferences\u2026"));
         QObject::connect(prefs, &QAction::triggered, menu, std::move(onPreferences));
+    }
+    if (onAbout) {
+        const QAction* about =
+            menu->addAction(QCoreApplication::translate("qkrellm", "About qkrellm\u2026"));
+        QObject::connect(about, &QAction::triggered, menu, std::move(onAbout));
     }
     QAction* quit = menu->addAction(QCoreApplication::translate("qkrellm", "Quit"));
     quit->setShortcut(QKeySequence::Quit);

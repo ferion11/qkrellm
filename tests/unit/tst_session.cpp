@@ -4,6 +4,8 @@
 #include "core/config.h"
 #include "core/metricregistry.h"
 #include "core/sampler.h"
+#include "core/version.h"
+#include "ui/aboutdialog.h"
 #include "ui/bitmaptextrenderer.h"
 #include "ui/chartwidget.h"
 #include "ui/mainwindow.h"
@@ -17,7 +19,9 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QLabel>
 #include <QObject>
+#include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSettings>
@@ -300,6 +304,40 @@ private slots:
         QVERIFY(!session.preferences()->testAttribute(Qt::WA_QuitOnClose));
         QSignalSpy lastClosed(qApp, &QGuiApplication::lastWindowClosed);
         session.preferences()->reject();
+        QCoreApplication::processEvents();
+        QCOMPARE(lastClosed.count(), 0);
+    }
+
+    void aboutShowsVersions()
+    {
+        AppSession session(defaultConfig(), QString());
+        session.window().show();
+        QVERIFY(QTest::qWaitForWindowExposed(&session.window()));
+        const auto actions = session.window().actions();
+        const auto about = std::ranges::find_if(actions, [](const QAction* a) {
+            return a->text() == QStringLiteral("About qkrellm\u2026");
+        });
+        QVERIFY(about != actions.end());
+        QVERIFY(session.about() == nullptr); // built only when asked
+        (*about)->trigger();
+        QPointer<qk::ui::AboutDialog> dialog = session.about();
+        QVERIFY(dialog);
+        QVERIFY(dialog->isVisible());
+        const auto* version = dialog->findChild<QLabel*>(QStringLiteral("version"));
+        const auto* details = dialog->findChild<QLabel*>(QStringLiteral("details"));
+        QVERIFY(version && details);
+        QVERIFY(version->text().contains(qk::core::versionString()));
+        QVERIFY(details->text().contains(QString::fromLatin1(qVersion())));
+        QVERIFY(details->text().contains(QStringLiteral("Plugin ABI 1.0")));
+        QVERIFY(details->text().contains(QStringLiteral("GPL-3.0-or-later")));
+        QVERIFY(details->text().contains(QStringLiteral("https://github.com/ferion11/qkrellm")));
+        (*about)->trigger(); // one dialog at a time
+        QCOMPARE(session.about(), dialog.data());
+        // Closing it, even as the last visible window, must not quit qkrellm.
+        session.window().hide();
+        QVERIFY(!dialog->testAttribute(Qt::WA_QuitOnClose));
+        QSignalSpy lastClosed(qApp, &QGuiApplication::lastWindowClosed);
+        dialog->reject();
         QCoreApplication::processEvents();
         QCOMPARE(lastClosed.count(), 0);
     }

@@ -197,6 +197,23 @@ private slots:
         QVERIFY(!saveWindowPosition(file + QStringLiteral("/x/state.ini"), QPoint(1, 2)));
     }
 
+    void menuOrder()
+    {
+        QWidget parent;
+        const auto texts = [](const QMenu* menu) {
+            QStringList list;
+            for (const QAction* action : menu->actions()) {
+                list << action->text();
+            }
+            return list;
+        };
+        QCOMPARE(texts(createAppMenu(
+                     &parent, [] {}, [] {})),
+                 QStringList({QStringLiteral("Preferences\u2026"),
+                              QStringLiteral("About qkrellm\u2026"), QStringLiteral("Quit")}));
+        QCOMPARE(texts(createAppMenu(&parent)), QStringList({QStringLiteral("Quit")}));
+    }
+
     void quitAlwaysReachable()
     {
         QWidget parent;

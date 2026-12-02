@@ -62,9 +62,10 @@ void keepWindowPosition(QWidget& window, const QString& statePath,
                         std::chrono::milliseconds delay = std::chrono::seconds(2));
 
 /// The menu shared by the window's right click and the tray icon: "Preferences…" (when
-/// `onPreferences` is set) and "Quit" (Ctrl+Q, also added to `parent` so that the shortcut
-/// works without the menu). Owned by `parent`.
-[[nodiscard]] QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences = {});
+/// `onPreferences` is set), "About qkrellm…" (when `onAbout` is set) and "Quit" (Ctrl+Q,
+/// also added to `parent` so that the shortcut works without the menu). Owned by `parent`.
+[[nodiscard]] QMenu* createAppMenu(QWidget* parent, std::function<void()> onPreferences = {},
+                                   std::function<void()> onAbout = {});
 
 /// The application icon (:/qkrellm/icons/qkrellm-64.png, rendered once from the SVG in
 /// packaging/: no SVG support at run time).

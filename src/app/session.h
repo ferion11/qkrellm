@@ -18,6 +18,7 @@ class QSystemTrayIcon;
 
 namespace qk::ui {
 class MainWindow;
+class AboutDialog;
 class PreferencesDialog;
 } // namespace qk::ui
 
@@ -59,6 +60,11 @@ public:
     /// The open preferences dialog, or nullptr.
     [[nodiscard]] ui::PreferencesDialog* preferences() const;
 
+    /// Opens "About qkrellm" (or raises it when open).
+    void openAbout();
+    /// The open About dialog, or nullptr.
+    [[nodiscard]] ui::AboutDialog* about() const;
+
     /// Saves `config` to configPath() and applies it. When the file cannot be written —
     /// it has a syntax error (replacing it would lose the user's text), it comes from a newer
     /// qkrellm, or the disk refuses — the error handler gets the reason and nothing changes.
@@ -84,6 +90,7 @@ private:
     QMenu* m_menu = nullptr;           // child of the window
     QSystemTrayIcon* m_tray = nullptr; // child of the window, or nullptr
     QPointer<ui::PreferencesDialog> m_preferences;
+    QPointer<ui::AboutDialog> m_about;
     std::function<void(const QString&)> m_showError;
 };
 

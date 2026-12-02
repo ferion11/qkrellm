@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # qkrellm_ui: QWidgets + QPainter only (ADR 0003 — no QML/Quick).
 add_library(qkrellm_ui STATIC
+    aboutdialog.cpp
+    aboutdialog.h
     bitmaptextrenderer.cpp
     bitmaptextrenderer.h
     chartwidget.cpp
@@ -26,6 +28,8 @@ target_link_libraries(qkrellm_ui
         qkrellm_core
         Qt6::Gui
         Qt6::Widgets)
+# The About dialog shows the plugin ABI version (QK_ABI_VERSION_*).
+target_include_directories(qkrellm_ui PRIVATE "${PROJECT_SOURCE_DIR}/include")
 qk_set_warnings(qkrellm_ui)
 
 # Built-in themes (ADR 0016), available as :/qkrellm/themes/<name>.ini.

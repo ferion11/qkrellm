@@ -5,6 +5,7 @@
 #include "app/windowsetup.h"
 #include "app/x11windowstate.h"
 #include "core/devicecatalog.h"
+#include "ui/aboutdialog.h"
 #include "ui/mainwindow.h"
 #include "ui/preferencesdialog.h"
 #include "ui/themeloader.h"
@@ -52,7 +53,8 @@ AppSession::AppSession(core::Config config, QString configPath, QObject* parent)
     buildLayout(m_config, m_registry, m_sampler, *m_window, &m_plugins);
     connect(&m_sampler, &core::Sampler::sampled, m_window.get(), &ui::MainWindow::refresh);
     applyWindowOptions(*m_window, m_config.window);
-    m_menu = createAppMenu(m_window.get(), [this] { emit preferencesRequested(); });
+    m_menu = createAppMenu(
+        m_window.get(), [this] { emit preferencesRequested(); }, [this] { openAbout(); });
     m_window->addActions(m_menu->actions()); // right click on the window
     m_window->setContextMenuPolicy(Qt::ActionsContextMenu);
     m_window->setWindowIcon(appIcon());
@@ -71,7 +73,8 @@ AppSession::AppSession(core::Config config, QString configPath, QObject* parent)
 
 AppSession::~AppSession()
 {
-    delete m_preferences; // a top-level of its own: not deleted with the window
+    delete m_preferences; // top-levels of their own: not deleted with the window
+    delete m_about;
 }
 
 ui::PreferencesDialog* AppSession::preferences() const
@@ -103,6 +106,23 @@ void AppSession::openPreferences()
                 }
             });
     m_preferences->show();
+}
+
+ui::AboutDialog* AppSession::about() const
+{
+    return m_about.data();
+}
+
+void AppSession::openAbout()
+{
+    if (!m_about) {
+        m_about = new ui::AboutDialog(appIcon());
+        m_about->setAttribute(Qt::WA_DeleteOnClose);
+        m_about->setAttribute(Qt::WA_QuitOnClose, false); // as the preferences
+    }
+    m_about->show();
+    m_about->raise();
+    m_about->activateWindow();
 }
 
 bool AppSession::applyAndSave(const core::Config& config)
