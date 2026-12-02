@@ -112,17 +112,9 @@ exception). Plans in `docs/superpowers/plans/`.
 - [x] 5. Freeze v1: docs, ADR 0017, plugin licence exception, reviews, AppImage ships the
       plugins (disabled)
 
-M4 follow-ups (not ABI; any of them can be done in a later release):
-- ping tries only the first resolved address (no fallback to the other family); its hint
-  flag is shared by IPv4/IPv6; names of 256+ characters are dropped silently;
-- moon: an existing frame that cannot be decoded leaves the row empty (no drawn fallback);
-  frames are read with a 1 MiB buffer; `QKRELLM_MOON_TIME=0` means "unset";
-- pictures: up to three copies are kept (staged buffer, published bytes, decoded source);
-  re-sending the same picture decodes it again; a picture wider than the panel is cropped;
-  libpng prints corrupt-data errors to stderr;
-- quitting waits up to 2 s per stuck slow plugin, one after another; an abandoned thread
-  may log during process teardown;
-- `pingAllowed()` in the tests checks only the primary group.
+Most M4 follow-ups were done before M5 (plan
+`docs/superpowers/plans/2026-12-02-followups-before-m5.md`); the rest is under "Deferred"
+below.
 
 ## M5 — Polish and 1.0
 
@@ -134,43 +126,35 @@ M4 follow-ups (not ABI; any of them can be done in a later release):
 ## Next steps
 
 M4 is done: plugin ABI v1.0 is frozen (ADR 0017), with cpufreq, ping and moon shipped
-(disabled) in the AppImage. Next: plan M5 (polish and 1.0), and pick from the M4
-follow-ups above and the minors below.
+(disabled) in the AppImage, and the small follow-ups from the M1–M4 reviews are cleared.
+Next: plan M5 (polish and 1.0).
 
-Left from the reviews (minor):
-- M4 slice 2 reviews: STRING option values with commas are re-joined with ", " by QSettings
-  (documented: lists cannot hold `,`); discovery is not cached (every Preferences opening
-  dlopens the plugins again); the preferences page has no list editor (a line edit);
-- M4 slice 1 reviews: descriptor ids are not checked for uniqueness; a metric id reused with
-  another unit keeps the first unit; cpufreq does not fall back to `scaling_cur_freq` when
-  `cpuinfo_avg_freq` opens but fails to read (arm64 idle domains) and ignores CPUs that come
-  online later;
-- slice 6: the WiFi panel reads wireless extensions (`/proc/net/wireless`), which Wi-Fi 7/MLO
-  hardware no longer feeds ("--dBm", and a one-time kernel warning); a follow-up could ask
-  nl80211 (`NL80211_CMD_GET_STATION` over raw generic netlink, no libnl) — needs an ADR;
-- `state.ini` is written ~2 s after every start (the initial move/placement emits `moved()`);
-  skip when the position did not change;
-- only the saved top-left corner is checked against the screens (a window slightly past the
-  edge loses its place; one barely inside a smaller screen is restored mostly off-screen);
-- the Wayland guard compares `platformName() == "wayland"` (misses `wayland-egl`);
-- a window hidden from the tray stays hidden if the tray goes away for good (restart works);
-- Quit has no keyboard shortcut (Ctrl+Q);
-- per-CPU user/system histories are registered even with `perCpu` off (~56 KiB): register
-  them only when needed;
-- a configured sensor that appears after startup keeps its chip-name label and never becomes
-  the CPU-temperature chart; `[cpu] aggregate=false, perCpu=false` builds nothing silently;
-- opening the right-click menu populates Qt's font database (~10 MiB private that stays);
-- CTest's empty XDG directory is not created (works anyway).
-- slice 5 review: unknown sections/keys or a syntax error in a theme.ini are silent; alpha
-  in background colours is accepted although the window is opaque; single `A`/`a` and `yyyyy`
-  are literals; theme names `.`/`..` are not rejected; `tst_session::applyThemeResizes` leaves
-  `XDG_DATA_HOME` set if it fails; `theme.h` comment still points to ADR 0007; the Preferences
-  clock preview does not warn when bitmap text cannot show non-Latin-1 names.
-- slice 4 review: a large /proc/self/mounts (>16 KiB, containers) may truncate the
-  Preferences' filesystem list; the order list shows Clock/Battery without option
-  pages; no session-level test that Cancel leaves the file
-  and panels untouched; after toggling decorations the window may shift by the frame size
-  on some window managers.
+Deferred (each with its reason; pick any when it matters):
+- Wi-Fi 7/MLO: the WiFi panel reads wireless extensions (`/proc/net/wireless`), which this
+  hardware no longer feeds ("--dBm", and a one-time kernel warning); asking nl80211
+  (`NL80211_CMD_GET_STATION` over raw generic netlink, no libnl) needs an ADR and a slice
+  of its own.
+- Plugin ABI minors (1.1): mouse interaction with plugin rows; stopping a plugin stuck in
+  `sample()` (today it is abandoned, and its thread may log during process teardown).
+- Window (with the M5 window work): a window hidden from the tray stays hidden if the tray
+  goes away for good (Qt has no signal for it; restarting works); after toggling decorations
+  the window may shift by the frame size on some window managers.
+- Opening the right-click menu populates Qt's font database (~10 MiB private that stays):
+  inside Qt, needs a measurement-led change.
+- Pictures: up to three copies are kept (staged, published, decoded; bounded by 256 px
+  rows); one wider than the panel is cropped; libpng prints corrupt-data errors to stderr
+  (Qt's own messages). A moon frame that exists but cannot be decoded leaves the row empty
+  (the plugin cannot see the host's decode).
+- Preferences: plugin discovery is not cached (it dlopens the plugins each time the dialog
+  opens); no list editor (a line edit; STRING values cannot hold `,`, documented); the order
+  list shows Clock/Battery without option pages; the clock preview does not warn when bitmap
+  text cannot show non-Latin-1 names.
+- cpufreq ignores CPUs that come online later; a configured sensor that appears after
+  startup keeps its chip-name label and never becomes the CPU-temperature chart.
+- Themes: alpha in background colours is accepted although the window is opaque; single
+  `A`/`a` and `yyyyy` in clock formats are literals.
+- Won't do: descriptor ids are not checked for uniqueness — the id is informational, a
+  plugin's identity is its file name.
 
 Background from M2 (measure.sh runs, second-machine fixtures, perf-review follow-ups) is in
 the git history and `docs/resource-budget.md`.

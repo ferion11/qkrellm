@@ -27,6 +27,11 @@ All notable changes to this project are documented here. Format:
 - Hz and ms value formats ("3.2GHz", "12ms").
 
 ### Changed
+- Ctrl+Q quits (the Quit menu item's shortcut, also without the menu open).
+- Per-CPU histories are registered only when `[cpu] perCpu` is on (~56 KiB less with 20
+  CPUs by default); `aggregate=false` with `perCpu=false` is reported (no CPU chart).
+- Unknown keys or sections and syntax errors in a `theme.ini` are reported on stderr.
+- A plugin picture identical to the one shown is not decoded again.
 - ISO 9660 mounts (CDs, live-USB boot media) are no longer shown automatically; an
   automatically chosen mount point that gets unmounted shows "--".
 - Network counters come from `/sys/class/net/<if>/statistics` when the host has more than
@@ -149,6 +154,17 @@ All notable changes to this project are documented here. Format:
   `Theme`. The startup benchmark now reads the clock after the whole first frame.
 
 ### Fixed
+- A plugin row whose format changes on Apply shows the new unit (the first one was kept).
+- Quitting (or Apply) with several stuck slow plugins waits about 2 s in all, not 2 s each.
+- `ping` falls back to a name's other address family (IPv4/IPv6) when the first cannot be
+  sent to, and reports host names of 256+ characters instead of dropping them silently.
+- `cpufreq` falls back to `scaling_cur_freq` when `cpuinfo_avg_freq` opens but cannot be
+  read (arm64 idle domains).
+- `moon`: `QKRELLM_MOON_TIME=0` means 1970-01-01, not "unset"; frames are read at their size.
+- The saved window position is moved fully onto the screen the window overlaps most (it
+  could be restored mostly off a smaller screen); `state.ini` is no longer rewritten on
+  every start; Wayland platforms other than `wayland` (`wayland-egl`) are recognised.
+- Theme names `.` and `..` are refused (they named the themes directory or its parent).
 - `skipTaskbar` and `alwaysOnTop` now work on Fluxbox (and other EWMH window managers): the
   window stays a normal one and the states are requested with `_NET_WM_STATE` messages, as
   GKrellM does (ADR 0015).

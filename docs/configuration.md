@@ -77,7 +77,7 @@ exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 | Section | Key | Default | Meaning |
 |---|---|---|---|
 | `cpu` | `aggregate` | `true` | the all-CPU chart ("CPU") |
-| | `perCpu` | `false` | one chart per logical CPU ("CPU0", "CPU1", ...) |
+| | `perCpu` | `false` | one chart per logical CPU ("CPU0", "CPU1", ...); both `false` gives no CPU chart and a warning |
 | `cpu`, `mem`, `swap`, `disk`, `net`, `sensors` | `chart` | `true` | draw the chart (for `sensors`: the CPU temperature chart) |
 | | `chartHeight` | theme (36) | chart height in px, 4–200 |
 | `mem`, `swap`, `fs` | `showTotal` | `true` | "7.1G/62G" rather than "7.1G" (for `fs`: with `showBytes`) |
@@ -138,14 +138,14 @@ A complete example: `docs/examples/qkrellm-maintainer.conf`.
 | `trayIcon` | `false` | an icon in the system tray: left click shows/hides the window, right click opens the menu. Outside the resource budget (ADR 0014) |
 
 A right click on the window opens the same menu (Preferences, Quit), so qkrellm can be
-closed without decorations or tray. On X11, out-of-the-taskbar and on-top are asked of the
+closed without decorations or tray; Ctrl+Q on the window quits too. On X11, out-of-the-taskbar and on-top are asked of the
 window manager the way GKrellM does (ADR 0015); on Wayland they are requests the compositor
 may ignore (ADR 0008).
 
 The window position is not configuration: it is remembered in
 `$XDG_STATE_HOME/qkrellm/state.ini` (default `~/.local/state/qkrellm/state.ini`), saved a
-couple of seconds after the window moves and at exit, and ignored when it is outside every
-current screen. Not on Wayland, where the compositor places windows.
+couple of seconds after the window moves and at exit. At start the window is moved fully
+onto the screen it overlaps most; a position outside every current screen is ignored. Not on Wayland, where the compositor places windows.
 
 ## `[plugins]`
 
