@@ -11,7 +11,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
 endif()
 
 project(qkrellm
-    VERSION 0.1.0
+    VERSION 0.9.0
     DESCRIPTION "Lightweight Qt6 system monitor in the spirit of GKrellM"
     HOMEPAGE_URL "https://github.com/ferion11/qkrellm"
     LANGUAGES C CXX)

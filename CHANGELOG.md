@@ -7,7 +7,20 @@ All notable changes to this project are documented here. Format:
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-02
+
+First tagged release: an AppImage (x86_64) for daily use. The 0.9.x releases refine it from
+that use before 1.0.
+
 ### Added
+- About window ("About qkrellm…" in the window and tray menus): version (with the commit on
+  development builds), Qt and plugin ABI versions, licence and project page.
+- Pushing a tag `vX.Y.Z` builds the AppImage `qkrellm-X.Y.Z-x86_64.AppImage` and publishes
+  it as a GitHub release with this file's notes (`.github/workflows/release.yml`); the tag
+  must match the project version and have a CHANGELOG section.
+- Per-plugin build options `QKRELLM_PLUGIN_CPUFREQ`, `QKRELLM_PLUGIN_MOON`,
+  `QKRELLM_PLUGIN_PING` and `QKRELLM_INSTALL_EXAMPLES`, and the matching USE flags
+  (`cpufreq`, `moon`, `ping`, `examples`) in the live ebuild (`packaging/gentoo`).
 - Plugins (M4, ABI still a draft): `[plugins] enabled=` loads `<name>.so` from
   `$QKRELLM_PLUGIN_PATH`, `$XDG_DATA_HOME/qkrellm/plugins` or `<libdir>/qkrellm/plugins`;
   `plugin.<name>` in `order` places its rows. Nothing is loaded by default.
@@ -27,6 +40,10 @@ All notable changes to this project are documented here. Format:
 - Hz and ms value formats ("3.2GHz", "12ms").
 
 ### Changed
+- Built-in themes are easier to read: labels at ≥ 8:1 and values at ≥ 13:1 contrast
+  (dark `text=#eef1f5`, `dimText=#b4bcc8`; light `text=#111417`, `dimText=#3f464d`).
+- The continuous AppImage is `qkrellm-git-g<commit>-x86_64.AppImage`, and development
+  builds report `X.Y.Z+git.<commit>` (`--version`, About); a release reports `X.Y.Z`.
 - Ctrl+Q quits (the Quit menu item's shortcut, also without the menu open).
 - Per-CPU histories are registered only when `[cpu] perCpu` is on (~56 KiB less with 20
   CPUs by default); `aggregate=false` with `perCpu=false` is reported (no CPU chart).

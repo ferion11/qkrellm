@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a qkrellm release — SemVer bump, CHANGELOG, metainfo release entry, tag, and update of the Gentoo ebuild in the danrepo overlay. Use only when the maintainer asks to prepare or publish a release.
+description: Cut a qkrellm release — SemVer bump, CHANGELOG, metainfo release entry and the annotated tag that makes .github/workflows/release.yml publish the AppImage. Use only when the maintainer asks to prepare or publish a release.
 ---
 
 # Release qkrellm
@@ -16,9 +16,11 @@ Never push, tag or publish without explicit maintainer approval for that step.
    - `CHANGELOG.md`: move Unreleased → `## [X.Y.Z] - YYYY-MM-DD`, update compare links.
 3. Validate metadata if tools exist: `appstreamcli validate packaging/*.metainfo.xml`,
    `desktop-file-validate packaging/*.desktop`.
-4. Commit `chore(release): X.Y.Z`, then (after approval) `git tag -s vX.Y.Z` and push.
-5. Gentoo: copy `packaging/gentoo/qkrellm-9999.ebuild` to
-   `/home/admlocal/git/danrepo/app-admin/qkrellm/qkrellm-X.Y.Z.ebuild` (non-live: replace git-r3
-   with `SRC_URI` of the tag tarball, `KEYWORDS="~amd64"`), run
-   `pkgdev manifest` (or `ebuild … manifest`) there, and commit in that repo separately.
-6. GitHub release notes from the CHANGELOG section (`gh release create vX.Y.Z --notes-file …`).
+4. Check what the tag workflow will check: `scripts/release-version.sh vX.Y.Z` prints
+   `X.Y.Z`, and `scripts/release-notes.sh X.Y.Z` prints the section (the release notes).
+5. Commit `chore(release): X.Y.Z`. After the maintainer approves the merge to `main`:
+   `git tag -a vX.Y.Z -m "qkrellm X.Y.Z"` locally. The maintainer pushes
+   (`git push origin main vX.Y.Z`); `release.yml` then builds `qkrellm-X.Y.Z-x86_64.AppImage`
+   and publishes a normal GitHub release (latest) with those notes.
+6. Gentoo: the maintainer writes the versioned ebuild in the danrepo overlay; do not do it.
+   Only `packaging/gentoo/qkrellm-9999.ebuild` (live) lives in this repository.

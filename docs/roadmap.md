@@ -116,18 +116,26 @@ Most M4 follow-ups were done before M5 (plan
 `docs/superpowers/plans/2026-12-02-followups-before-m5.md`); the rest is under "Deferred"
 below.
 
-## M5 — Polish and 1.0
+## M5 — Releases 0.9.x, then 1.0
 
-- [ ] Window behaviour leftovers (sticky on all desktops; Wayland per ADR 0008) — the rest moved to M3
-- [ ] Single instance, session restore
-- [ ] Packaging: .desktop/metainfo validated, ebuild in `danrepo` overlay, release tarballs
-- [ ] 1.0.0 release
+Decided 2026-12-02 (design `docs/superpowers/specs/2026-12-02-v0.9.0-design.md`): instead of
+one big M5, small releases v0.9.0 … v0.9.9, each refined from the maintainer's daily use and,
+later, new users' requests, until 1.0.0 is planned. The only public artefact is the AppImage
+(a tag `vX.Y.Z` publishes it through `.github/workflows/release.yml`; every push to `main`
+refreshes the `qkrellm-git-g<commit>` continuous build). The maintainer writes the Gentoo
+ebuild in the danrepo overlay; this repository keeps the live ebuild. No Wayland dependency
+for now.
+
+- [x] v0.9.0: About window, readable built-in themes, continuous AppImage named `git`,
+      tag-triggered release AppImage, plugin USE flags in the live ebuild
+- [ ] v0.9.x: refinements as they come up in daily use
+- [ ] 1.0.0: planned when the 0.9.x series is satisfying (open items from the old M5 list:
+      sticky window on all desktops, Wayland per ADR 0008, single instance, session restore)
 
 ## Next steps
 
-M4 is done: plugin ABI v1.0 is frozen (ADR 0017), with cpufreq, ping and moon shipped
-(disabled) in the AppImage, and the small follow-ups from the M1–M4 reviews are cleared.
-Next: plan M5 (polish and 1.0).
+v0.9.0 is released by tagging `v0.9.0` on `main` (the maintainer pushes the tag). Next: the
+0.9.x refinements the maintainer reports from daily use.
 
 Deferred (each with its reason; pick any when it matters):
 - Wi-Fi 7/MLO: the WiFi panel reads wireless extensions (`/proc/net/wireless`), which this
