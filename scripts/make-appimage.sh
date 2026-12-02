@@ -56,10 +56,12 @@ cmake --preset release -B "$build" \
 cmake --build "$build"
 QT_QPA_PLATFORM=offscreen ctest --test-dir "$build" --output-on-failure
 
-# 2. Stage the application (example plugins are a separate component and are not shipped).
+# 2. Stage the application and the bundled plugins (cpufreq, ping, moon: disabled until the
+#    user enables them). The example plugins are a separate component and are not shipped.
 rm -rf "$appdir" "$dist"
 mkdir -p "$tools" "$dist"
 DESTDIR="$appdir" cmake --install "$build" --component Unspecified --strip
+DESTDIR="$appdir" cmake --install "$build" --component plugins --strip
 
 # 3. Bundle Qt and package.
 fetch "$linuxdeploy_url" "$linuxdeploy_sha"

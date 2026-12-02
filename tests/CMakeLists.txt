@@ -26,3 +26,11 @@ set_tests_properties(app.first_paint app.first_paint_all_disabled PROPERTIES
 add_test(NAME budget.qt_modules
     COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"
             "$<TARGET_FILE:qkrellm>" ${QKRELLM_ALLOWED_QT_MODULES})
+
+# --- Packaging: the "plugins" install component holds the bundled plugins (the AppImage
+#     ships it) and not the example. ---
+if(QKRELLM_BUILD_PLUGINS)
+    add_test(NAME packaging.plugins_install
+        COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-plugin-install.sh" "${CMAKE_BINARY_DIR}"
+                "${CMAKE_INSTALL_LIBDIR}")
+endif()

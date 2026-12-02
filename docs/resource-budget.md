@@ -214,6 +214,16 @@ menu) is unchanged.
   rescaling, its 48 px pixmap and the PNG bytes. One round per hour, a picture only when
   the frame changes (about once a day); text rows and `set_text` allocate nothing.
 
+### M4 slice 5: ABI v1.0 freeze, plugins in the AppImage (2026-12-02, release, offscreen)
+
+- Default configuration, A/B against `main` (3 rounds × 2 runs × 40 s): 0.99 ‰ vs 1.06 ‰
+  mean (rounds 0.97/0.95, 1.09/1.07, 0.92/1.18) — noise; the baseline was a plain
+  MinSizeRel build (its private memory, 2856 KiB, is not comparable). `measure.sh --check`
+  (5 × 40 s): 23 ms, 2.7 MiB, 0.97 ‰ — OK.
+- All three bundled plugins enabled (`cpufreq`, `ping` on 127.0.0.1, `moon`; 3 × 40 s):
+  1.31 ‰, private 3.1 MiB (+~320 KiB), startup 26 ms. Enabling plugins is the user's
+  choice and outside the 2 ‰ requirement (spec §6.7), but even all three stay within it.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),

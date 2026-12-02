@@ -109,7 +109,20 @@ exception). Plans in `docs/superpowers/plans/`.
       chart/chartHeight/labels), plugins in the Preferences order list + generated pages
 - [x] 3. Slow plugins (own thread, staging), instances kept across Apply, **ping**
 - [x] 4. Images (`set_image_png`/`rgba`), text rows (`set_text`), **moon**
-- [ ] 5. Freeze v1: docs, ADR, plugin licence exception, reviews, AppImage ships the plugins
+- [x] 5. Freeze v1: docs, ADR 0017, plugin licence exception, reviews, AppImage ships the
+      plugins (disabled)
+
+M4 follow-ups (not ABI; any of them can be done in a later release):
+- ping tries only the first resolved address (no fallback to the other family); its hint
+  flag is shared by IPv4/IPv6; names of 256+ characters are dropped silently;
+- moon: an existing frame that cannot be decoded leaves the row empty (no drawn fallback);
+  frames are read with a 1 MiB buffer; `QKRELLM_MOON_TIME=0` means "unset";
+- pictures: up to three copies are kept (staged buffer, published bytes, decoded source);
+  re-sending the same picture decodes it again; a picture wider than the panel is cropped;
+  libpng prints corrupt-data errors to stderr;
+- quitting waits up to 2 s per stuck slow plugin, one after another; an abandoned thread
+  may log during process teardown;
+- `pingAllowed()` in the tests checks only the primary group.
 
 ## M5 — Polish and 1.0
 
@@ -120,17 +133,15 @@ exception). Plans in `docs/superpowers/plans/`.
 
 ## Next steps
 
-M4 slices 1–4 are done (plugin core, cpufreq, options, Preferences, slow plugins, instances
-kept across Apply, ping, pictures and text rows, moon). Next: plan and implement M4 slice 5
-(freeze ABI v1: docs, ADR, plugin licence exception, reviews, AppImage ships the plugins).
+M4 is done: plugin ABI v1.0 is frozen (ADR 0017), with cpufreq, ping and moon shipped
+(disabled) in the AppImage. Next: plan M5 (polish and 1.0), and pick from the M4
+follow-ups above and the minors below.
 
 Left from the reviews (minor):
 - M4 slice 2 reviews: STRING option values with commas are re-joined with ", " by QSettings
   (documented: lists cannot hold `,`); discovery is not cached (every Preferences opening
   dlopens the plugins again); the preferences page has no list editor (a line edit);
-- M4 slice 1 reviews: at the freeze (slice 5) accept major 1 with any minor and
-  `struct_size` >= the v1.0 sizes (per-version size constants, also for `qk_option`, now
-  checked against the host's `sizeof`), guarding newer fields with `QK_HAS_FIELD`; descriptor ids are not checked for uniqueness; a metric id reused with
+- M4 slice 1 reviews: descriptor ids are not checked for uniqueness; a metric id reused with
   another unit keeps the first unit; cpufreq does not fall back to `scaling_cur_freq` when
   `cpuinfo_avg_freq` opens but fails to read (arm64 idle domains) and ignores CPUs that come
   online later;
