@@ -7,6 +7,13 @@ All notable changes to this project are documented here. Format:
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-25
+
+### Fixed
+- The "already running" message of a second launch is always written to stderr. Where Qt is
+  built with journald support (Arch Linux, for example) it went to the journal when stderr was
+  redirected, so `qkrellm 2>file` said nothing.
+
 ## [0.9.1] - 2026-12-25
 
 ### Added
