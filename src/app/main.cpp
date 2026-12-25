@@ -71,8 +71,11 @@ int main(int argc, char* argv[])
         if (config.singleInstance &&
             instance->state() == qk::app::SingleInstance::State::AlreadyRunning) {
             const bool shown = instance->activateRunning();
-            qWarning("qkrellm: already running%s (singleInstance=false allows several)",
-                     shown ? "; showing its window" : "");
+            // The answer to a command, not a log entry: qWarning goes to the journal instead of a
+            // redirected stderr where Qt is built with journald.
+            std::fprintf(stderr,
+                         "qkrellm: already running%s (singleInstance=false allows several)\n",
+                         shown ? "; showing its window" : "");
             return 0;
         }
     }
