@@ -7,6 +7,20 @@ All notable changes to this project are documented here. Format:
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-25
+
+### Added
+- Only one instance by default: starting qkrellm again shows and raises the running window
+  instead of opening another one on top of it. `singleInstance=false` (Preferences, General)
+  allows several.
+
+### Changed
+- The WiFi signal is shown as a percentage ("48%") by default; `[wifi] percent=false`
+  (Preferences, WiFi) brings back dBm.
+- Used and total are written with spaces, "3.3G / 62G" rather than "3.3G/62G" (memory, swap,
+  filesystems). Where that is too wide for the panel the spaces are left out, so the total
+  stays visible.
+
 ## [0.9.0] - 2026-12-02
 
 First tagged release: an AppImage (x86_64) for daily use. The 0.9.x releases refine it from

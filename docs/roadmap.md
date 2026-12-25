@@ -128,13 +128,14 @@ for now.
 
 - [x] v0.9.0: About window, readable built-in themes, continuous AppImage named `git`,
       tag-triggered release AppImage, plugin USE flags in the live ebuild
+- [x] v0.9.1: single instance (ADR 0018), WiFi signal as a percentage, "used / total" spaced
 - [ ] v0.9.x: refinements as they come up in daily use
 - [ ] 1.0.0: planned when the 0.9.x series is satisfying (open items from the old M5 list:
-      sticky window on all desktops, Wayland per ADR 0008, single instance, session restore)
+      sticky window on all desktops, Wayland per ADR 0008, session restore)
 
 ## Next steps
 
-v0.9.0 is released by tagging `v0.9.0` on `main` (the maintainer pushes the tag). Next: the
+v0.9.1 is released by tagging `v0.9.1` on `main` (the maintainer pushes the tag). Next: the
 0.9.x refinements the maintainer reports from daily use.
 
 Deferred (each with its reason; pick any when it matters):
