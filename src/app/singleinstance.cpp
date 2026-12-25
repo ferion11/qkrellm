@@ -99,7 +99,7 @@ void SingleInstance::listen()
         return;
     }
     m_socket = fd;
-    auto* notifier = new QSocketNotifier(m_socket, QSocketNotifier::Read, this);
+    const auto* notifier = new QSocketNotifier(m_socket, QSocketNotifier::Read, this);
     connect(notifier, &QSocketNotifier::activated, this, &SingleInstance::drain);
 }
 
@@ -118,7 +118,10 @@ void SingleInstance::drain()
 bool SingleInstance::activateRunning() const
 {
     const auto address = addressOf(m_socketPath);
-    const int fd = address ? openSocket() : -1;
+    if (!address) {
+        return false;
+    }
+    const int fd = openSocket();
     if (fd < 0) {
         return false;
     }

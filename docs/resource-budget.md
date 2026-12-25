@@ -239,6 +239,14 @@ menu) is unchanged.
   startup 23–24 ms vs 24–25 ms; CPU 1.21–1.25 ‰ vs 1.19–1.37 ‰ — noise.
   `measure.sh --check` (3 × 10 s): 2.7 MiB, 1.42–1.56 ‰ — OK.
 
+### v0.9.1 (2026-12-25, release, offscreen)
+
+- Default configuration, A/B against v0.9.0 rebuilt on the same day (2 runs × 10 s each):
+  private 3276–3280 KiB vs 3260–3264 KiB (+16 KiB: the instance lock and its socket notifier);
+  startup 24–26 ms vs 23–25 ms; CPU 1.16–1.57 ‰ vs 1.17–1.31 ‰ — noise. `measure.sh --check`
+  (3 × 10 s): 1.33 ‰ — OK. Both builds use ~500 KiB more than on 2026-12-02: the system
+  changed, not qkrellm.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),
