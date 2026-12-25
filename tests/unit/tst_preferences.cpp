@@ -37,8 +37,8 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 {
     if (a.enabled != b.enabled || a.chart != b.chart || a.chartHeight != b.chartHeight ||
         a.showBytes != b.showBytes || a.showTotal != b.showTotal || a.aggregate != b.aggregate ||
-        a.perCpu != b.perCpu || a.fanUnit != b.fanUnit || a.devices != b.devices ||
-        a.label != b.label) {
+        a.perCpu != b.perCpu || a.fanUnit != b.fanUnit || a.percent != b.percent ||
+        a.devices != b.devices || a.label != b.label) {
         return false;
     }
     for (std::size_t i = 0; i < a.devices.size(); ++i) {
@@ -63,7 +63,8 @@ bool sameConfig(const Config& a, const Config& b)
         a.fontSize != b.fontSize || a.dateFormat != b.dateFormat || a.timeFormat != b.timeFormat) {
         return false;
     }
-    if (a.order != b.order || a.window.decorations != b.window.decorations ||
+    if (a.singleInstance != b.singleInstance || a.order != b.order ||
+        a.window.decorations != b.window.decorations ||
         a.window.skipTaskbar != b.window.skipTaskbar ||
         a.window.alwaysOnTop != b.window.alwaysOnTop || a.window.trayIcon != b.window.trayIcon) {
         return false;
@@ -227,6 +228,19 @@ private slots:
         }
         const std::vector<std::string> points{"/tmp", "/home"};
         QCOMPARE(dialog.config().panel(PanelKind::Fs).devices, points);
+    }
+
+    void singleInstanceAndWifiPercentBoxes()
+    {
+        PreferencesDialog dialog(defaultConfig(), {});
+        auto* single = child<QCheckBox>(dialog, "singleInstance");
+        auto* percent = child<QCheckBox>(dialog, "wifi.percent");
+        QVERIFY(single->isChecked() && percent->isChecked());
+        single->setChecked(false);
+        percent->setChecked(false);
+        const Config edited = dialog.config();
+        QVERIFY(!edited.singleInstance);
+        QVERIFY(!edited.panel(PanelKind::Wifi).percent);
     }
 
     void wifiPageListsWirelessInterfaces()

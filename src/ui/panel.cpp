@@ -163,6 +163,9 @@ Panel::HeaderText Panel::headerText(TextBuffer& labelBuffer, TextBuffer& buffer)
         case ValueFormat::Dbm:
             value = formatDbm(buffer, latest(m_valueMetric));
             break;
+        case ValueFormat::SignalPercent:
+            value = formatSignalPercent(buffer, latest(m_valueMetric));
+            break;
         case ValueFormat::Hertz:
             value = formatHertz(buffer, latest(m_valueMetric));
             break;
@@ -172,8 +175,13 @@ Panel::HeaderText Panel::headerText(TextBuffer& labelBuffer, TextBuffer& buffer)
         case ValueFormat::Bytes:
             if (m_totalMetric) {
                 value = formatBytesOf(buffer, latest(m_valueMetric), latest(m_totalMetric));
-                // Narrow panel: "used/total" would collide with the label -> just "used".
+                // Narrow panel, it would collide with the label: without the spaces, then
+                // just "used".
                 const int room = width() - (3 * pad) - m_text->horizontalAdvance(label);
+                if (m_text->horizontalAdvance(value) > room) {
+                    value = formatBytesOf(buffer, latest(m_valueMetric), latest(m_totalMetric),
+                                          Divider::Compact);
+                }
                 if (m_text->horizontalAdvance(value) > room) {
                     value = formatBytes(buffer, latest(m_valueMetric));
                 }

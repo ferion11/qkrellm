@@ -5,6 +5,8 @@ add_library(qkrellm_app STATIC
     layout.h
     session.cpp
     session.h
+    singleinstance.cpp
+    singleinstance.h
     startupprobe.cpp
     startupprobe.h
     windowsetup.cpp

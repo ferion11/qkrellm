@@ -25,14 +25,15 @@ class TextRenderer;
 
 /// How the header value (right side) is written.
 enum class ValueFormat : std::uint8_t {
-    Percent, ///< Fraction metric -> "nn%"
-    Celsius, ///< temperature -> "54°C"
-    Rpm,     ///< fan speed -> "2400rpm"
-    Bytes,   ///< Bytes metric -> "3.2G", or "3.2G/62G" with PanelSpec::totalMetric when it fits
-    Number,  ///< rounded integer without unit -> "5300"
-    Dbm,     ///< signal level -> "-73dBm"
-    Hertz,   ///< frequency -> "3.2GHz"
-    Milliseconds, ///< time -> "12ms"
+    Percent,       ///< Fraction metric -> "nn%"
+    Celsius,       ///< temperature -> "54°C"
+    Rpm,           ///< fan speed -> "2400rpm"
+    Bytes,         ///< Bytes metric -> "3.2G"; with PanelSpec::totalMetric "3.2G / 62G" if it fits
+    Number,        ///< rounded integer without unit -> "5300"
+    Dbm,           ///< signal level -> "-73dBm"
+    SignalPercent, ///< signal level in dBm -> "54%"
+    Hertz,         ///< frequency -> "3.2GHz"
+    Milliseconds,  ///< time -> "12ms"
 };
 
 /// A picture for a panel (plugin IMAGE rows), as handed over: PNG file bytes or tight RGBA
@@ -57,7 +58,7 @@ struct PanelSpec
     QString label{};                                 ///< left side of the header, e.g. "CPU"
     std::optional<core::MetricHandle> valueMetric{}; ///< shown on the right of the header
     ValueFormat valueFormat = ValueFormat::Percent;
-    std::optional<core::MetricHandle> totalMetric{}; ///< Bytes only: appended as "/total"
+    std::optional<core::MetricHandle> totalMetric{}; ///< Bytes only: appended as " / total"
     std::vector<ChartSeries> series{};               ///< empty = header only
     /// Optional dynamic texts, called at every refresh (must not allocate): they override
     /// `label` and the formatted value respectively. Empty return = draw nothing.
@@ -90,7 +91,7 @@ public:
     [[nodiscard]] ChartWidget* chart() const { return m_chart; }
     /// The fixed header label (PanelSpec::label); dynamic labels come from labelText.
     [[nodiscard]] const QString& label() const { return m_label; }
-    /// The value shows "used/total" when it fits (PanelSpec::totalMetric set).
+    /// The value shows "used / total" when it fits (PanelSpec::totalMetric set).
     [[nodiscard]] bool showsTotal() const { return m_totalMetric.has_value(); }
     [[nodiscard]] ValueFormat valueFormat() const { return m_valueFormat; }
     /// Picture rows: decodes so far (tests); the picture as last painted, in device px

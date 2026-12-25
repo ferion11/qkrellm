@@ -184,6 +184,13 @@ QStringView formatMilliseconds(TextBuffer& buffer, std::optional<float> ms)
     return view(buffer, n);
 }
 
+QStringView formatSignalPercent(TextBuffer& buffer, std::optional<float> dbm)
+{
+    constexpr float kWorst = -100.0F;
+    constexpr float kRange = 50.0F; // to -50 dBm; formatPercent() clamps beyond it
+    return formatPercent(buffer, dbm ? std::optional((*dbm - kWorst) / kRange) : std::nullopt);
+}
+
 QStringView formatDbm(TextBuffer& buffer, std::optional<float> dbm)
 {
     constexpr float kLimit = 999.0F;
@@ -315,11 +322,11 @@ QStringView formatBytes(TextBuffer& buffer, std::optional<double> bytes)
 }
 
 QStringView formatBytesOf(TextBuffer& buffer, std::optional<double> used,
-                          std::optional<double> total)
+                          std::optional<double> total, Divider divider)
 {
     std::size_t n = 0;
     appendBytes(buffer, n, used);
-    buffer.at(n++) = u'/';
+    appendUnit(buffer, n, divider == Divider::Spaced ? u" / " : u"/");
     appendBytes(buffer, n, total);
     return view(buffer, n);
 }

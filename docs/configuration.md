@@ -43,6 +43,7 @@ enabled=false
 | `fontSize` | `9` | `font=system`: pixel size, 6–32 |
 | `dateFormat` | `MM-dd` | clock row label: `d dd ddd dddd M MM MMM MMMM yy yyyy`, `'text'` literal |
 | `timeFormat` | `HH:mm` | clock row value: `H HH h hh m mm s ss AP ap`, `'text'` literal (`h`/`hh` are 12-hour only with `AP`/`ap`, as in Qt) |
+| `singleInstance` | `true` | starting qkrellm again shows and raises the running window instead of opening another one on top of it; `false` allows several. One per user and display (ADR 0018) |
 | `order` | `host, clock, cpu, load, mem, swap, disk, fs, net, wifi, sensors, battery, uptime` | Panel types from top to bottom, comma-separated. Types left out keep their default relative order after the listed ones; unknown or repeated names are reported and skipped. |
 
 Day and month names (`ddd`, `MMM`, ...) come from the system language. The default bitmap
@@ -65,7 +66,7 @@ One section per type, named by its key:
 | `disk` | read + write throughput of all disks |
 | `fs` | used space per mounted filesystem |
 | `net` | throughput per network interface |
-| `wifi` | WiFi signal level in dBm (`wlan0 -70dBm`), from `/proc/net/wireless` |
+| `wifi` | WiFi signal (`wlan0 60%`, or in dBm), from `/proc/net/wireless` |
 | `sensors` | temperatures and fans (hwmon) |
 | `battery` | battery charge and time (only if there is a battery) |
 | `uptime` | time since boot |
@@ -80,9 +81,10 @@ exactly as here (`perCpu`, `chartHeight`, ...); a misspelt key is ignored.
 | | `perCpu` | `false` | one chart per logical CPU ("CPU0", "CPU1", ...); both `false` gives no CPU chart and a warning |
 | `cpu`, `mem`, `swap`, `disk`, `net`, `sensors` | `chart` | `true` | draw the chart (for `sensors`: the CPU temperature chart) |
 | | `chartHeight` | theme (36) | chart height in px, 4–200 |
-| `mem`, `swap`, `fs` | `showTotal` | `true` | "7.1G/62G" rather than "7.1G" (for `fs`: with `showBytes`) |
-| `fs` | `showBytes` | `false` | used space in bytes ("1.2G/60G", like the memory row) rather than a percentage |
+| `mem`, `swap`, `fs` | `showTotal` | `true` | "7.1G / 62G" rather than "7.1G" (for `fs`: with `showBytes`); where that does not fit next to the label, "7.1G/62G", then "7.1G" |
+| `fs` | `showBytes` | `false` | used space in bytes ("1.2G / 60G", like the memory row) rather than a percentage |
 | `sensors` | `fanUnit` | `true` | "5300rpm" rather than "5300" |
+| `wifi` | `percent` | `true` | the signal as a percentage ("48%") rather than in dBm ("-76dBm"): 2 × (dBm + 100), so -50 dBm or better is 100% and -100 dBm or worse 0% |
 | `host`, `cpu`, `load`, `mem`, `swap`, `disk`, `uptime` | `label` | the host name, "CPU", "Mem", ... | the panel's name; for `cpu` the all-CPU chart |
 | `sensors` | `show` | automatic | sensor ids to show, in order (below) |
 | `net`, `wifi` | `interfaces` | automatic | interface names to show, in order |
@@ -110,9 +112,9 @@ A configured device that does not exist shows "--": an interface that has not ap
 qkrellm started (one that disappears later reads 0 until it is back), a sensor whose driver
 is not loaded (reported once on stderr with the ids that are present, and looked for again
 every 30 s), a mount point that is not mounted (never the usage of the filesystem
-underneath). A WiFi row shows "--dBm" while its interface is not associated (or absent),
+underneath). A WiFi row shows "--%" (or "--dBm") while its interface is not associated (or absent),
 never the last level. `/proc/net/wireless` (wireless extensions) has limits: Wi-Fi 7/MLO
-hardware (Intel BE200, MediaTek MT7925, ath12k...) always reads "--dBm" (the kernel no
+hardware (Intel BE200, MediaTek MT7925, ath12k...) always reads "--%" (the kernel no
 longer reports it there and logs a one-time warning naming qkrellm), and so does a driver that
 reports a relative level instead of dBm. nl80211 support is a possible follow-up. A type whose data does not exist on the machine (no battery, no swap) shows
 nothing even if enabled.

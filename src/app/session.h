@@ -55,6 +55,10 @@ public:
     /// where it was) and adds or removes the tray icon. Does not write the file.
     void apply(core::Config config);
 
+    /// Shows the window (hidden from the tray, minimized or behind others) and raises it:
+    /// what a second launch asks for (SingleInstance).
+    void showWindow();
+
     /// Opens the preferences (or raises them when open). Connected to preferencesRequested.
     void openPreferences();
     /// The open preferences dialog, or nullptr.

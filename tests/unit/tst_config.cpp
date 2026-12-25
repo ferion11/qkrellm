@@ -50,8 +50,8 @@ bool samePanel(const qk::core::PanelConfig& a, const qk::core::PanelConfig& b)
 {
     return a.enabled == b.enabled && a.chart == b.chart && a.chartHeight == b.chartHeight &&
            a.showTotal == b.showTotal && a.aggregate == b.aggregate && a.perCpu == b.perCpu &&
-           a.fanUnit == b.fanUnit && a.showBytes == b.showBytes && a.devices == b.devices &&
-           a.label == b.label &&
+           a.fanUnit == b.fanUnit && a.percent == b.percent && a.showBytes == b.showBytes &&
+           a.devices == b.devices && a.label == b.label &&
            std::ranges::all_of(std::views::iota(std::size_t{0}, a.devices.size()),
                                [&](std::size_t i) { return a.deviceLabel(i) == b.deviceLabel(i); });
 }
@@ -69,7 +69,8 @@ bool sameConfig(const Config& a, const Config& b)
     if (a.pluginSettings != b.pluginSettings) {
         return false;
     }
-    if (a.order != b.order || a.window.decorations != b.window.decorations ||
+    if (a.singleInstance != b.singleInstance || a.order != b.order ||
+        a.window.decorations != b.window.decorations ||
         a.window.skipTaskbar != b.window.skipTaskbar ||
         a.window.alwaysOnTop != b.window.alwaysOnTop || a.window.trayIcon != b.window.trayIcon) {
         return false;
@@ -94,6 +95,37 @@ private slots:
         for (const PanelKind k : defaultOrder()) {
             QCOMPARE(c.panel(k).enabled, k != PanelKind::Wifi);
         }
+    }
+
+    void singleInstanceAndWifiPercent()
+    {
+        QVERIFY(defaultConfig().singleInstance);
+        QVERIFY(defaultConfig().panel(PanelKind::Wifi).percent);
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("q.conf"));
+        // A 0.9.0 file has neither key: both are on.
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\n[wifi]\nenabled=true\n"));
+        {
+            QSettings s(path, QSettings::IniFormat);
+            Config c = loadConfig(s).config;
+            QVERIFY(c.singleInstance);
+            QVERIFY(c.panel(PanelKind::Wifi).percent);
+            c.singleInstance = false;
+            c.panel(PanelKind::Wifi).percent = false;
+            QVERIFY(saveConfig(c, s));
+        }
+        {
+            QSettings s(path, QSettings::IniFormat);
+            const auto load = loadConfig(s);
+            QVERIFY(load.warnings.empty());
+            QVERIFY(!load.config.singleInstance);
+            QVERIFY(!load.config.panel(PanelKind::Wifi).percent);
+        }
+        QVERIFY(writeText(path, "[General]\nconfigVersion=2\nsingleInstance=maybe\n"));
+        QSettings s(path, QSettings::IniFormat);
+        const auto load = loadConfig(s);
+        QVERIFY(load.config.singleInstance);
+        QCOMPARE(load.warnings, std::vector<std::string>{"singleInstance: expected true or false"});
     }
 
     void keysRoundTrip()

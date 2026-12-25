@@ -77,6 +77,14 @@ AppSession::~AppSession()
     delete m_about;
 }
 
+void AppSession::showWindow()
+{
+    m_window->setWindowState(m_window->windowState() & ~Qt::WindowMinimized);
+    m_window->show();
+    m_window->raise();
+    m_window->activateWindow();
+}
+
 ui::PreferencesDialog* AppSession::preferences() const
 {
     return m_preferences.data();

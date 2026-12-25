@@ -55,11 +55,12 @@ struct PanelConfig
     bool enabled = true;
     bool chart = true;                ///< cpu, mem, swap, disk, net, sensors (CPU temperature)
     std::optional<int> chartHeight;   ///< same types; nullopt = the theme's chart height
-    bool showTotal = true;            ///< mem, swap, fs (bytes): "7.1G/62G" rather than "7.1G"
+    bool showTotal = true;            ///< mem, swap, fs (bytes): "7.1G / 62G" rather than "7.1G"
     bool showBytes = false;           ///< fs: used space in bytes rather than a percentage
     bool aggregate = true;            ///< cpu: the all-CPU chart
     bool perCpu = false;              ///< cpu: one chart per logical CPU
     bool fanUnit = true;              ///< sensors: "5300rpm" rather than "5300"
+    bool percent = true;              ///< wifi: the signal as "48%" rather than "-76dBm"
     std::vector<std::string> devices; ///< net/fs/sensors selection; empty = automatic
     /// labels[i] is the user's label for devices[i]; "" or a missing entry = the default.
     /// loadConfig() always fills it to devices.size().
@@ -120,6 +121,7 @@ struct Config
     std::map<std::string, PluginSettings> pluginSettings;
     std::array<PanelConfig, kPanelKindCount> panels{};
     WindowConfig window{};
+    bool singleInstance = true;       ///< a second launch shows the running window (ADR 0018)
     std::string dateFormat = "MM-dd"; ///< clock row's label (core::ClockFormat pattern)
     std::string timeFormat = "HH:mm"; ///< clock row's value
     std::string theme = "dark";       ///< built-in name or a user theme directory

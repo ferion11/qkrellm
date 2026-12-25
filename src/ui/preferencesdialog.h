@@ -56,6 +56,7 @@ private:
         QCheckBox* showTotal = nullptr;
         QCheckBox* showBytes = nullptr;
         QCheckBox* fanUnit = nullptr;
+        QCheckBox* percent = nullptr;
         QLineEdit* label = nullptr;
         QCheckBox* automatic = nullptr;
         QTableWidget* devices = nullptr;
@@ -96,6 +97,7 @@ private:
     QCheckBox* m_skipTaskbar = nullptr;
     QCheckBox* m_alwaysOnTop = nullptr;
     QCheckBox* m_trayIcon = nullptr;
+    QCheckBox* m_singleInstance = nullptr;
     QComboBox* m_theme = nullptr;
     QComboBox* m_font = nullptr;
     QFontComboBox* m_fontFamily = nullptr;

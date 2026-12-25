@@ -32,6 +32,7 @@ constexpr auto kThemeKey = "theme";
 constexpr auto kFontKey = "font";
 constexpr auto kFontFamilyKey = "fontFamily";
 constexpr auto kFontSizeKey = "fontSize";
+constexpr auto kSingleInstanceKey = "singleInstance";
 
 std::size_t indexOf(PanelKind kind)
 {
@@ -59,6 +60,7 @@ constexpr unsigned kPerCpu = 1U << 4U;
 constexpr unsigned kFanUnit = 1U << 5U;
 constexpr unsigned kLabel = 1U << 6U;
 constexpr unsigned kShowBytes = 1U << 7U;
+constexpr unsigned kPercent = 1U << 8U;
 
 unsigned optionsOf(PanelKind kind)
 {
@@ -81,6 +83,8 @@ unsigned optionsOf(PanelKind kind)
         return kLabel;
     case PanelKind::Sensors:
         return kCharts | kFanUnit;
+    case PanelKind::Wifi:
+        return kPercent;
     default:
         return 0U;
     }
@@ -93,7 +97,7 @@ struct BoolOption
     std::string_view key;
     bool PanelConfig::* member = nullptr;
 };
-constexpr std::array<BoolOption, 7> kBoolOptions{
+constexpr std::array<BoolOption, 8> kBoolOptions{
     {
         {.option = kChart, .key = "chart", .member = &PanelConfig::chart},
         {.option = kShowTotal, .key = "showTotal", .member = &PanelConfig::showTotal},
@@ -101,6 +105,7 @@ constexpr std::array<BoolOption, 7> kBoolOptions{
         {.option = kAggregate, .key = "aggregate", .member = &PanelConfig::aggregate},
         {.option = kPerCpu, .key = "perCpu", .member = &PanelConfig::perCpu},
         {.option = kFanUnit, .key = "fanUnit", .member = &PanelConfig::fanUnit},
+        {.option = kPercent, .key = "percent", .member = &PanelConfig::percent},
         {.option = kAlways, .key = "enabled", .member = &PanelConfig::enabled},
     },
 };
@@ -529,6 +534,13 @@ ConfigLoad loadConfig(const QSettings& settings)
                                     std::to_string(kMaxFontSize));
         }
     }
+    if (values.contains(kSingleInstanceKey)) {
+        if (const auto value = parseBool(values.value(kSingleInstanceKey).toString())) {
+            load.config.singleInstance = *value;
+        } else {
+            load.warnings.emplace_back("singleInstance: expected true or false");
+        }
+    }
     if (values.contains(kThemeKey)) {
         const QString theme = values.value(kThemeKey).toString().trimmed();
         if (!theme.isEmpty()) {
@@ -601,6 +613,7 @@ bool saveConfig(const Config& config, QSettings& settings)
                                                                 : QStringLiteral("bitmap"));
     settings.setValue(kFontFamilyKey, QString::fromStdString(config.fontFamily));
     settings.setValue(kFontSizeKey, config.fontSize);
+    settings.setValue(kSingleInstanceKey, config.singleInstance);
     for (std::size_t i = 0; i < kPanelKindCount; ++i) {
         const auto kind = static_cast<PanelKind>(i);
         writePanel(settings, kind, config.panel(kind));

@@ -272,6 +272,10 @@ QWidget* PreferencesDialog::generalPage()
     m_alwaysOnTop = check("alwaysOnTop", tr("Always on top"), w.alwaysOnTop);
     m_trayIcon = check("trayIcon", tr("Tray icon"), w.trayIcon);
 
+    m_singleInstance =
+        check("singleInstance", tr("Only one instance (starting it again shows this window)"),
+              m_original.singleInstance);
+
     auto* look = new QFormLayout;
     m_theme = new QComboBox;
     m_theme->setObjectName(QStringLiteral("theme"));
@@ -364,10 +368,14 @@ QWidget* PreferencesDialog::kindPage(PanelKind kind)
     }
     if (kind == PanelKind::Mem || kind == PanelKind::Swap || kind == PanelKind::Fs) {
         k.showTotal =
-            addCheck(form, kind, "showTotal", tr("Show the total (used/total)"), p.showTotal);
+            addCheck(form, kind, "showTotal", tr("Show the total (used / total)"), p.showTotal);
     }
     if (kind == PanelKind::Sensors) {
         k.fanUnit = addCheck(form, kind, "fanUnit", tr("Fan speed unit (rpm)"), p.fanUnit);
+    }
+    if (kind == PanelKind::Wifi) {
+        k.percent = addCheck(form, kind, "percent", tr("Signal as a percentage (rather than dBm)"),
+                             p.percent);
     }
     if (charts) {
         k.chart = addCheck(form, kind, "chart",
@@ -526,6 +534,7 @@ core::Config PreferencesDialog::config() const
     c.window.skipTaskbar = m_skipTaskbar->isChecked();
     c.window.alwaysOnTop = m_alwaysOnTop->isChecked();
     c.window.trayIcon = m_trayIcon->isChecked();
+    c.singleInstance = m_singleInstance->isChecked();
     c.theme = m_theme->currentData().toString().toStdString();
     c.font = m_font->currentData().toString() == u"system" ? core::FontKind::System
                                                            : core::FontKind::Bitmap;
@@ -554,6 +563,7 @@ core::Config PreferencesDialog::config() const
         read(k.showTotal, p.showTotal);
         read(k.showBytes, p.showBytes);
         read(k.fanUnit, p.fanUnit);
+        read(k.percent, p.percent);
         if (k.chartHeight != nullptr) {
             const int h = k.chartHeight->value();
             p.chartHeight = h >= core::kMinChartHeight ? std::optional(h) : std::nullopt;

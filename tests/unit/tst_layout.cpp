@@ -239,6 +239,8 @@ private slots:
         QCOMPARE(result.panelCount, std::size_t{2});
         QVERIFY(registry.find("wifi.wlan0.level"));
         QVERIFY(registry.find("wifi.wlan9.level"));
+        // A percentage by default, dBm on request.
+        QCOMPARE(window.panels().front()->valueFormat(), qk::ui::ValueFormat::SignalPercent);
 
         // Automatic: a single row, whatever the machine has.
         MetricRegistry registry2(256);
@@ -246,9 +248,11 @@ private slots:
         MainWindow window2(registry2);
         c.panel(PanelKind::Wifi).devices.clear();
         c.panel(PanelKind::Wifi).labels.clear();
+        c.panel(PanelKind::Wifi).percent = false;
         result = buildLayout(c, registry2, sampler2, window2);
         QCOMPARE(result.panelCount, std::size_t{1});
         QVERIFY(registry2.find("wifi.level"));
+        QCOMPARE(window2.panels().front()->valueFormat(), qk::ui::ValueFormat::Dbm);
     }
 
     void pluginRows()

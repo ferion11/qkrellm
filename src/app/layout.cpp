@@ -430,7 +430,7 @@ void Builder::addFilesystems()
     for (std::size_t k = 0; k < mounts.size(); ++k) {
         const auto& fs = mounts[k];
         const QString label = deviceLabel(k, QString::fromStdString(fs.mountPoint));
-        if (m_options->showBytes) { // "/tmp 1.2G/60G", like the memory row
+        if (m_options->showBytes) { // "/tmp 1.2G / 60G", like the memory row
             add({
                 .label = label,
                 .valueMetric = fs.usedBytes,
@@ -558,8 +558,8 @@ void Builder::addBattery()
     });
 }
 
-/// "wlan0 -73dBm": one header-only row per configured interface, or one automatic row named
-/// after the interface listed at startup ("WiFi" if none yet).
+/// "wlan0 54%" (or "-73dBm"): one header-only row per configured interface, or one automatic row
+/// named after the interface listed at startup ("WiFi" if none yet).
 void Builder::addWifi()
 {
     const auto& rows = wifi().rows();
@@ -569,7 +569,8 @@ void Builder::addWifi()
             .label = deviceLabel(k, name.empty() ? QStringLiteral("WiFi")
                                                  : QString::fromStdString(name)),
             .valueMetric = rows[k].level,
-            .valueFormat = ui::ValueFormat::Dbm,
+            .valueFormat =
+                m_options->percent ? ui::ValueFormat::SignalPercent : ui::ValueFormat::Dbm,
         });
     }
 }

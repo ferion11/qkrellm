@@ -308,6 +308,20 @@ private slots:
         QCOMPARE(lastClosed.count(), 0);
     }
 
+    void showWindowBringsBackAHiddenOne()
+    {
+        // What a second launch asks of the running instance.
+        AppSession session(defaultConfig(), QString());
+        session.window().show();
+        QVERIFY(QTest::qWaitForWindowExposed(&session.window()));
+        session.window().hide(); // from the tray
+        session.showWindow();
+        QVERIFY(session.window().isVisible());
+        session.window().showMinimized();
+        session.showWindow();
+        QVERIFY(!session.window().isMinimized());
+    }
+
     void aboutShowsVersions()
     {
         AppSession session(defaultConfig(), QString());

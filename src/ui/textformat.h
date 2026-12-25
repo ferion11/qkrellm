@@ -4,6 +4,7 @@
 #include <QStringView>
 
 #include <array>
+#include <cstdint>
 #include <optional>
 
 namespace qk::ui {
@@ -21,6 +22,9 @@ using TextBuffer = std::array<char16_t, 32>;
 [[nodiscard]] QStringView formatRpm(TextBuffer& buffer, std::optional<float> rpm);
 /// Rounded whole dBm, e.g. "-73dBm" (clamped to -999..999); "--dBm" when there is no value.
 [[nodiscard]] QStringView formatDbm(TextBuffer& buffer, std::optional<float> dbm);
+/// The same level as a quality: 2 * (dBm + 100), "0%" at -100 dBm or worse to "100%" at
+/// -50 dBm or better; "--%" when there is no value.
+[[nodiscard]] QStringView formatSignalPercent(TextBuffer& buffer, std::optional<float> dbm);
 
 /// Frequency: "587MHz" below 999.5 MHz, then "1.0GHz".."9.9GHz", "12GHz" (negative -> 0);
 /// "--Hz" when there is no value.
@@ -58,8 +62,14 @@ using TextBuffer = std::array<char16_t, 32>;
 /// value (missing, NaN or negative).
 [[nodiscard]] QStringView formatBytes(TextBuffer& buffer, std::optional<double> bytes);
 
-/// "<used>/<total>" with formatBytes() for each side, e.g. "5.5G/62G".
+enum class Divider : std::uint8_t {
+    Spaced,  ///< " / "
+    Compact, ///< "/", where the spaced form does not fit
+};
+
+/// "<used> / <total>" with formatBytes() for each side, e.g. "5.5G / 62G".
 [[nodiscard]] QStringView formatBytesOf(TextBuffer& buffer, std::optional<double> used,
-                                        std::optional<double> total);
+                                        std::optional<double> total,
+                                        Divider divider = Divider::Spaced);
 
 } // namespace qk::ui

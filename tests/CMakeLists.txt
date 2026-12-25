@@ -23,6 +23,12 @@ set_tests_properties(app.first_paint app.first_paint_all_disabled PROPERTIES
     PASS_REGULAR_EXPRESSION "first-paint-ms=[0-9]+"
     TIMEOUT 20)
 
+# --- Single instance: a second launch of the real binary exits; singleInstance=false allows
+#     several; benchmarks (--exit-after-first-paint) always run. ---
+add_test(NAME app.single_instance
+    COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-single-instance.sh" "$<TARGET_FILE:qkrellm>")
+set_tests_properties(app.single_instance PROPERTIES TIMEOUT 60)
+
 # --- Resource budget guard: only allowed Qt modules may be linked (ADR 0002). ---
 add_test(NAME budget.qt_modules
     COMMAND "${PROJECT_SOURCE_DIR}/scripts/check-qt-modules.sh"

@@ -84,6 +84,10 @@ qk_add_unit_test(tst_window
     SOURCES tst_window.cpp
     LIBS qkrellm_app)
 
+qk_add_unit_test(tst_singleinstance
+    SOURCES tst_singleinstance.cpp
+    LIBS qkrellm_app)
+
 qk_add_unit_test(tst_session
     SOURCES tst_session.cpp
     LIBS qkrellm_app)

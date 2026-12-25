@@ -46,6 +46,7 @@ using qk::ui::formatNumber;
 using qk::ui::formatPair;
 using qk::ui::formatPercent;
 using qk::ui::formatRpm;
+using qk::ui::formatSignalPercent;
 using qk::ui::formatUptime;
 using qk::ui::MainWindow;
 using qk::ui::TextBuffer;
@@ -134,8 +135,11 @@ private slots:
         QCOMPARE(text(formatBytes(b, std::numeric_limits<double>::quiet_NaN())),
                  QStringLiteral("--"));
         QCOMPARE(text(formatBytesOf(b, 5.5 * 1024 * 1024 * 1024, 62.0 * 1024 * 1024 * 1024)),
+                 QStringLiteral("5.5G / 62G"));
+        QCOMPARE(text(formatBytesOf(b, std::nullopt, 1024.0)), QStringLiteral("-- / 1.0K"));
+        QCOMPARE(text(formatBytesOf(b, 5.5 * 1024 * 1024 * 1024, 62.0 * 1024 * 1024 * 1024,
+                                    qk::ui::Divider::Compact)),
                  QStringLiteral("5.5G/62G"));
-        QCOMPARE(text(formatBytesOf(b, std::nullopt, 1024.0)), QStringLiteral("--/1.0K"));
     }
 
     void formatsNumber()
@@ -191,6 +195,20 @@ private slots:
         QCOMPARE(text(formatDbm(b, std::numeric_limits<float>::quiet_NaN())),
                  QStringLiteral("--dBm"));
         QCOMPARE(text(formatDbm(b, std::nullopt)), QStringLiteral("--dBm"));
+    }
+
+    void formatsSignalPercent()
+    {
+        // 2 * (dBm + 100): -50 dBm or better is 100%, -100 dBm or worse 0%.
+        TextBuffer b{};
+        QCOMPARE(text(formatSignalPercent(b, -76.0F)), QStringLiteral("48%"));
+        QCOMPARE(text(formatSignalPercent(b, -50.0F)), QStringLiteral("100%"));
+        QCOMPARE(text(formatSignalPercent(b, -30.0F)), QStringLiteral("100%"));
+        QCOMPARE(text(formatSignalPercent(b, -100.0F)), QStringLiteral("0%"));
+        QCOMPARE(text(formatSignalPercent(b, -5000.0F)), QStringLiteral("0%"));
+        QCOMPARE(text(formatSignalPercent(b, std::numeric_limits<float>::quiet_NaN())),
+                 QStringLiteral("--%"));
+        QCOMPARE(text(formatSignalPercent(b, std::nullopt)), QStringLiteral("--%"));
     }
 
     void formatsHertzAndMilliseconds()
@@ -510,7 +528,7 @@ private slots:
     {
         // In the default (narrow) width, at both atlas scales:
         //  - every label fits next to its worst-case short value ("100%", "999M"), and
-        //  - the usual memory header "Mem" + "7.1G/62G" still fits in full.
+        //  - the usual memory header "Mem" + "7.1G / 62G" still fits in full.
         for (const qreal dpr : {1.0, 2.0}) {
             const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), dpr);
             QVERIFY(r);
@@ -522,7 +540,8 @@ private slots:
             };
             QVERIFY(fits(u"CPU", u"100%"));
             QVERIFY(fits(u"Swap", u"999M"));
-            QVERIFY(fits(u"Mem", u"7.1G/62G"));
+            QVERIFY(fits(u"Mem", u"7.1G / 62G"));
+            QVERIFY(fits(u"Swap", u"1.2G/64G")); // too wide with spaces: written compact
             QVERIFY(fits(u"Temp", u"100\u00B0C"));
             QVERIFY(fits(u"/home", u"100%"));
             QVERIFY(fits(u"11-23", u"14:45"));
@@ -580,6 +599,49 @@ private slots:
         QVERIFY(wide - valueLeft(full) > r->horizontalAdvance(u"999M/") + theme.panelPadding);
         QVERIFY(theme.panelWidth - valueLeft(narrow) <=
                 r->horizontalAdvance(u"999M") + theme.panelPadding);
+    }
+
+    void bytesHeaderDropsSpacesBeforeTheTotal()
+    {
+        // The value takes the widest form that fits: spaced, compact, used alone.
+        constexpr float kGiB = 1024.0F * 1024 * 1024;
+        MetricRegistry registry(8);
+        const auto used = registry.add({.id = "u", .label = "U", .unit = MetricUnit::Bytes});
+        const auto total = registry.add({.id = "t", .label = "T", .unit = MetricUnit::Bytes});
+        registry.push(used, 1.2F * kGiB);
+        registry.push(total, 64.0F * kGiB);
+        const auto r = BitmapTextRenderer::load(QStringLiteral(":/qkrellm/fonts/default"), 1.0);
+        QVERIFY(r);
+        const Theme theme;
+        const auto render = [&](int width, const QString& fixed) {
+            qk::ui::PanelSpec spec{
+                .label = QStringLiteral("Swap"),
+                .valueMetric = used,
+                .valueFormat = qk::ui::ValueFormat::Bytes,
+                .totalMetric = total,
+            };
+            if (!fixed.isEmpty()) {
+                spec.valueText = [fixed](TextBuffer&) { return QStringView(fixed); };
+            }
+            qk::ui::Panel panel(registry, std::move(spec), *r, theme);
+            panel.resize(width, panel.sizeHint().height());
+            return panel.grab().toImage();
+        };
+        const auto widthFor = [&](QStringView value) {
+            return r->horizontalAdvance(u"Swap") + r->horizontalAdvance(value) +
+                   (3 * theme.panelPadding);
+        };
+        const int spaced = widthFor(u"1.2G / 64G");
+        const int compact = widthFor(u"1.2G/64G");
+        QVERIFY(compact <= theme.panelWidth && spaced > theme.panelWidth);
+        const auto shows = [&](int width, const QString& text) {
+            return render(width, QString()) == render(width, text);
+        };
+        QVERIFY(shows(spaced, QStringLiteral("1.2G / 64G")));
+        QVERIFY(shows(spaced - 1, QStringLiteral("1.2G/64G")));
+        QVERIFY(shows(theme.panelWidth, QStringLiteral("1.2G/64G")));
+        QVERIFY(shows(compact, QStringLiteral("1.2G/64G")));
+        QVERIFY(shows(compact - 1, QStringLiteral("1.2G")));
     }
 
     void chartStacksSeriesNewestAtRight()
