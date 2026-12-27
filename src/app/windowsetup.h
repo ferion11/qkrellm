@@ -3,6 +3,7 @@
 
 #include "core/config.h"
 
+#include <QByteArray>
 #include <QIcon>
 #include <QList>
 #include <QPoint>
@@ -23,7 +24,7 @@ namespace qk::app {
 
 /// Qt window flags for `config` on top of `base`: FramelessWindowHint without decorations,
 /// WindowStaysOnTopHint. Staying out of the taskbar (and, on X11, on top) is requested from
-/// the window manager by requestX11WindowStates(); on Wayland these are hints (ADR 0008).
+/// the window manager by requestX11WindowStates(); Wayland has neither (platformForOptions()).
 [[nodiscard]] Qt::WindowFlags windowFlagsFor(const core::WindowConfig& config,
                                              Qt::WindowFlags base);
 
@@ -50,6 +51,16 @@ bool saveWindowPosition(const QString& statePath, QPoint position);
 /// than that screen).
 [[nodiscard]] std::optional<QPoint> placeOnScreens(QPoint saved, QSize frame,
                                                    const QList<QRect>& available);
+
+/// The QT_QPA_PLATFORM to start with in a Wayland session so that `config` works: Wayland has
+/// no request for "above the others" or "not in the taskbar", X11 (through XWayland) does.
+/// `requested` is QT_QPA_PLATFORM as the user set it; the result is the same list with xcb
+/// first, or std::nullopt to leave it alone: neither option is on, this is not a Wayland
+/// session with an X display, or the user's list has no xcb (ADR 0019).
+[[nodiscard]] std::optional<QByteArray> platformForOptions(const core::WindowConfig& config,
+                                                           const QByteArray& requested,
+                                                           const QByteArray& waylandDisplay,
+                                                           const QByteArray& display);
 
 /// The platform is Wayland ("wayland", "wayland-egl", ...): the compositor places windows.
 [[nodiscard]] bool isWayland();

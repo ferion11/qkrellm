@@ -152,6 +152,30 @@ std::optional<QPoint> placeOnScreens(QPoint saved, QSize frame, const QList<QRec
     return QPoint(x, y);
 }
 
+std::optional<QByteArray> platformForOptions(const core::WindowConfig& config,
+                                             const QByteArray& requested,
+                                             const QByteArray& waylandDisplay,
+                                             const QByteArray& display)
+{
+    if ((!config.alwaysOnTop && !config.skipTaskbar) || waylandDisplay.isEmpty() ||
+        display.isEmpty()) {
+        return std::nullopt;
+    }
+    if (requested.isEmpty()) {
+        return QByteArrayLiteral("xcb;wayland"); // Qt tries them in order
+    }
+    // "name[:arguments];name...": the entries keep their arguments.
+    QList<QByteArray> platforms = requested.split(';');
+    const auto xcb = std::find_if(platforms.begin(), platforms.end(), [](const QByteArray& p) {
+        return p == "xcb" || p.startsWith("xcb:");
+    });
+    if (xcb == platforms.end() || !platforms.front().startsWith("wayland")) {
+        return std::nullopt;
+    }
+    platforms.move(xcb - platforms.begin(), 0);
+    return platforms.join(';');
+}
+
 bool isWayland()
 {
     return QGuiApplication::platformName().startsWith(u"wayland");

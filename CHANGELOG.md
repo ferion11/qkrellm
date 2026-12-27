@@ -7,6 +7,11 @@ All notable changes to this project are documented here. Format:
 
 ## [Unreleased]
 
+### Fixed
+- "Keep out of the taskbar" and "Always on top" work in Wayland sessions: Wayland has no
+  request for either, so with one of them on qkrellm starts through XWayland, when there is one
+  and `QT_QPA_PLATFORM` allows `xcb`. The window position is remembered there too.
+
 ## [0.9.2] - 2026-12-25
 
 ### Fixed

@@ -57,6 +57,33 @@ private slots:
         QVERIFY(windowFlagsFor({.alwaysOnTop = true}, base).testFlag(Qt::WindowStaysOnTopHint));
     }
 
+    void platformForWindowOptions()
+    {
+        using qk::app::platformForOptions;
+        const WindowConfig off;
+        const WindowConfig top{.alwaysOnTop = true};
+        const WindowConfig skip{.skipTaskbar = true};
+        using Platform = std::optional<QByteArray>;
+
+        QCOMPARE(platformForOptions(top, "wayland;xcb", "wayland-0", ":0"),
+                 Platform("xcb;wayland"));
+        QCOMPARE(platformForOptions(skip, "wayland;xcb", "wayland-0", ":0"),
+                 Platform("xcb;wayland"));
+        QCOMPARE(platformForOptions(top, {}, "wayland-0", ":0"), Platform("xcb;wayland"));
+        QCOMPARE(platformForOptions(top, "wayland-egl;wayland;xcb:a=b", "wayland-0", ":0"),
+                 Platform("xcb:a=b;wayland-egl;wayland"));
+
+        // Nothing asked for, or nothing to gain.
+        QCOMPARE(platformForOptions(off, "wayland;xcb", "wayland-0", ":0"), Platform());
+        QCOMPARE(platformForOptions(top, "xcb;wayland", "wayland-0", ":0"), Platform());
+        QCOMPARE(platformForOptions(top, {}, {}, ":0"), Platform());
+        QCOMPARE(platformForOptions(top, {}, "wayland-0", {}), Platform());
+        // The user's choice stands.
+        QCOMPARE(platformForOptions(top, "wayland", "wayland-0", ":0"), Platform());
+        QCOMPARE(platformForOptions(top, "offscreen", "wayland-0", ":0"), Platform());
+        QCOMPARE(platformForOptions(top, "offscreen;xcb", "wayland-0", ":0"), Platform());
+    }
+
     void closingStillQuitsOutOfTaskbar()
     {
         // Qt clears WA_QuitOnClose on Tool windows: closing would leave an invisible process.

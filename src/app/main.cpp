@@ -9,11 +9,13 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QFile>
 #include <QSettings>
 #include <QTimer>
 
 #include <cstdio>
 #include <memory>
+#include <span>
 #include <string>
 
 namespace {
@@ -33,10 +35,37 @@ qk::core::Config loadConfiguration(const QString& path)
     }
     return load.config;
 }
+
+/// Prefers XWayland when the configuration needs it (platformForOptions()). The platform is
+/// chosen by the QApplication constructor, so this runs before it and before the command line
+/// is parsed. True if QT_QPA_PLATFORM was changed.
+bool choosePlatform(std::span<char* const> args)
+{
+    const QByteArray waylandDisplay = qgetenv("WAYLAND_DISPLAY");
+    const QByteArray display = qgetenv("DISPLAY");
+    if (waylandDisplay.isEmpty() || display.isEmpty()) {
+        return false; // the common X11 case: do not read the file twice
+    }
+    QString path = qk::core::defaultConfigPath();
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        const QByteArrayView arg(args[i]);
+        if (arg == "--config" && i + 1 < args.size()) {
+            path = QFile::decodeName(args[++i]);
+        } else if (arg.startsWith("--config=")) {
+            path = QFile::decodeName(arg.sliced(9).toByteArray());
+        }
+    }
+    const QSettings settings(path, QSettings::IniFormat);
+    const auto platform =
+        qk::app::platformForOptions(qk::core::loadConfig(settings).config.window,
+                                    qgetenv("QT_QPA_PLATFORM"), waylandDisplay, display);
+    return platform && qputenv("QT_QPA_PLATFORM", *platform);
+}
 } // namespace
 
 int main(int argc, char* argv[])
 {
+    const bool platformChanged = choosePlatform({argv, static_cast<std::size_t>(argc)});
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("qkrellm"));
     QApplication::setApplicationVersion(qk::core::versionString());
@@ -64,10 +93,13 @@ int main(int argc, char* argv[])
     // one. Benchmarks and smoke tests (--exit-after-first-paint) always run.
     std::unique_ptr<qk::app::SingleInstance> instance;
     if (!parser.isSet(exitAfterFirstPaint)) {
+        // Moved to XWayland, it is still in the Wayland session: an instance started before the
+        // window options changed must be found.
+        const QString platform =
+            platformChanged ? QStringLiteral("wayland") : QGuiApplication::platformName();
         instance = std::make_unique<qk::app::SingleInstance>(
             qk::app::runtimeDirectory(),
-            qk::app::displayKey(QGuiApplication::platformName(), qgetenv("DISPLAY"),
-                                qgetenv("WAYLAND_DISPLAY")));
+            qk::app::displayKey(platform, qgetenv("DISPLAY"), qgetenv("WAYLAND_DISPLAY")));
         if (config.singleInstance &&
             instance->state() == qk::app::SingleInstance::State::AlreadyRunning) {
             const bool shown = instance->activateRunning();

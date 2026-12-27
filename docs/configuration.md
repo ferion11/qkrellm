@@ -141,13 +141,15 @@ A complete example: `docs/examples/qkrellm-maintainer.conf`.
 
 A right click on the window opens the same menu (Preferences, Quit), so qkrellm can be
 closed without decorations or tray; Ctrl+Q on the window quits too. On X11, out-of-the-taskbar and on-top are asked of the
-window manager the way GKrellM does (ADR 0015); on Wayland they are requests the compositor
-may ignore (ADR 0008).
+window manager the way GKrellM does (ADR 0015). Wayland has no such requests, so with either
+option on qkrellm starts through XWayland there (ADR 0019); a change made in a running native
+Wayland window takes effect at the next start. `QT_QPA_PLATFORM=wayland` (without `xcb` in the
+list) keeps it native, and the two options then do nothing: use the compositor's window rules.
 
 The window position is not configuration: it is remembered in
 `$XDG_STATE_HOME/qkrellm/state.ini` (default `~/.local/state/qkrellm/state.ini`), saved a
 couple of seconds after the window moves and at exit. At start the window is moved fully
-onto the screen it overlaps most; a position outside every current screen is ignored. Not on Wayland, where the compositor places windows.
+onto the screen it overlaps most; a position outside every current screen is ignored. Not on native Wayland, where the compositor places windows.
 
 ## `[plugins]`
 

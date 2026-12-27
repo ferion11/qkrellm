@@ -23,3 +23,4 @@ Create new ones with the `adr` skill (or copy `0000-template.md`) and add a row 
 | [0016](0016-themes-are-colours-and-sizes.md) | Themes are colours and sizes, without images (supersedes part of 0007) | Accepted |
 | [0017](0017-freeze-plugin-abi-v1.md) | Freeze the plugin ABI at v1.0; headers under GPL with a plugin exception | Accepted |
 | [0018](0018-single-instance-by-lock-and-socket.md) | One instance per user and display by default: file lock and datagram socket | Accepted |
+| [0019](0019-xwayland-for-window-options.md) | Start through XWayland when `skipTaskbar` or `alwaysOnTop` is on | Proposed |

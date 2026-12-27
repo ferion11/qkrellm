@@ -270,6 +270,10 @@ QWidget* PreferencesDialog::generalPage()
     m_decorations = check("decorations", tr("Window decorations (title bar)"), w.decorations);
     m_skipTaskbar = check("skipTaskbar", tr("Keep out of the taskbar"), w.skipTaskbar);
     m_alwaysOnTop = check("alwaysOnTop", tr("Always on top"), w.alwaysOnTop);
+    for (QCheckBox* box : {m_skipTaskbar, m_alwaysOnTop}) {
+        box->setToolTip(tr("On Wayland: takes effect the next time qkrellm starts (it then uses "
+                           "XWayland)"));
+    }
     m_trayIcon = check("trayIcon", tr("Tray icon"), w.trayIcon);
 
     m_singleInstance =
