@@ -123,20 +123,22 @@ one big M5, small releases v0.9.0 … v0.9.9, each refined from the maintainer's
 later, new users' requests, until 1.0.0 is planned. The only public artefact is the AppImage
 (a tag `vX.Y.Z` publishes it through `.github/workflows/release.yml`; every push to `main`
 refreshes the `qkrellm-git-g<commit>` continuous build). The maintainer writes the Gentoo
-ebuild in the danrepo overlay; this repository keeps the live ebuild. No Wayland dependency
-for now.
+ebuild in the danrepo overlay; this repository keeps the live ebuild. A Wayland dependency
+is allowed only as a build option (ADR 0019).
 
 - [x] v0.9.0: About window, readable built-in themes, continuous AppImage named `git`,
       tag-triggered release AppImage, plugin USE flags in the live ebuild
 - [x] v0.9.1: single instance (ADR 0018), WiFi signal as a percentage, "used / total" spaced
 - [x] v0.9.2: the "already running" message reaches a redirected stderr on every Qt build
+- [x] v0.9.3: "always on top" and "out of the taskbar" on Wayland (ADR 0019): XWayland, or a
+      native layer-shell panel with `QKRELLM_WAYLAND`
 - [ ] v0.9.x: refinements as they come up in daily use
 - [ ] 1.0.0: planned when the 0.9.x series is satisfying (open items from the old M5 list:
-      sticky window on all desktops, Wayland per ADR 0008, session restore)
+      sticky window on all desktops on X11, session restore)
 
 ## Next steps
 
-v0.9.2 is released by tagging `v0.9.2` on `main` once CI is green on that commit. Next: the
+v0.9.3 is released by tagging `v0.9.3` on `main` once CI is green on that commit. Next: the
 0.9.x refinements the maintainer reports from daily use.
 
 Deferred (each with its reason; pick any when it matters):

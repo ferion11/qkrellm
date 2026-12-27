@@ -247,6 +247,13 @@ menu) is unchanged.
   (3 × 10 s): 1.33 ‰ — OK. Both builds use ~500 KiB more than on 2026-12-02: the system
   changed, not qkrellm.
 
+### v0.9.3 (2026-12-27, release, offscreen)
+
+- Default configuration, A/B against v0.9.2 rebuilt on the same day (2 runs × 10 s each):
+  private 3280 KiB vs 3284 KiB; startup 27 ms vs 23 ms; CPU 1.05–1.16 ‰ vs 1.35–1.39 ‰ — noise.
+- Built with `QKRELLM_WAYLAND=ON`: private 3504–3516 KiB (+230 KiB: LayerShellQt and
+  QtWaylandClient are loaded, whatever the platform); startup 27 ms; CPU 1.23–1.37 ‰.
+
 Cold per-read costs at 1 Hz (thread CPU time): /proc/stat 137 µs, /proc/diskstats 100 µs vs
 /sys/block/<disk>/stat 10–16 µs, /proc/net/dev 34 µs, /proc/meminfo 28 µs, coretemp 57 µs,
 battery uevent 357 µs (first read each second refreshes ACPI; any attribute costs that),
