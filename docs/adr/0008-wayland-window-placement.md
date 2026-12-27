@@ -1,6 +1,6 @@
 # 0008 — Wayland window placement is an open risk, decided in M5
 
-- **Status:** Proposed
+- **Status:** Superseded by 0019
 - **Date:** 2026-11-22
 
 ## Context

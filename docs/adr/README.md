@@ -12,7 +12,7 @@ Create new ones with the `adr` skill (or copy `0000-template.md`) and add a row 
 | [0005](0005-linux-only-procfs-sysfs.md) | Linux only, read /proc and /sys directly | Accepted |
 | [0006](0006-resource-budget-is-a-requirement.md) | The resource budget is a tested requirement | Accepted (CPU limit amended by 0013) |
 | [0007](0007-config-and-theme-formats.md) | INI config via QSettings; own simple theme format | Accepted (images/SVG superseded by 0016) |
-| [0008](0008-wayland-window-placement.md) | Wayland window placement is an open risk, decided in M5 | Proposed |
+| [0008](0008-wayland-window-placement.md) | Wayland window placement is an open risk, decided in M5 | Superseded by 0019 |
 | [0009](0009-no-gkrellm-compatibility.md) | No GKrellM theme or gkrellmd protocol compatibility | Accepted |
 | [0010](0010-out-of-tree-builds-in-tmp.md) | All local build/test/bench output lives in /tmp/qkrellm | Accepted |
 | [0011](0011-bitmap-text-by-default.md) | Panels use bitmap glyph atlases; system fonts opt-in | Accepted |
@@ -23,4 +23,4 @@ Create new ones with the `adr` skill (or copy `0000-template.md`) and add a row 
 | [0016](0016-themes-are-colours-and-sizes.md) | Themes are colours and sizes, without images (supersedes part of 0007) | Accepted |
 | [0017](0017-freeze-plugin-abi-v1.md) | Freeze the plugin ABI at v1.0; headers under GPL with a plugin exception | Accepted |
 | [0018](0018-single-instance-by-lock-and-socket.md) | One instance per user and display by default: file lock and datagram socket | Accepted |
-| [0019](0019-wayland-window-options.md) | Wayland: a layer-shell panel (optional LayerShellQt), else XWayland, for the window options | Proposed |
+| [0019](0019-wayland-window-options.md) | Wayland: a layer-shell panel (optional LayerShellQt), else XWayland, for the window options | Accepted |

@@ -1,6 +1,6 @@
 # 0019 — Meet the window options on Wayland with layer-shell, else XWayland
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-27
 - **Deciders:** maintainer + agent session
 
