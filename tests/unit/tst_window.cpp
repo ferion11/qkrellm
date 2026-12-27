@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/layershell.h"
 #include "app/windowsetup.h"
 #include "app/x11windowstate.h"
 #include "core/config.h"
@@ -82,6 +83,46 @@ private slots:
         QCOMPARE(platformForOptions(top, "wayland", "wayland-0", ":0"), Platform());
         QCOMPARE(platformForOptions(top, "offscreen", "wayland-0", ":0"), Platform());
         QCOMPARE(platformForOptions(top, "offscreen;xcb", "wayland-0", ":0"), Platform());
+    }
+
+    void layerShellForPanelsOnly()
+    {
+        using qk::app::wantsLayerShell;
+        QVERIFY(wantsLayerShell({.decorations = false, .skipTaskbar = true, .alwaysOnTop = true}));
+        // Anything else is a normal window: a title bar, a taskbar entry, the usual stacking.
+        QVERIFY(!wantsLayerShell({.decorations = true, .skipTaskbar = true, .alwaysOnTop = true}));
+        QVERIFY(!wantsLayerShell({.decorations = false, .alwaysOnTop = true}));
+        QVERIFY(!wantsLayerShell({.decorations = false, .skipTaskbar = true}));
+        // Never without Wayland in the user's list.
+        QVERIFY(!qk::app::layerShellAvailable("xcb"));
+        QVERIFY(!qk::app::layerShellAvailable("offscreen"));
+    }
+
+    void layerPlacement()
+    {
+        using qk::app::clampMargin;
+        using qk::app::LayerPlace;
+        using qk::app::placeLayer;
+        const QRect left(0, 0, 1920, 1080);
+        const QRect right(1920, 0, 1280, 720);
+        const QSize size(72, 500);
+
+        QCOMPARE(clampMargin({-5, 30}, size, left.size()), QPoint(0, 30));
+        QCOMPARE(clampMargin({1900, 900}, size, left.size()), QPoint(1848, 580));
+        QCOMPARE(clampMargin({10, 10}, {72, 2000}, left.size()), QPoint(10, 0)); // taller
+
+        // Saved: relative to its screen, and the same coordinates again.
+        const auto onRight = placeLayer(QPoint(2000, 100), size, {left, right});
+        QVERIFY(onRight == LayerPlace({.screen = right, .margin = {80, 100}}));
+        QCOMPARE(onRight->position(), QPoint(2000, 100));
+        // Sticking out of its screen: moved inside.
+        QVERIFY(placeLayer(QPoint(1900, 0), size, {left}) ==
+                LayerPlace({.screen = left, .margin = {1848, 0}}));
+        // Nothing saved, or its screen is gone: top right of the primary screen.
+        const LayerPlace corner{.screen = left, .margin = {1848, 0}};
+        QVERIFY(placeLayer(std::nullopt, size, {left, right}) == corner);
+        QVERIFY(placeLayer(QPoint(5000, 100), size, {left, right}) == corner);
+        QVERIFY(!placeLayer(std::nullopt, size, {}));
     }
 
     void closingStillQuitsOutOfTaskbar()

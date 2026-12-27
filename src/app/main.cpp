@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "app/layershell.h"
 #include "app/session.h"
 #include "app/singleinstance.h"
 #include "app/startupprobe.h"
@@ -13,6 +14,7 @@
 #include <QSettings>
 #include <QTimer>
 
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <span>
@@ -36,15 +38,20 @@ qk::core::Config loadConfiguration(const QString& path)
     return load.config;
 }
 
-/// Prefers XWayland when the configuration needs it (platformForOptions()). The platform is
-/// chosen by the QApplication constructor, so this runs before it and before the command line
-/// is parsed. True if QT_QPA_PLATFORM was changed.
-bool choosePlatform(std::span<char* const> args)
+/// How the window options are met in a Wayland session (ADR 0019).
+enum class WaylandWindow : std::uint8_t {
+    Normal,   ///< nothing special asked for, or not a Wayland session
+    TopLayer, ///< native, on the top layer (keepOnTopLayer())
+    XWayland, ///< QT_QPA_PLATFORM was changed (platformForOptions())
+};
+
+/// The platform is chosen by the QApplication constructor, so this runs before it and before
+/// the command line is parsed.
+WaylandWindow chooseWaylandWindow(std::span<char* const> args)
 {
     const QByteArray waylandDisplay = qgetenv("WAYLAND_DISPLAY");
-    const QByteArray display = qgetenv("DISPLAY");
-    if (waylandDisplay.isEmpty() || display.isEmpty()) {
-        return false; // the common X11 case: do not read the file twice
+    if (waylandDisplay.isEmpty()) {
+        return WaylandWindow::Normal; // do not read the file twice
     }
     QString path = qk::core::defaultConfigPath();
     for (std::size_t i = 1; i < args.size(); ++i) {
@@ -56,16 +63,21 @@ bool choosePlatform(std::span<char* const> args)
         }
     }
     const QSettings settings(path, QSettings::IniFormat);
+    const qk::core::WindowConfig window = qk::core::loadConfig(settings).config.window;
+    const QByteArray requested = qgetenv("QT_QPA_PLATFORM");
+    if (qk::app::wantsLayerShell(window) && qk::app::layerShellAvailable(requested)) {
+        return WaylandWindow::TopLayer;
+    }
     const auto platform =
-        qk::app::platformForOptions(qk::core::loadConfig(settings).config.window,
-                                    qgetenv("QT_QPA_PLATFORM"), waylandDisplay, display);
-    return platform && qputenv("QT_QPA_PLATFORM", *platform);
+        qk::app::platformForOptions(window, requested, waylandDisplay, qgetenv("DISPLAY"));
+    return platform && qputenv("QT_QPA_PLATFORM", *platform) ? WaylandWindow::XWayland
+                                                             : WaylandWindow::Normal;
 }
 } // namespace
 
 int main(int argc, char* argv[])
 {
-    const bool platformChanged = choosePlatform({argv, static_cast<std::size_t>(argc)});
+    const WaylandWindow waylandWindow = chooseWaylandWindow({argv, static_cast<std::size_t>(argc)});
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("qkrellm"));
     QApplication::setApplicationVersion(qk::core::versionString());
@@ -95,8 +107,9 @@ int main(int argc, char* argv[])
     if (!parser.isSet(exitAfterFirstPaint)) {
         // Moved to XWayland, it is still in the Wayland session: an instance started before the
         // window options changed must be found.
-        const QString platform =
-            platformChanged ? QStringLiteral("wayland") : QGuiApplication::platformName();
+        const QString platform = waylandWindow == WaylandWindow::XWayland
+                                     ? QStringLiteral("wayland")
+                                     : QGuiApplication::platformName();
         instance = std::make_unique<qk::app::SingleInstance>(
             qk::app::runtimeDirectory(),
             qk::app::displayKey(platform, qgetenv("DISPLAY"), qgetenv("WAYLAND_DISPLAY")));
@@ -118,8 +131,10 @@ int main(int argc, char* argv[])
         QObject::connect(instance.get(), &qk::app::SingleInstance::activationRequested, &session,
                          &qk::app::AppSession::showWindow);
     }
-    // The compositor places windows on Wayland: nothing to restore or save there.
-    if (!qk::app::isWayland()) {
+    // The compositor places normal windows on Wayland: nothing to restore or save there.
+    if (waylandWindow == WaylandWindow::TopLayer && qk::app::isWayland()) {
+        qk::app::keepOnTopLayer(window, qk::app::defaultStatePath());
+    } else if (!qk::app::isWayland()) {
         qk::app::keepWindowPosition(window, qk::app::defaultStatePath());
     }
 

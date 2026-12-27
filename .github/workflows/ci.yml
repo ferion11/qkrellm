@@ -24,13 +24,17 @@ jobs:
       fail-fast: false
       matrix:
         preset: [dev, dev-clang, asan]
+        include: # the optional Wayland panel (ADR 0019) is built in one of them
+          - preset: dev
+            packages: layer-shell-qt
+            options: -DQKRELLM_WAYLAND=ON
     steps:
       - name: Install dependencies
-        run: pacman -Syu --noconfirm --needed $ARCH_PACKAGES
+        run: pacman -Syu --noconfirm --needed $ARCH_PACKAGES ${{ matrix.packages }}
       - uses: actions/checkout@v4
       - name: Configure, build, test
         run: |
-          cmake --preset ${{ matrix.preset }}
+          cmake --preset ${{ matrix.preset }} ${{ matrix.options }}
           cmake --build --preset ${{ matrix.preset }}
           ctest --preset ${{ matrix.preset }}
       - name: Repository stays clean

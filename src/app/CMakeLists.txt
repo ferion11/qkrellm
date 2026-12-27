@@ -3,6 +3,8 @@
 add_library(qkrellm_app STATIC
     layout.cpp
     layout.h
+    layershell.cpp
+    layershell.h
     session.cpp
     session.h
     singleinstance.cpp
@@ -14,6 +16,10 @@ add_library(qkrellm_app STATIC
     x11windowstate.cpp
     x11windowstate.h)
 target_link_libraries(qkrellm_app PUBLIC qkrellm_ui qkrellm_pluginhost)
+target_compile_definitions(qkrellm_app PRIVATE QK_LAYER_SHELL=$<BOOL:${QKRELLM_WAYLAND}>)
+if(QKRELLM_WAYLAND)
+    target_link_libraries(qkrellm_app PRIVATE LayerShellQt::Interface PkgConfig::WAYLAND_CLIENT)
+endif()
 # App icon for the window and the tray, pre-rendered from packaging/*.svg (no QtSvg).
 qt_add_resources(qkrellm_app "qkrellm_icons"
     PREFIX "/qkrellm/icons"

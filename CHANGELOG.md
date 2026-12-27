@@ -12,6 +12,12 @@ All notable changes to this project are documented here. Format:
   request for either, so with one of them on qkrellm starts through XWayland, when there is one
   and `QT_QPA_PLATFORM` allows `xcb`. The window position is remembered there too.
 
+### Added
+- Build option `QKRELLM_WAYLAND` (off by default, needs LayerShellQt; USE flag `wayland` in the
+  live ebuild): with both options on and no window decorations, qkrellm is a native Wayland
+  panel (wlr-layer-shell) on compositors that support it, such as fluxland, instead of going
+  through XWayland. It is on every workspace, moves by dragging and remembers its position.
+
 ## [0.9.2] - 2026-12-25
 
 ### Fixed

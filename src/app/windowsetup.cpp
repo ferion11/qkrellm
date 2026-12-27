@@ -166,9 +166,8 @@ std::optional<QByteArray> platformForOptions(const core::WindowConfig& config,
     }
     // "name[:arguments];name...": the entries keep their arguments.
     QList<QByteArray> platforms = requested.split(';');
-    const auto xcb = std::find_if(platforms.begin(), platforms.end(), [](const QByteArray& p) {
-        return p == "xcb" || p.startsWith("xcb:");
-    });
+    const auto xcb = std::ranges::find_if(
+        platforms, [](const QByteArray& p) { return p == "xcb" || p.startsWith("xcb:"); });
     if (xcb == platforms.end() || !platforms.front().startsWith("wayland")) {
         return std::nullopt;
     }

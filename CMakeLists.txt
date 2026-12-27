@@ -33,6 +33,7 @@ option(QKRELLM_PLUGIN_CPUFREQ "Build and install the cpufreq plugin" ON)
 option(QKRELLM_PLUGIN_MOON "Build and install the moon plugin" ON)
 option(QKRELLM_PLUGIN_PING "Build and install the ping plugin" ON)
 option(QKRELLM_INSTALL_EXAMPLES "Install the example plugin (always built: the ABI tests load it)" ON)
+option(QKRELLM_WAYLAND "Native Wayland panel through wlr-layer-shell (needs LayerShellQt)" OFF)
 option(QKRELLM_BUILD_TOOLS "Build developer tools (tools/, never installed)" ON)
 option(QKRELLM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(QKRELLM_ENABLE_SANITIZERS "Build with AddressSanitizer + UBSan" OFF)
@@ -51,6 +52,13 @@ include(QkQtModules)
 # ADR 0002: only Core, Gui and Widgets are allowed. Adding a module requires a new ADR.
 find_package(Qt6 6.5 REQUIRED COMPONENTS ${QKRELLM_ALLOWED_QT_MODULES})
 qt_standard_project_setup()
+
+# ADR 0019: optional and never searched for silently.
+if(QKRELLM_WAYLAND)
+    find_package(LayerShellQt 6.6 REQUIRED)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+endif()
 
 include(GNUInstallDirs)
 
